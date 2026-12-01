@@ -3149,6 +3149,12 @@ p {
   -webkit-mask: radial-gradient(circle, transparent 2.4px, #000 2.6px);
   mask: radial-gradient(circle, transparent 2.4px, #000 2.6px);
 }
+.graph-tools .chip.empty {
+  opacity: 0.5;
+}
+.graph-tools .graph-center {
+  margin-left: auto;
+}
 .chip-count {
   margin-left: 2px;
   font-size: 11px;
