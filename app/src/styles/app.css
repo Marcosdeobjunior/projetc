@@ -6437,6 +6437,112 @@ div.row-title {
 .editor-split > .page-wrap {
   min-width: 0;
 }
+/* Livro diagramado ao lado do editor (páginas duplas). */
+.book-panel {
+  flex: 0 0 min(52%, 820px);
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 70%, #000);
+}
+.book-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+}
+.book-panel-head > .book-panel-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.editor-split.book-only > .page-wrap {
+  display: none;
+}
+.editor-split.book-only > .book-panel {
+  flex: 1;
+  max-width: none;
+}
+.book-panel-head .book-panel-mode {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.book-panel-mode button {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.book-panel-head b {
+  font: 600 13.5px/1.2 var(--font-ui);
+}
+.book-panel-head small {
+  font-size: 11.5px;
+}
+.book-panel-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+}
+.book-panel-track {
+  position: relative;
+  margin-top: 18px;
+}
+.book-spread {
+  position: absolute;
+  display: flex;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+}
+.book-spread.here {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.book-slot {
+  position: relative;
+  overflow: hidden;
+  background: #efe9dc;
+}
+.book-slot:first-child {
+  border-radius: 3px 0 0 3px;
+}
+.book-slot:last-of-type {
+  border-radius: 0 3px 3px 0;
+}
+.book-spread-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -20px;
+  text-align: center;
+  font: 11px/1 var(--font-ui);
+  color: var(--muted);
+}
+.book-panel-wait {
+  padding: 20px;
+}
+.book-panel-foot {
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1100px) {
+  .editor-split.with-book .page-wrap {
+    display: none;
+  }
+  .book-panel {
+    flex: 1;
+  }
+}
 .comments-panel {
   width: 290px;
   flex: none;

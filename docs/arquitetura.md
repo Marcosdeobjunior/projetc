@@ -608,6 +608,11 @@ ou quando os títulos mudam (`REFRESH_LINKS`); `handleClick` com Ctrl/⌘ abre o
 nota **do tipo `ideias`** quando o link não resolve; `@tiptap/suggestion` com `char: "[["` mostra
 a lista. Os índices são cacheados por objeto `Project` (`WeakMap`).
 
+Livro diagramado no editor: `ui/BookPanel.tsx` (configuração `bookView`/`bookFull`) usa o mesmo
+miolo da miniatura da tela inicial (`book/miniBook.ts`, `prepareMiniBook` + `paginate` de
+`ui/BookScene.tsx`) e desenha as aberturas com `PageView`, só as que estão à vista; refaz
+1,2 s depois da última mudança em `session.texts`/`project` (depois de `flushAll`).
+
 `ui/graphCanvas.ts` (`mountGraph`) é compartilhado entre o grafo completo e o minimapa
 (`compact`): simulação `d3-force` (link, charge, collide, x/y), arrastar nós (fixa `fx/fy`),
 arrastar o fundo (pan), roda = zoom (0,2× a 4×), hover destaca vizinhos, clique sem arrastar abre.

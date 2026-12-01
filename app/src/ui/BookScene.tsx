@@ -730,7 +730,7 @@ function Strip(props: PageProps & { i: number; front: number; back: number }) {
  * página cai, deslocada até a coluna certa; trocar de página dentro do mesmo
  * capítulo só muda um `transform`.
  */
-const PageView = memo(function PageView({
+export const PageView = memo(function PageView({
   index,
   book,
   layout,

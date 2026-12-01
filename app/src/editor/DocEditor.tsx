@@ -33,6 +33,7 @@ import { useComments } from "../state/comments";
 import { ContextMenu } from "./ContextMenu";
 import { REFRESH_SEARCH, SearchHighlight, searchHits } from "./searchHighlight";
 import { useSearch } from "../state/search";
+import { BookPanel } from "../ui/BookPanel";
 import { MiniMap } from "../ui/MiniMap";
 import { useSettings } from "../state/settings";
 
@@ -113,6 +114,8 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const minimap = useSettings((s) => s.minimap);
+  const bookView = useSettings((s) => s.bookView);
+  const bookFull = useSettings((s) => s.bookFull);
   const editorRef = useRef<Editor | null>(null);
   /** Copia os arquivos para anexos/ e insere no texto (na posição, se dada). */
   const attach = async (files: File[], at?: number) => {
@@ -437,7 +440,13 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
           if (d) setDraft(d);
         }}
       />
-      <div className={"editor-split" + (commentsOpen ? " with-comments" : "")}>
+      <div
+        className={
+          "editor-split" +
+          (commentsOpen ? " with-comments" : "") +
+          (bookView ? " with-book" + (bookFull ? " book-only" : "") : "")
+        }
+      >
         <div className={"page-wrap" + (minimap ? " mm-" + minimapPos : "")}>
           <div
             className="page"
@@ -458,6 +467,15 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
           {minimap && <MiniMap session={session} docId={sceneId} />}
         </div>
         {commentsOpen && <CommentsPanel editor={editor} />}
+        {bookView && (
+          <BookPanel
+            session={session}
+            sceneId={sceneId}
+            full={bookFull}
+            onFull={(v) => useSettings.getState().set({ bookFull: v })}
+            onClose={() => useSettings.getState().set({ bookView: false })}
+          />
+        )}
       </div>
       {draft && <CommentComposer draft={draft} onClose={closeDraft} />}
       {hoverCard && (
