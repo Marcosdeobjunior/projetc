@@ -116,7 +116,7 @@ export function Elo({
             <button
               key={t.type}
               type="button"
-              className={"chip" + (counts.get(t.type) ? "" : " empty")}
+              className="chip"
               aria-pressed={!hidden.has(t.type)}
               title={
                 hidden.has(t.type)
@@ -143,7 +143,7 @@ export function Elo({
           />
           Menções automáticas
         </label>
-        <button type="button" className="chip graph-center" onClick={() => recenter.current()}>
+        <button type="button" className="chip" onClick={() => recenter.current()}>
           <Icon name="graph" size={14} /> Centralizar
         </button>
       </div>

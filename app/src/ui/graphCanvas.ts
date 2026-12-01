@@ -19,29 +19,14 @@ import type { Graph, GraphEdge, GraphNode, NodeType } from "../links/links";
 export type NodeShape =
   "square" | "circle" | "triangle" | "diamond" | "ring" | "hexagon" | "pentagon";
 export const NODE_STYLE: Record<NodeType, { shape: NodeShape; dark: string; light: string }> = {
-  scene: { shape: "square", dark: "#86a8e6", light: "#3d63b3" },
-  personagens: { shape: "circle", dark: "#e39a80", light: "#b45a3b" },
-  lugares: { shape: "triangle", dark: "#7fc6a2", light: "#2e8660" },
-  ideias: { shape: "diamond", dark: "#dcbc66", light: "#977114" },
-  calendarios: { shape: "ring", dark: "#b7a0ea", light: "#7451c0" },
-  idiomas: { shape: "hexagon", dark: "#70c4ca", light: "#1e7d84" },
-  organizacoes: { shape: "pentagon", dark: "#dc93b6", light: "#a5477a" },
+  scene: { shape: "square", dark: "#8fb0ff", light: "#3a63d6" },
+  personagens: { shape: "circle", dark: "#ff9e7a", light: "#d4572f" },
+  lugares: { shape: "triangle", dark: "#6fd39b", light: "#1f8f55" },
+  ideias: { shape: "diamond", dark: "#f2c94c", light: "#a87a06" },
+  calendarios: { shape: "ring", dark: "#c58cff", light: "#8a4fd6" },
+  idiomas: { shape: "hexagon", dark: "#4fd1d9", light: "#11858f" },
+  organizacoes: { shape: "pentagon", dark: "#f27fb5", light: "#c2417f" },
 };
-
-/** "#rrggbb" com transparência. */
-function alpha(hex: string, a: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
-/** Clareia (k > 0) ou escurece (k < 0) uma cor "#rrggbb". */
-function tone(hex: string, k: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (c: number) =>
-    Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k))
-      .toString(16)
-      .padStart(2, "0");
-  return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`;
-}
 
 /** O fundo é escuro? (pela luminância da cor resolvida) */
 export function isDarkColor(rgb: string): boolean {
@@ -224,130 +209,99 @@ export function mountGraph(
     ctx.translate(x, y);
     ctx.scale(k, k);
 
+    const focus = hover ? (neighbors.get(hover.id) ?? new Set<string>()) : null;
+    const lit = (id: string) => !focus || id === hover!.id || focus.has(id);
+
+    // Linhas neutras: o tom dos textos secundários, bem transparente.
+    const edge = color("--muted");
+    const edgeHi = color("--accent");
+    // As linhas são desenhadas em poucos traços (um por tipo), não uma a uma:
+    // com milhares de ligações isso é o que mais pesa em cada quadro.
+    const strokeAll = (
+      list: SimLink[],
+      color: string,
+      alpha: number,
+      width: number,
+      dash: number[],
+    ) => {
+      if (!list.length) return;
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      for (const l of list) {
+        const s = l.source as SimNode;
+        const t = l.target as SimNode;
+        ctx.moveTo(s.x!, s.y!);
+        ctx.lineTo(t.x!, t.y!);
+      }
+      ctx.stroke();
+    };
+    const touches = (l: SimLink) =>
+      !!hover && ((l.source as SimNode).id === hover.id || (l.target as SimNode).id === hover.id);
+    const dash = [4 / k, 3 / k];
+    const thin = 1 / k;
+    const rest = links.filter((l) => !touches(l));
+    strokeAll(
+      rest.filter((l) => l.kind === "link"),
+      edge,
+      focus ? 0.08 : 0.42,
+      thin,
+      [],
+    );
+    strokeAll(
+      rest.filter((l) => l.kind === "mention"),
+      edge,
+      focus ? 0.06 : 0.28,
+      thin,
+      dash,
+    );
+    if (hover) {
+      const on = links.filter(touches);
+      const wide = 1.6 / k;
+      strokeAll(
+        on.filter((l) => l.kind === "link"),
+        edgeHi,
+        0.9,
+        wide,
+        [],
+      );
+      strokeAll(
+        on.filter((l) => l.kind === "mention"),
+        edgeHi,
+        0.5,
+        wide,
+        dash,
+      );
+    }
+    ctx.setLineDash([]);
+
     const fg = color("--fg");
     const muted = color("--muted");
     const accent = color("--accent");
     const bg = color("--bg");
     const dark = isDarkColor(bg);
-    const tint = (n: SimNode) => {
-      const st = NODE_STYLE[n.type] ?? NODE_STYLE.ideias;
-      return dark ? st.dark : st.light;
-    };
-
-    // Fundo: grade de pontos discreta (anda com o mapa) e uma vinheta suave.
-    if (!compact && k > 0.45) {
-      const step = 36;
-      const x0 = Math.floor(-x / k / step) * step;
-      const y0 = Math.floor(-y / k / step) * step;
-      const x1 = (width - x) / k;
-      const y1 = (height - y) / k;
-      ctx.fillStyle = dark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.06)";
-      const d = 1.1 / k;
-      for (let gx = x0; gx < x1; gx += step)
-        for (let gy = y0; gy < y1; gy += step) ctx.fillRect(gx - d / 2, gy - d / 2, d, d);
-    }
-
-    const focus = hover ? (neighbors.get(hover.id) ?? new Set<string>()) : null;
-    const lit = (id: string) => !focus || id === hover!.id || focus.has(id);
-
-    // Ligações: curvas suaves; as escritas ([[…]]) na cor do tipo de onde saem,
-    // as menções automáticas tracejadas e neutras. Agrupadas por cor (poucos traços).
-    const curve = (l: SimLink) => {
-      const s = l.source as SimNode;
-      const t = l.target as SimNode;
-      const mx = (s.x! + t.x!) / 2;
-      const my = (s.y! + t.y!) / 2;
-      const dx = t.x! - s.x!;
-      const dy = t.y! - s.y!;
-      const bend = 0.12;
-      ctx.moveTo(s.x!, s.y!);
-      ctx.quadraticCurveTo(mx - dy * bend, my + dx * bend, t.x!, t.y!);
-    };
-    const touches = (l: SimLink) =>
-      !!hover && ((l.source as SimNode).id === hover.id || (l.target as SimNode).id === hover.id);
-    const dash = [3 / k, 4 / k];
-    const thin = 1 / k;
-    const groups = new Map<string, SimLink[]>();
-    const mentionsRest: SimLink[] = [];
-    const hot: SimLink[] = [];
-    for (const l of links) {
-      if (touches(l)) hot.push(l);
-      else if (l.kind === "mention") mentionsRest.push(l);
-      else {
-        const c = tint(l.source as SimNode);
-        const g = groups.get(c);
-        if (g) g.push(l);
-        else groups.set(c, [l]);
-      }
-    }
-    ctx.lineCap = "round";
-    for (const [c, list] of groups) {
-      ctx.globalAlpha = focus ? 0.07 : dark ? 0.5 : 0.55;
-      ctx.strokeStyle = c;
-      ctx.lineWidth = 1.15 / k;
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      for (const l of list) curve(l);
-      ctx.stroke();
-    }
-    if (mentionsRest.length) {
-      ctx.globalAlpha = focus ? 0.05 : 0.32;
-      ctx.strokeStyle = muted;
-      ctx.lineWidth = thin;
-      ctx.setLineDash(dash);
-      ctx.beginPath();
-      for (const l of mentionsRest) curve(l);
-      ctx.stroke();
-    }
-    if (hot.length) {
-      ctx.globalAlpha = 0.95;
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.8 / k;
-      for (const kind of ["link", "mention"] as const) {
-        ctx.setLineDash(kind === "mention" ? dash : []);
-        ctx.beginPath();
-        for (const l of hot) if (l.kind === kind) curve(l);
-        ctx.stroke();
-      }
-    }
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
-
-    // Pontos: brilho suave em volta, volume (luz de cima à esquerda) e contorno fino.
     for (const n of nodes) {
       const r = radius(n);
       const on = lit(n.id);
       const st = NODE_STYLE[n.type] ?? NODE_STYLE.ideias;
-      const c = dark ? st.dark : st.light;
-      const big = n === hover || n.id === activeId;
-      ctx.globalAlpha = on ? 1 : 0.16;
-      if (dark && on) {
-        const glow = ctx.createRadialGradient(n.x!, n.y!, r * 0.6, n.x!, n.y!, r * (big ? 3 : 2.3));
-        glow.addColorStop(0, alpha(c, big ? 0.42 : 0.2));
-        glow.addColorStop(1, alpha(c, 0));
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(n.x!, n.y!, r * (big ? 3 : 2.3), 0, Math.PI * 2);
-        ctx.fill();
-      }
-      const body = ctx.createLinearGradient(n.x! - r, n.y! - r, n.x! + r, n.y! + r);
-      body.addColorStop(0, tone(c, dark ? 0.28 : 0.18));
-      body.addColorStop(1, tone(c, dark ? -0.12 : -0.18));
+      ctx.globalAlpha = on ? 1 : 0.18;
+      // Cada tipo na sua cor e forma; um contorno na cor do fundo separa pontos vizinhos.
       shapePath(ctx, st.shape, n.x!, n.y!, r);
-      ctx.fillStyle = body;
+      ctx.fillStyle = dark ? st.dark : st.light;
       ctx.fill("evenodd");
-      ctx.lineWidth = 1 / k;
-      ctx.strokeStyle = tone(c, dark ? -0.45 : -0.4);
+      ctx.lineWidth = 1.2 / k;
+      ctx.strokeStyle = bg;
       ctx.stroke();
-      if (big) {
-        // Texto aberto e ponto sob o mouse: anel na cor de destaque, afastado da forma.
-        ctx.lineWidth = (n === hover ? 1.8 : 1.4) / k;
+      if (n === hover || n.id === activeId) {
+        // Texto aberto e ponto sob o mouse: anel na cor de destaque em volta da forma.
+        ctx.lineWidth = (n === hover ? 2.2 : 1.5) / k;
         ctx.strokeStyle = accent;
-        shapePath(ctx, st.shape === "ring" ? "circle" : st.shape, n.x!, n.y!, r + 3.5 / k);
+        shapePath(ctx, st.shape === "ring" ? "circle" : st.shape, n.x!, n.y!, r + 3 / k);
         ctx.stroke();
       }
     }
-    ctx.globalAlpha = 1;
 
     // Nomes: só a partir de um zoom (LABEL_K), surgindo aos poucos, para o
     // Elo afastado mostrar a forma das ligações sem um mar de texto. O ponto
@@ -357,7 +311,6 @@ export function mountGraph(
     const size = compact ? 11 : 11.5;
     const fontPx = size / Math.max(0.75, k);
     ctx.font = `500 ${fontPx}px ${css("--font-ui")}`;
-    ctx.letterSpacing = "0.01em";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const must = (n: SimNode) => n.id === activeId || n === hover || (!!focus && focus.has(n.id));
@@ -382,13 +335,8 @@ export function mountGraph(
         continue;
       taken.push(rect);
       ctx.globalAlpha = (lit(n.id) ? 0.95 : 0.15) * alpha;
-      // Halo na cor do fundo: o nome se lê por cima das linhas.
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 3 / k;
-      ctx.strokeStyle = bg;
-      ctx.strokeText(n.title, n.x!, n.y! + R + 3 / k);
       ctx.fillStyle = forced ? fg : muted;
-      ctx.fillText(n.title, n.x!, n.y! + R + 3 / k);
+      ctx.fillText(n.title, n.x!, n.y! + R + 2 / k);
     }
     ctx.globalAlpha = 1;
   };

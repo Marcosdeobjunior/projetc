@@ -612,9 +612,7 @@ a lista. Os índices são cacheados por objeto `Project` (`WeakMap`).
 (`compact`): simulação `d3-force` (link, charge, collide, x/y), arrastar nós (fixa `fx/fy`),
 arrastar o fundo (pan), roda = zoom (0,2× a 4×), hover destaca vizinhos, clique sem arrastar abre.
 Cada tipo de nó tem cor (versões para fundo claro e escuro) e forma em `NODE_STYLE` (raio pelo
-grau), desenhadas por `shapePath` com volume (degradê), contorno fino e brilho suave no tema escuro;
-ligações em curva, as escritas na cor do tipo de origem e as menções tracejadas e neutras; fundo
-com grade de pontos que acompanha o zoom; nomes com halo na cor do fundo; hover acende as ligações em `--accent`,
+grau), desenhadas por `shapePath`; linhas finas e neutras; hover acende as ligações em `--accent`,
 põe um anel na forma e esmaece o resto; o texto aberto também ganha anel. A legenda dos filtros
 (`GraphView`) usa as mesmas cores e formas.
 As posições e a visão são guardadas em `ref`s para o grafo não "pular" entre renderizações. O
