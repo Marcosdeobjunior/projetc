@@ -7068,6 +7068,108 @@ div.row-title {
   gap: 20px;
   max-width: 900px;
 }
+/* Calendário, cascata e faixas usam a largura toda (a lista fica estreita, de leitura). */
+.timeline.wide {
+  max-width: none;
+}
+.tl-cal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 20px;
+  align-items: start;
+}
+.tl-cal-panel {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+}
+.tl-cal-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tl-cal-panel h3 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 16px/1.2 var(--font-brand);
+}
+.tl-cal-panel p {
+  margin: 0;
+}
+.tl-cal-panel .cal-presets {
+  grid-template-columns: 1fr;
+}
+.tl-cal-panel .cal-grid,
+.tl-cal-panel .wcal-editor {
+  grid-template-columns: 1fr;
+}
+.tl-cal-panel .cal-rows li {
+  flex-wrap: nowrap;
+}
+.tl-cal-panel .cal-rows .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.tl-cal-panel .cal-rows .tl-num {
+  width: 52px;
+}
+.tl-cal-panel .cal-editor {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.tl-cal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: 600 12px/1.2 var(--font-ui);
+  color: var(--muted);
+}
+.tl-cal-field .tool-select {
+  width: 100%;
+}
+.tl-cal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.tl-cal-card .wcal-name {
+  font-size: 18px;
+  min-width: 0;
+  width: 100%;
+}
+.tl-cal-card .wcal-badge {
+  margin-left: 8px;
+}
+.tl-cal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 1000px) {
+  .tl-cal-layout {
+    grid-template-columns: 1fr;
+  }
+  .tl-cal-panel {
+    position: static;
+    max-height: none;
+  }
+}
 .tl-actions {
   display: flex;
   flex-wrap: wrap;

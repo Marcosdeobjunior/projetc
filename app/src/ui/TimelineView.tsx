@@ -16,6 +16,7 @@ import { dayToDate, formatDate, holidaysOn, seasonOf } from "../timeline/calenda
 import { DOC_ICON, KIND_LABEL } from "../links/context";
 import { Icon } from "./Icon";
 import { CalendarMonthView, CascadeView, type ViewActions } from "./TimelineViews";
+import { CalendarPanel } from "./WorldCalendars";
 
 type Layout = "list" | "lanes" | "calendar" | "cascade";
 const LAYOUTS: Layout[] = ["list", "lanes", "calendar", "cascade"];
@@ -216,6 +217,8 @@ export function TimelineView({
     }
   };
   const [confirming, setConfirming] = useState<string | null>(null);
+  /** Pedido para abrir os modelos no painel do calendário (conta os pedidos). */
+  const [picking, setPicking] = useState(0);
   const { project } = session;
 
   useEffect(() => {
@@ -498,7 +501,7 @@ export function TimelineView({
   );
 
   return (
-    <div className="timeline">
+    <div className={"timeline" + (layout === "list" ? "" : " wide")}>
       <header className="world-head">
         <div>
           <h2>Linha do tempo</h2>
@@ -553,7 +556,7 @@ export function TimelineView({
               value={data.activeCalendar ?? ""}
               onChange={(e) =>
                 e.target.value === "__novo"
-                  ? onOpenCalendar(calendarNotes[0]?.id ?? "")
+                  ? (setLayout("calendar"), setPicking((n) => n + 1))
                   : void useTimeline.getState().setActiveCalendar(e.target.value || null)
               }
             >
@@ -564,7 +567,7 @@ export function TimelineView({
                 </option>
               ))}
               <option value="__novo">
-                {defined.length ? "Editar ou criar calendário…" : "+ Criar calendário do mundo…"}
+                {defined.length ? "+ Novo calendário…" : "+ Criar calendário do mundo…"}
               </option>
             </select>
           </label>
@@ -598,12 +601,20 @@ export function TimelineView({
       )}
 
       {layout === "calendar" ? (
-        <CalendarMonthView
-          key={data.activeCalendar ?? ""}
-          items={dated}
-          calendar={calendar}
-          actions={viewActions}
-        />
+        <div className="tl-cal-layout">
+          <CalendarMonthView
+            key={data.activeCalendar ?? ""}
+            items={dated}
+            calendar={calendar}
+            actions={viewActions}
+          />
+          <CalendarPanel
+            key={picking}
+            session={session}
+            onOpenNote={onOpenCalendar}
+            startPicking={picking > 0}
+          />
+        </div>
       ) : layout === "cascade" ? (
         <CascadeView items={dated} calendar={calendar} actions={viewActions} />
       ) : layout === "lanes" ? (

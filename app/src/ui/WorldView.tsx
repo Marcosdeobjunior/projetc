@@ -9,7 +9,6 @@ import { NoteProfile, useAttachmentImage } from "./NoteProfile";
 import { TimelineView } from "./TimelineView";
 import { useWorldNav } from "../state/worldNav";
 import { WritingView } from "./WritingView";
-import { WorldCalendars } from "./WorldCalendars";
 import { PlaceFlag } from "./PlaceFlag";
 import type { Note } from "../manuscript/types";
 
@@ -21,7 +20,7 @@ const TAB_KEY = "talia.worldTab";
 type WorldTab = NoteKind;
 const TABS: WorldTab[] = [...NOTE_KINDS];
 const SUB_KEY = "talia.calendarView";
-type CalendarView = "timeline" | "calendars" | "writing";
+type CalendarView = "timeline" | "writing";
 
 function readTab(): WorldTab {
   try {
@@ -37,7 +36,8 @@ function readTab(): WorldTab {
 function readSub(): CalendarView {
   try {
     const v = localStorage.getItem(SUB_KEY);
-    return v === "calendars" || v === "writing" ? v : "timeline";
+    // (a antiga aba "Calendário do mundo" agora fica dentro da Linha do tempo)
+    return v === "writing" ? v : "timeline";
   } catch {
     return "timeline";
   }
@@ -187,8 +187,12 @@ export function WorldView({ session }: { session: Session }) {
           <nav className="world-sub" aria-label="Calendários">
             {(
               [
-                ["timeline", "clock", "Linha do tempo", "Quando cada cena acontece"],
-                ["calendars", "calendar", "Calendário do mundo", "Meses, semana, eras"],
+                [
+                  "timeline",
+                  "clock",
+                  "Linha do tempo",
+                  "Quando cada cena acontece e o calendário do mundo",
+                ],
                 ["writing", "edit", "Metas de escrita", "Palavras por dia"],
               ] as const
             ).map(([v, icon, text, hint]) => (
@@ -210,13 +214,11 @@ export function WorldView({ session }: { session: Session }) {
         )}
         {tab === "calendarios" && sub === "writing" && !opened ? (
           <WritingView />
-        ) : tab === "calendarios" && sub === "calendars" && !opened ? (
-          <WorldCalendars session={session} onOpenNote={(id) => setOpenId(id)} />
         ) : tab === "calendarios" && sub === "timeline" && !opened ? (
           <TimelineView
             session={session}
             linksOf={linksOf}
-            onOpenCalendar={() => setSub("calendars")}
+            onOpenCalendar={(id) => setOpenId(id)}
           />
         ) : opened ? (
           <NoteProfile
