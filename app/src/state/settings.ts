@@ -94,7 +94,7 @@ interface Prefs {
   homeBgDim: number;
   /** Fonte, tamanho e espaçamentos do texto no editor. */
   textStyle: TextStyle;
-  /** Editor no modo "Página do livro" (texto já diagramado, páginas duplas). */
+  /** Painel de ajustes da diagramação aberto ao lado das páginas do editor. */
   bookView: boolean;
   /** Tamanho das páginas na tela, no modo livro (1 = tamanho real; 0 = ajustar à tela). */
   bookZoom: number;
@@ -127,7 +127,7 @@ const DEFAULTS: Prefs = {
   homeBg: "liso",
   homeBgDim: 45,
   textStyle: DEFAULT_TEXT_STYLE,
-  bookView: false,
+  bookView: true,
   bookZoom: 0,
 };
 

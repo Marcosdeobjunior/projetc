@@ -250,8 +250,8 @@ export function BookLayoutPanel({
         <button
           type="button"
           className="icon-btn sm"
-          aria-label="Sair da página do livro"
-          title="Voltar ao texto corrido"
+          aria-label="Esconder o painel de diagramação"
+          title="Esconder o painel"
           onClick={onClose}
         >
           <Icon name="close" size={14} />

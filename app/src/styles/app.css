@@ -6570,6 +6570,26 @@ div.row-title {
 .bk-head {
   font-style: italic;
 }
+.bk-panel-tab {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--fg);
+  font: 600 12.5px/1 var(--font-ui);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.editor-split {
+  position: relative;
+}
 .bk-panel {
   width: 250px;
   flex: none;

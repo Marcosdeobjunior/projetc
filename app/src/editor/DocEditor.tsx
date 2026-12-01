@@ -114,7 +114,10 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const minimap = useSettings((s) => s.minimap);
-  const bookView = useSettings((s) => s.bookView);
+  // O editor é sempre a página do livro, já diagramada; `bookView` diz se o
+  // painel de ajustes da diagramação está aberto.
+  const bookView = true;
+  const layoutPanel = useSettings((s) => s.bookView);
   const bookZoom = useSettings((s) => s.bookZoom);
   const book = useBookDesign(session);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -479,7 +482,7 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
           {minimap && <MiniMap session={session} docId={sceneId} />}
         </div>
         {commentsOpen && <CommentsPanel editor={editor} />}
-        {bookView && (
+        {layoutPanel ? (
           <BookLayoutPanel
             layout={book.layout}
             update={book.update}
@@ -488,6 +491,15 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
             onZoom={(z) => useSettings.getState().set({ bookZoom: +z.toFixed(2) })}
             onClose={() => useSettings.getState().set({ bookView: false })}
           />
+        ) : (
+          <button
+            type="button"
+            className="bk-panel-tab"
+            title="Ajustar a diagramação (formato, fonte, margens)"
+            onClick={() => useSettings.getState().set({ bookView: true })}
+          >
+            <Icon name="book" size={14} /> Diagramação
+          </button>
         )}
       </div>
       {draft && <CommentComposer draft={draft} onClose={closeDraft} />}
