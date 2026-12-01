@@ -442,16 +442,19 @@ Da esquerda para a direita:
 | Clipe                        | Anexar arquivo (veja [Anexos](#5-anexos-imagens-vídeos-áudios-e-arquivos))                                                                                               |
 | Desfazer / Refazer           | Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y também refaz)                                                                                                                              |
 | Relógio                      | Abre o [Histórico de versões](#8-histórico-de-versões)                                                                                                                   |
-| Livro                        | Abre o **livro diagramado** em páginas duplas (veja abaixo)                                                                                                              |
+| Livro                        | Escreve na **página do livro**, já diagramada (veja abaixo)                                                                                                              |
 | Grafo pequeno                | Mostra ou esconde o [minimapa](#72-minimapa)                                                                                                                             |
 
-**Livro diagramado:** o botão de livro na barra abre, ao lado do texto, o livro inteiro já
-diagramado em páginas duplas (verso à esquerda, frente à direita, como o livro aberto): folha de
-rosto, créditos, sumário, capítulos abrindo em página nova, capitular, cabeçalhos e números de
-página, com o formato, a fonte e as margens de **Configurações → Diagramação**. Ele se refaz
-sozinho pouco depois de cada pausa na escrita, e a abertura onde começa o capítulo da cena aberta
-fica marcada. No alto do painel, **Ao lado do texto** divide a tela com o editor e **Só o livro**
-esconde o editor e mostra as páginas em tamanho de leitura. O app lembra a escolha.
+**Página do livro:** o botão de livro na barra troca o texto corrido pela página do livro: você
+escreve direto nas páginas já diagramadas, duas a duas lado a lado como o livro aberto, com o
+formato, a fonte, o corpo, a entrelinha e as margens do projeto gráfico; o texto passa sozinho para
+a página seguinte, as imagens anexadas entram na página (sem o nome do arquivo), e cada página tem
+número (e o título no alto, se ligado). O painel **Diagramação**, à direita, ajusta formato, fonte,
+corpo, entrelinha, margens, capitular e título no alto; as mudanças valem na hora e são as mesmas
+de Configurações → Diagramação (exportação e impressão usam o mesmo projeto gráfico). Em **Tamanho
+na tela**, **Ajustar à tela** mostra a abertura inteira; − e + escolhem um tamanho fixo. O botão ×
+do painel (ou o botão de livro de novo) volta ao texto corrido. Nas páginas da tela, as margens de
+dentro e de fora aparecem com a média das duas, para as páginas se encostarem como no livro aberto.
 
 **Comentários:** selecione o trecho exato que quer comentar e clique em **Comentar** na barra
 (ou **Ctrl+Alt+M**). Escreva e confirme (**Ctrl+Enter** também salva). O trecho fica marcado no

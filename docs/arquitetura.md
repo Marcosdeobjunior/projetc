@@ -608,10 +608,12 @@ ou quando os títulos mudam (`REFRESH_LINKS`); `handleClick` com Ctrl/⌘ abre o
 nota **do tipo `ideias`** quando o link não resolve; `@tiptap/suggestion` com `char: "[["` mostra
 a lista. Os índices são cacheados por objeto `Project` (`WeakMap`).
 
-Livro diagramado no editor: `ui/BookPanel.tsx` (configuração `bookView`/`bookFull`) usa o mesmo
-miolo da miniatura da tela inicial (`book/miniBook.ts`, `prepareMiniBook` + `paginate` de
-`ui/BookScene.tsx`) e desenha as aberturas com `PageView`, só as que estão à vista; refaz
-1,2 s depois da última mudança em `session.texts`/`project` (depois de `flushAll`).
+Modo "Página do livro" no editor (`editor/BookMode.tsx`, configuração `bookView`/`bookZoom`): o
+`.ProseMirror` vira colunas CSS do tamanho da mancha (`column-width`, altura fixa), uma por página,
+com o estilo do miolo (`bookVars` a partir do `LayoutDesign`); `BookSheets` desenha as folhas atrás
+(conta as colunas pelo `scrollWidth`) com número e cabeçalho; `BookLayoutPanel` grava o projeto
+gráfico (`useBookDesign`, `saveDesign` pela fila `serial`, com `registerFlush`). As margens interna
+e externa aparecem com a média das duas (as colunas têm todas o mesmo espaço entre si).
 
 `ui/graphCanvas.ts` (`mountGraph`) é compartilhado entre o grafo completo e o minimapa
 (`compact`): simulação `d3-force` (link, charge, collide, x/y), arrastar nós (fixa `fx/fy`),

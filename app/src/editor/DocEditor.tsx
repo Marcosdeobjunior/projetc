@@ -33,7 +33,7 @@ import { useComments } from "../state/comments";
 import { ContextMenu } from "./ContextMenu";
 import { REFRESH_SEARCH, SearchHighlight, searchHits } from "./searchHighlight";
 import { useSearch } from "../state/search";
-import { BookPanel } from "../ui/BookPanel";
+import { BookLayoutPanel, BookSheets, bookVars, useBookDesign, useBookZoom } from "./BookMode";
 import { MiniMap } from "../ui/MiniMap";
 import { useSettings } from "../state/settings";
 
@@ -115,7 +115,10 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
   const closeMenu = useCallback(() => setMenu(null), []);
   const minimap = useSettings((s) => s.minimap);
   const bookView = useSettings((s) => s.bookView);
-  const bookFull = useSettings((s) => s.bookFull);
+  const bookZoom = useSettings((s) => s.bookZoom);
+  const book = useBookDesign(session);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const zoom = useBookZoom(pageRef, book.layout, bookZoom, bookView);
   const editorRef = useRef<Editor | null>(null);
   /** Copia os arquivos para anexos/ e insere no texto (na posição, se dada). */
   const attach = async (files: File[], at?: number) => {
@@ -442,17 +445,26 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
       />
       <div
         className={
-          "editor-split" +
-          (commentsOpen ? " with-comments" : "") +
-          (bookView ? " with-book" + (bookFull ? " book-only" : "") : "")
+          "editor-split" + (commentsOpen ? " with-comments" : "") + (bookView ? " with-book" : "")
         }
       >
         <div className={"page-wrap" + (minimap ? " mm-" + minimapPos : "")}>
           <div
-            className="page"
-            style={textVars}
+            className={
+              "page" + (bookView ? " book-mode" + (book.layout.dropCap ? " drop-cap" : "") : "")
+            }
+            ref={pageRef}
+            style={bookView ? { ...textVars, ...bookVars(book.layout, zoom) } : textVars}
             onClick={(e) => e.target === e.currentTarget && editor?.commands.focus("end")}
           >
+            {bookView && (
+              <BookSheets
+                editor={editor}
+                layout={book.layout}
+                zoom={zoom}
+                title={session.project.title}
+              />
+            )}
             <EditorContent
               editor={editor}
               className="page-body"
@@ -468,11 +480,12 @@ function LoadedEditor({ loaded, session, sceneId }: Props & { loaded: LoadedScen
         </div>
         {commentsOpen && <CommentsPanel editor={editor} />}
         {bookView && (
-          <BookPanel
-            session={session}
-            sceneId={sceneId}
-            full={bookFull}
-            onFull={(v) => useSettings.getState().set({ bookFull: v })}
+          <BookLayoutPanel
+            layout={book.layout}
+            update={book.update}
+            zoom={zoom}
+            auto={bookZoom === 0}
+            onZoom={(z) => useSettings.getState().set({ bookZoom: +z.toFixed(2) })}
             onClose={() => useSettings.getState().set({ bookView: false })}
           />
         )}

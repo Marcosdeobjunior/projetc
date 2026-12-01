@@ -6437,110 +6437,211 @@ div.row-title {
 .editor-split > .page-wrap {
   min-width: 0;
 }
-/* Livro diagramado ao lado do editor (páginas duplas). */
-.book-panel {
-  flex: 0 0 min(52%, 820px);
-  min-width: 320px;
-  display: flex;
-  flex-direction: column;
+/* Modo "Página do livro": o texto corre em colunas do tamanho da mancha, uma
+   por página, sobre as folhas desenhadas atrás (duas a duas, lado a lado). */
+.page.book-mode {
+  position: relative;
+  display: block;
+  overflow: auto;
+  padding: 28px;
+  background: color-mix(in srgb, var(--bg) 82%, #000);
+  cursor: default;
+}
+.page.book-mode .page-body {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  max-width: none;
   min-height: 0;
-  border-left: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 70%, #000);
+  margin: 0;
+  padding: var(--bk-top) var(--bk-side) 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
 }
-.book-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
-  color: var(--fg);
+.page.book-mode .ProseMirror {
+  width: var(--bk-textw);
+  height: var(--bk-texth);
+  column-width: var(--bk-textw);
+  column-gap: var(--bk-gap);
+  column-fill: auto;
+  color: #1d1a16;
+  text-align: justify;
+  hyphens: auto;
+  caret-color: #1d1a16;
 }
-.book-panel-head > .book-panel-title {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.page.book-mode .ProseMirror p {
+  margin: 0;
+  text-indent: 1.4em;
+  orphans: 2;
+  widows: 2;
 }
-.editor-split.book-only > .page-wrap {
+.page.book-mode .ProseMirror > p:first-child,
+.page.book-mode .ProseMirror hr + p,
+.page.book-mode .ProseMirror h1 + p,
+.page.book-mode .ProseMirror h2 + p,
+.page.book-mode .ProseMirror h3 + p {
+  text-indent: 0;
+}
+.page.book-mode .ProseMirror h1,
+.page.book-mode .ProseMirror h2,
+.page.book-mode .ProseMirror h3 {
+  text-align: center;
+  font-weight: 500;
+  break-after: avoid;
+  color: #1d1a16;
+}
+.page.book-mode .ProseMirror hr {
+  border: 0;
+  margin: 1em 0;
+  text-align: center;
+  break-inside: avoid;
+}
+.page.book-mode .ProseMirror hr::after {
+  content: "* * *";
+  color: #6b6258;
+}
+.page.book-mode .ProseMirror blockquote {
+  margin: 0.8em 1.4em;
+  font-style: italic;
+}
+.page.book-mode .ProseMirror figure.attachment {
+  margin: 0.8em 0;
+  break-inside: avoid;
+  text-align: center;
+}
+.page.book-mode .ProseMirror figure.attachment img,
+.page.book-mode .ProseMirror figure.attachment video {
+  max-width: 100%;
+  max-height: calc(var(--bk-texth) * 0.85);
+  object-fit: contain;
+}
+/* No livro, a imagem sem o nome do arquivo embaixo (some só se o arquivo existir). */
+.page.book-mode .ProseMirror figure.attachment.kind-image:not(.missing) figcaption {
   display: none;
 }
-.editor-split.book-only > .book-panel {
-  flex: 1;
-  max-width: none;
+.page.book-mode.drop-cap .ProseMirror > p:first-child::first-letter {
+  float: left;
+  font-size: 3.1em;
+  line-height: 0.82;
+  padding: 0.06em 0.08em 0 0;
+  font-weight: 500;
 }
-.book-panel-head .book-panel-mode {
-  flex: none;
-  flex-wrap: nowrap;
-}
-.book-panel-mode button {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.book-panel-head b {
-  font: 600 13.5px/1.2 var(--font-ui);
-}
-.book-panel-head small {
-  font-size: 11.5px;
-}
-.book-panel-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  position: relative;
-}
-.book-panel-track {
-  position: relative;
-  margin-top: 18px;
-}
-.book-spread {
+.bk-sheets {
   position: absolute;
-  display: flex;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.25);
-  border-radius: 3px;
+  top: 28px;
+  left: 28px;
+  z-index: 0;
+  pointer-events: none;
 }
-.book-spread.here {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+.bk-sheet {
+  position: absolute;
+  top: 0;
+  background: #fbf8f1;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
-.book-slot {
-  position: relative;
-  overflow: hidden;
-  background: #efe9dc;
-}
-.book-slot:first-child {
+.bk-sheet.left {
   border-radius: 3px 0 0 3px;
+  background: linear-gradient(90deg, #fbf8f1 88%, #ece4d4);
 }
-.book-slot:last-of-type {
+.bk-sheet.right {
   border-radius: 0 3px 3px 0;
+  background: linear-gradient(270deg, #fbf8f1 88%, #ece4d4);
 }
-.book-spread-label {
+/* Entre uma abertura e a outra, um respiro (a folha da direita fecha a abertura). */
+.bk-sheet.right::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -1px;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--bg) 82%, #000);
+}
+.bk-head,
+.bk-folio {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -20px;
   text-align: center;
-  font: 11px/1 var(--font-ui);
+  color: #6b6258;
+  font-family: var(--prose-font);
+}
+.bk-head {
+  font-style: italic;
+}
+.bk-panel {
+  width: 250px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.bk-panel header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bk-panel header b {
+  flex: 1;
+  font: 600 14px/1.2 var(--font-ui);
+}
+.bk-panel p {
+  margin: 0;
+}
+.bk-panel h4 {
+  margin: 6px 0 0;
+  font: 600 11px/1.2 var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--muted);
 }
-.book-panel-wait {
-  padding: 20px;
+.bk-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 13px/1.2 var(--font-ui);
+  color: var(--fg);
 }
-.book-panel-foot {
-  margin: 0;
-  padding: 8px 14px;
-  border-top: 1px solid var(--line);
+.bk-field .tool-select {
+  max-width: 140px;
 }
-@media (max-width: 1100px) {
-  .editor-split.with-book .page-wrap {
-    display: none;
-  }
-  .book-panel {
-    flex: 1;
+.bk-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bk-stepper b {
+  min-width: 58px;
+  text-align: center;
+  font: 600 12.5px/1 var(--font-ui);
+}
+.bk-stepper button {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--fg);
+  cursor: pointer;
+}
+.bk-stepper.wide {
+  justify-content: space-between;
+}
+.bk-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 13px/1.2 var(--font-ui);
+}
+@media (max-width: 1000px) {
+  .bk-panel {
+    width: 210px;
   }
 }
 .comments-panel {

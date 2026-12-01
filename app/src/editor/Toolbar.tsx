@@ -231,7 +231,7 @@ export function Toolbar({
         run={() => useApp.getState().setView("history")}
       />
       <ToolButton
-        label={bookView ? "Fechar o livro diagramado" : "Ver o livro diagramado (páginas duplas)"}
+        label={bookView ? "Voltar ao texto corrido" : "Escrever na página do livro (diagramado)"}
         icon="book"
         on={bookView}
         run={() => setSettings({ bookView: !bookView })}
