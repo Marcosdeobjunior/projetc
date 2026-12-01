@@ -7,7 +7,7 @@ import { Settings, type SettingsTab } from "./Settings";
 import { AppBar, HomeSidebar, folderName, useHomeNav } from "./HomeNav";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { BookScene, paginate } from "./BookScene";
-import { Shelf, useCovers } from "./Shelf";
+import { useCovers } from "./Shelf";
 import { EloGlobe } from "./EloGlobe";
 import { RadioButton } from "./Music";
 import { getMiniBook, peekMiniBook, prepareMiniBook } from "../book/miniBook";
@@ -16,14 +16,7 @@ import { useSync } from "../state/sync";
 import { useSettings } from "../state/settings";
 import { useFolderSyncStatus } from "../state/syncStatus";
 import type { RemoteProject } from "../sync/drive";
-import {
-  coverHue,
-  quoteOfTheDay,
-  timeAgo,
-  useGoals,
-  useLibraryStats,
-  type ProjectStats,
-} from "./library";
+import { coverHue, timeAgo, useGoals, useLibraryStats, type ProjectStats } from "./library";
 
 const dateFmt = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
@@ -53,7 +46,6 @@ export function Home() {
   const [creating, setCreating] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
-  const [quoteOffset, setQuoteOffset] = useState(0);
   const desktop = platform?.kind === "desktop";
   const nav = useHomeNav();
 
@@ -156,28 +148,8 @@ export function Home() {
                   <EloGlobe vault={current} />
                   <RadioButton />
                 </div>
-                <label className="projects-search">
-                  <Icon name="search" size={15} />
-                  <span className="sr-only">Buscar projeto</span>
-                  <input
-                    type="search"
-                    value={query}
-                    placeholder="Buscar por título…"
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
               </div>
             </header>
-
-            <Inspiration offset={quoteOffset} onNext={() => setQuoteOffset((n) => n + 1)} />
-
-            {!desktop && (
-              <p className="notice">
-                {platform?.persistent === false
-                  ? "Prévia no navegador: este navegador não permite guardar dados, então os projetos somem ao fechar a página."
-                  : "Prévia no navegador: os projetos ficam guardados só neste navegador. No app desktop, cada projeto é uma pasta no seu computador."}
-              </p>
-            )}
 
             {folderToConvert && (
               <div className="panel convert" role="alertdialog" aria-labelledby="convert-title">
@@ -266,18 +238,6 @@ export function Home() {
                 )}
               </section>
             </div>
-
-            <Shelf
-              platform={platform}
-              vaults={filtered}
-              stats={stats}
-              goals={goals}
-              activeRoot={current?.root ?? null}
-              query={query}
-              onSelect={setSelected}
-              onOpen={(root) => void openVault(root)}
-              onCreate={() => setCreating(true)}
-            />
 
             <DriveProjects />
           </div>
@@ -472,30 +432,6 @@ function BookPreview({
       load={load}
       prefetch={prefetch}
     />
-  );
-}
-
-function Inspiration({ offset, onNext }: { offset: number; onNext(): void }) {
-  const q = quoteOfTheDay(offset);
-  return (
-    <section className="panel inspiration" aria-labelledby="quote-title">
-      <div className="row-title">
-        <h2 id="quote-title" className="kicker">
-          Inspiração do dia
-        </h2>
-        <button
-          type="button"
-          className="icon-btn"
-          title="Outra citação"
-          aria-label="Outra citação"
-          onClick={onNext}
-        >
-          <Icon name="refresh" size={15} />
-        </button>
-      </div>
-      <blockquote>“{q.text}”</blockquote>
-      <p className="quote-author">— {q.author}</p>
-    </section>
   );
 }
 

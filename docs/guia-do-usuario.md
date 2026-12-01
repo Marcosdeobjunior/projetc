@@ -116,14 +116,13 @@ com erro; passe o mouse para ver o motivo) e o nome da pasta ativa. A barra late
 Recolha a barra com o botão no topo dela ou com **Ctrl+\\**; recolhida, ela vira um trilho de ícones.
 
 No centro ficam o livro em 3D do projeto ativo (arraste para girar; clique para abrir a capa e
-folhear o miolo diagramado), os números do projeto, o progresso, a atividade recente, os outros
-projetos e, com uma conta Google conectada, os projetos que estão no Drive.
+folhear o miolo diagramado), os números do projeto, o progresso, a atividade recente e, com uma
+conta Google conectada, os projetos que estão no Drive. Os outros projetos ficam em **Pastas**, na
+barra lateral.
 
-Na **estante**, cada projeto aparece como um livro de lombada para fora. A lombada, a capa e a
-quarta capa (no livro 3D) vêm do projeto gráfico de cada livro: se você enviou a **capa pronta**
-(Configurações → Diagramação → Capa → _Já tenho a capa pronta_), aparece a arte enviada; senão,
-o desenho padrão da Tália. A última lombada, tracejada, começa um livro novo. O planeta ao lado da
-busca abre o **Elo** do projeto ativo.
+A capa e a quarta capa do livro 3D vêm do projeto gráfico de cada livro: se você enviou a **capa
+pronta** (Configurações → Diagramação → Capa → _Já tenho a capa pronta_), aparece a arte enviada;
+senão, o desenho padrão da Tália. O planeta no alto, à direita, abre o **Elo** do projeto ativo.
 
 A tela de projetos usa um **fundo liso**, na cor da paleta. Em **Configurações → Geral → Tela de
 projetos** dá para colocar uma imagem sua; ela vale em qualquer paleta até você voltar para o fundo
