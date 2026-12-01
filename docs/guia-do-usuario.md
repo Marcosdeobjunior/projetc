@@ -597,10 +597,8 @@ A busca não procura dentro dos anexos nem na lixeira.
 O botão **Grafo** (barra lateral) mostra todos os textos do projeto como pontos e as ligações
 entre eles como linhas, no estilo do Obsidian:
 
-- cada tipo tem **cor e forma** próprias: cenas (quadrado azul), personagens (círculo laranja),
-  lugares (triângulo verde), ideias (losango amarelo), calendários (anel lilás), idiomas (hexágono
-  azul-turquesa) e organizações (pentágono rosa). Os botões do alto são a legenda, com quantos
-  textos há de cada tipo; clique neles para esconder ou mostrar o tipo;
+- cada **cor** é um tipo: cenas, personagens, lugares, ideias, calendários, idiomas e organizações. Clique nos botões do alto para
+  esconder ou mostrar cada tipo;
 - **linha cheia** = link `[[…]]` escrito; **linha tracejada** = menção automática (o nome de uma
   nota aparecendo no texto). A caixa **Menções automáticas** liga ou desliga essas linhas;
 - pontos com mais ligações são maiores; o texto aberto ganha um contorno;

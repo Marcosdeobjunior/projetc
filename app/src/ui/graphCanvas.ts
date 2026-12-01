@@ -10,81 +10,7 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from "d3-force";
-import type { Graph, GraphEdge, GraphNode, NodeType } from "../links/links";
-
-/**
- * Cada tipo de texto tem cor e forma próprias no Elo (a forma ajuda quem não
- * distingue bem as cores). Duas versões de cada cor: para fundo escuro e claro.
- */
-export type NodeShape =
-  "square" | "circle" | "triangle" | "diamond" | "ring" | "hexagon" | "pentagon";
-export const NODE_STYLE: Record<NodeType, { shape: NodeShape; dark: string; light: string }> = {
-  scene: { shape: "square", dark: "#8fb0ff", light: "#3a63d6" },
-  personagens: { shape: "circle", dark: "#ff9e7a", light: "#d4572f" },
-  lugares: { shape: "triangle", dark: "#6fd39b", light: "#1f8f55" },
-  ideias: { shape: "diamond", dark: "#f2c94c", light: "#a87a06" },
-  calendarios: { shape: "ring", dark: "#c58cff", light: "#8a4fd6" },
-  idiomas: { shape: "hexagon", dark: "#4fd1d9", light: "#11858f" },
-  organizacoes: { shape: "pentagon", dark: "#f27fb5", light: "#c2417f" },
-};
-
-/** O fundo é escuro? (pela luminância da cor resolvida) */
-export function isDarkColor(rgb: string): boolean {
-  const m = rgb.match(/\d+(\.\d+)?/g);
-  if (!m || m.length < 3) return true;
-  const [r, g, b] = m.map(Number) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
-}
-
-/** Desenha a forma do tipo (preenchida) centrada em x, y, com "raio" r. */
-export function shapePath(
-  ctx: CanvasRenderingContext2D,
-  shape: NodeShape,
-  x: number,
-  y: number,
-  r: number,
-) {
-  ctx.beginPath();
-  const poly = (n: number, rot: number, rr = r) => {
-    for (let i = 0; i < n; i++) {
-      const a = rot + (i / n) * Math.PI * 2;
-      const px = x + Math.cos(a) * rr;
-      const py = y + Math.sin(a) * rr;
-      if (i) ctx.lineTo(px, py);
-      else ctx.moveTo(px, py);
-    }
-    ctx.closePath();
-  };
-  switch (shape) {
-    case "square": {
-      const s = r * 0.9;
-      const c = s * 0.35;
-      // (roundRect falta em WebViews antigos: cai num quadrado simples)
-      if (ctx.roundRect) ctx.roundRect(x - s, y - s, s * 2, s * 2, c);
-      else ctx.rect(x - s, y - s, s * 2, s * 2);
-      break;
-    }
-    case "triangle":
-      poly(3, -Math.PI / 2, r * 1.18);
-      break;
-    case "diamond":
-      poly(4, -Math.PI / 2, r * 1.15);
-      break;
-    case "hexagon":
-      poly(6, 0, r * 1.05);
-      break;
-    case "pentagon":
-      poly(5, -Math.PI / 2, r * 1.08);
-      break;
-    case "ring":
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.moveTo(x + r * 0.45, y);
-      ctx.arc(x, y, r * 0.45, 0, Math.PI * 2, true);
-      break;
-    default:
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-  }
-}
+import type { Graph, GraphEdge, GraphNode } from "../links/links";
 
 /*
  * Desenho interativo do grafo num <canvas>, usado pelo grafo completo e pelo
@@ -281,24 +207,23 @@ export function mountGraph(
     const muted = color("--muted");
     const accent = color("--accent");
     const bg = color("--bg");
-    const dark = isDarkColor(bg);
     for (const n of nodes) {
       const r = radius(n);
       const on = lit(n.id);
-      const st = NODE_STYLE[n.type] ?? NODE_STYLE.ideias;
-      ctx.globalAlpha = on ? 1 : 0.18;
-      // Cada tipo na sua cor e forma; um contorno na cor do fundo separa pontos vizinhos.
-      shapePath(ctx, st.shape, n.x!, n.y!, r);
-      ctx.fillStyle = dark ? st.dark : st.light;
-      ctx.fill("evenodd");
-      ctx.lineWidth = 1.2 / k;
-      ctx.strokeStyle = bg;
-      ctx.stroke();
-      if (n === hover || n.id === activeId) {
-        // Texto aberto e ponto sob o mouse: anel na cor de destaque em volta da forma.
-        ctx.lineWidth = (n === hover ? 2.2 : 1.5) / k;
+      ctx.globalAlpha = on ? 1 : 0.2;
+      // Ponto liso: cinza neutro; o texto aberto e o ponto sob o mouse na cor de destaque.
+      ctx.fillStyle = n === hover || n.id === activeId ? accent : on && focus ? fg : muted;
+      ctx.beginPath();
+      ctx.arc(n.x!, n.y!, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (n.id === activeId && n !== hover) {
+        // Anel fino em volta do texto aberto, separado do ponto pela cor de fundo.
+        ctx.lineWidth = 1.5 / k;
+        ctx.strokeStyle = bg;
+        ctx.stroke();
         ctx.strokeStyle = accent;
-        shapePath(ctx, st.shape === "ring" ? "circle" : st.shape, n.x!, n.y!, r + 3 / k);
+        ctx.beginPath();
+        ctx.arc(n.x!, n.y!, r + 2.5 / k, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
