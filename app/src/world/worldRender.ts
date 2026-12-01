@@ -339,15 +339,20 @@ export function bakeBase(
       let rgb: [number, number, number];
       if (v < SEA - 0.5) {
         // (lagos: a cor pela profundidade de verdade, não pela altura de desenho)
-        const lkc = d.lake[cell]!;
-        const vd = lkc >= 0 ? Math.max(v, heightAt(d.eff, x, y)) : v;
+        // Quanto do ponto é lago (de perto, misturado entre as células, sem quadrados).
+        const lakeK = fine ? shareAt(x, y, (c) => d.lake[c]! >= 0) : d.lake[cell]! >= 0 ? 1 : 0;
+        const vd = v + (Math.max(v, heightAt(d.eff, x, y)) - v) * lakeK;
         const depth = Math.max(0, Math.min(1, vd / (SEA - 1)));
         rgb = lerp3(DEEP, SHALLOW, Math.pow(depth, 1.6));
         // Água rasa perto da costa, suave (pela altura interpolada, não pela célula).
         if (v > SEA - 16) rgb = lerp3(rgb, COAST_SEA, ((v - (SEA - 16)) / 16) * 0.4);
         // Lago salgado: água mais clara e esverdeada.
-        const lk = d.lake[cell]!;
-        if (lk >= 0 && d.lakes[lk]?.salty) rgb = lerp3(rgb, SALT_LAKE, 0.55);
+        const saltK = fine
+          ? shareAt(x, y, (c) => d.lake[c]! >= 0 && !!d.lakes[d.lake[c]!]?.salty)
+          : d.lake[cell]! >= 0 && d.lakes[d.lake[cell]!]?.salty
+            ? 1
+            : 0;
+        if (saltK > 0) rgb = lerp3(rgb, SALT_LAKE, 0.55 * saltK);
         // De perto: leve ondulação na água.
         if (fine) {
           const f = 1 + (vnoise(x * 9 + y * 3, y * 9) - 0.5) * 0.05;

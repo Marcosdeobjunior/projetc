@@ -1233,6 +1233,7 @@ function WorldEditor({
             meta={meta}
             selectedBurg={selected?.kind === "burg" ? selected.id : null}
             focus={burg ?? null}
+            bakeRegion={bakeDetail}
             onHover={(x, y) => setHover(hoverText(x, y))}
             onPick={(x, y) => {
               const b = map.burgs.find((q) => q.x === x && q.y === y);

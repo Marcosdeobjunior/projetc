@@ -31,6 +31,14 @@ export interface GlobeProps {
   onHover(x: number | null, y: number | null): void;
   /** Centro inicial (em células), ex.: a cidade selecionada. */
   focus?: { x: number; y: number } | null;
+  /**
+   * Assa um trecho do mapa em alta resolução (pixels por célula, trecho em
+   * células): o globo usa isso para ficar nítido de perto.
+   */
+  bakeRegion?: (
+    res: number,
+    region: { x: number; y: number; w: number; h: number },
+  ) => HTMLCanvasElement;
 }
 
 export function GlobeCpu(p: GlobeProps) {

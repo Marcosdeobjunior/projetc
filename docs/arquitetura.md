@@ -458,7 +458,10 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   (`view.s × devicePixelRatio > 1,6 × PX`), `WorldMapView` assa só o trecho visível em alta
   resolução (`bakeBase` com `region`: textura fina por `vnoise`, temperatura interpolada, bioma,
   dono e cultura com bordas suaves), em blocos de 160 px do centro para fora, sem travar a tela;
-  `drawWorld` desenha esse trecho (`detail`) por cima da imagem do planeta.
+  `drawWorld` desenha esse trecho (`detail`) por cima da imagem do planeta. O globo (`ui/GlobeView.tsx`) faz o
+  mesmo: quando o giro para e o zoom passa de 1,5 × `TEX`, assa o trecho visível (pela prop
+  `bakeRegion`), desenha costa, rios e fronteiras nele com `drawWorld` e sobe como segunda textura
+  (`dtex`, retângulo `drect` em uv); o shader usa essa textura dentro do retângulo.
 - Clima, culturas e nomes (ideias estudadas no Fantasy Map Generator, de código aberto, e
   reimplementadas aqui): `climate()` em `world/worldgen.ts` calcula a temperatura em °C (trópicos,
   queda até os polos, −6,5 °C/km) e a chuva por ventos predominantes em faixas de 30° (umidade
