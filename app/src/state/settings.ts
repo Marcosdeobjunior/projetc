@@ -94,10 +94,6 @@ interface Prefs {
   homeBgDim: number;
   /** Fonte, tamanho e espaçamentos do texto no editor. */
   textStyle: TextStyle;
-  /** Painel de ajustes da diagramação aberto ao lado das páginas do editor. */
-  bookView: boolean;
-  /** Tamanho das páginas na tela, no modo livro (1 = tamanho real; 0 = ajustar à tela). */
-  bookZoom: number;
 }
 
 interface SettingsState extends Prefs {
@@ -127,8 +123,6 @@ const DEFAULTS: Prefs = {
   homeBg: "liso",
   homeBgDim: 45,
   textStyle: DEFAULT_TEXT_STYLE,
-  bookView: true,
-  bookZoom: 0,
 };
 
 function loadImage(): string | null {
@@ -223,8 +217,6 @@ useSettings.subscribe((s, prev) => {
     homeBg: s.homeBg,
     homeBgDim: s.homeBgDim,
     textStyle: s.textStyle,
-    bookView: s.bookView,
-    bookZoom: s.bookZoom,
   };
   try {
     localStorage.setItem(KEY, JSON.stringify(prefs));

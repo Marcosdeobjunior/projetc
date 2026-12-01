@@ -444,17 +444,6 @@ Da esquerda para a direita:
 | Relógio                      | Abre o [Histórico de versões](#8-histórico-de-versões)                                                                                                                   |
 | Grafo pequeno                | Mostra ou esconde o [minimapa](#72-minimapa)                                                                                                                             |
 
-**Página do livro:** o editor é a própria página do livro: você escreve direto nas páginas já
-diagramadas, duas a duas lado a lado como o livro aberto, com o formato, a fonte, o corpo, a
-entrelinha e as margens do projeto gráfico; o texto passa sozinho para a página seguinte, as
-imagens anexadas entram na página (sem o nome do arquivo), e cada página tem número (e o título no
-alto, se ligado). O painel **Diagramação**, à direita, ajusta formato, fonte, corpo, entrelinha,
-margens, capitular e título no alto; as mudanças valem na hora e são as mesmas de Configurações →
-Diagramação (exportação e impressão usam o mesmo projeto gráfico). Em **Tamanho na tela**,
-**Ajustar à tela** mostra a abertura inteira; − e + escolhem um tamanho fixo. O × esconde o painel,
-e a aba **Diagramação**, no canto, abre de novo. Nas páginas da tela, as margens de dentro e de fora
-aparecem com a média das duas, para as páginas se encostarem como no livro aberto.
-
 **Comentários:** selecione o trecho exato que quer comentar e clique em **Comentar** na barra
 (ou **Ctrl+Alt+M**). Escreva e confirme (**Ctrl+Enter** também salva). O trecho fica marcado no
 texto e o comentário aparece no painel **Comentários**, à direita, que abre e fecha pelo botão de
