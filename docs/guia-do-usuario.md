@@ -1146,7 +1146,9 @@ inventados) e **estradas** entre elas.
 - **Zoom e tela cheia:** o zoom aparece em % no canto (100% = o planeta inteiro, sem rolagem). Em
   100% o mapa todo cabe na área, e a sobra (o planeta é duas vezes mais largo que alto) é pintada
   como continuação do mar polar, sem faixas vazias; não dá para afastar além disso, e ao aproximar
-  o mapa para nas bordas (não rola sem fim). O botão de mapa inteiro volta a 100%. **Tela cheia**,
+  o mapa para nas bordas (não rola sem fim). De perto, o trecho visível é redesenhado em alta
+  resolução (em menos de um segundo, do centro para as bordas), com textura do terreno, copas nas
+  matas e costas e lagos de contorno liso. O botão de mapa inteiro volta a 100%. **Tela cheia**,
   no alto, põe o mapa (plano ou globo) na tela toda do computador; **Esc** ou **Sair da tela
   cheia** volta.
 - **Clima de verdade:** a temperatura cai do equador aos polos e com a altitude, e a chuva é

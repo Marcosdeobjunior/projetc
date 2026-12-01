@@ -63,7 +63,7 @@ function relief(e: number) {
 }
 
 /** Altura interpolada (bilinear) num ponto em coordenadas de célula (centros em +0,5). */
-export function heightAt(h: Uint8Array, x: number, y: number): number {
+export function heightAt(h: ArrayLike<number>, x: number, y: number): number {
   // A longitude dá a volta: a coluna depois da última é a primeira.
   const fx = (((x - 0.5) % COLS) + COLS) % COLS;
   const fy = Math.max(0, Math.min(ROWS - 1.001, y - 0.5));
@@ -79,6 +79,151 @@ export function heightAt(h: Uint8Array, x: number, y: number): number {
   const c = h[r1 + x0]!;
   const d = h[r1 + x1]!;
   return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+}
+
+/**
+ * Alturas só para desenhar: o fundo de cada lago "espelha" a margem, para o
+ * contorno do lago cair no meio do caminho entre a água e a terra (e não
+ * colado no centro das células, o que deixava os lagos retangulares). A
+ * imagem e a linha usam as mesmas alturas, então continuam coincidindo.
+ */
+const drawHeightsCache = new WeakMap<Derived, Float32Array>();
+export function drawHeights(d: Derived): Float32Array {
+  const hit = drawHeightsCache.get(d);
+  if (hit) return hit;
+  const e = d.eff;
+  const out = Float32Array.from(e);
+  const level = SEA - 0.5;
+  for (let i = 0; i < e.length; i++) {
+    if (d.lake[i]! < 0) continue;
+    const x = i % COLS;
+    const y = (i / COLS) | 0;
+    let sum = 0;
+    let n = 0;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= ROWS) continue;
+      const j = yy * COLS + ((x + dx + COLS) % COLS);
+      if (e[j]! >= level) {
+        sum += e[j]!;
+        n++;
+      }
+    }
+    if (n) out[i] = Math.min(e[i]!, 2 * level - sum / n);
+  }
+  drawHeightsCache.set(d, out);
+  return out;
+}
+
+/** Alturas para o sombreamento: cada lago vira terra plana no nível da margem. */
+const shadeHeightsCache = new WeakMap<Derived, Float32Array>();
+function shadeHeights(d: Derived): Float32Array {
+  const hit = shadeHeightsCache.get(d);
+  if (hit) return hit;
+  const e = d.eff;
+  const out = Float32Array.from(e);
+  const level = SEA - 0.5;
+  // Algumas passadas: o nível da margem entra até o meio dos lagos grandes.
+  for (let pass = 0; pass < 6; pass++)
+    for (let i = 0; i < e.length; i++) {
+      if (d.lake[i]! < 0) continue;
+      const x = i % COLS;
+      const y = (i / COLS) | 0;
+      let sum = 0;
+      let n = 0;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= ROWS) continue;
+        const j = yy * COLS + ((x + dx + COLS) % COLS);
+        if (out[j]! >= level) {
+          sum += out[j]!;
+          n++;
+        }
+      }
+      if (n) out[i] = sum / n;
+    }
+  shadeHeightsCache.set(d, out);
+  return out;
+}
+
+/** Valor de um campo por célula interpolado (bilinear) num ponto, como `heightAt`. */
+function fieldAt(f: ArrayLike<number>, x: number, y: number): number {
+  const fx = (((x - 0.5) % COLS) + COLS) % COLS;
+  const fy = Math.max(0, Math.min(ROWS - 1.001, y - 0.5));
+  const x0 = fx | 0;
+  const x1 = (x0 + 1) % COLS;
+  const y0 = fy | 0;
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const r0 = y0 * COLS;
+  const r1 = r0 + COLS;
+  const a = f[r0 + x0]!;
+  const b = f[r0 + x1]!;
+  const c = f[r1 + x0]!;
+  const dd = f[r1 + x1]!;
+  return (a + (b - a) * tx) * (1 - ty) + (c + (dd - c) * tx) * ty;
+}
+
+/**
+ * Fração (0 a 1) das quatro células em volta do ponto que cumprem `pred`,
+ * pesada pela distância: vira uma transição suave em vez de um degrau.
+ */
+function shareAt(x: number, y: number, pred: (cell: number) => boolean): number {
+  const fx = (((x - 0.5) % COLS) + COLS) % COLS;
+  const fy = Math.max(0, Math.min(ROWS - 1.001, y - 0.5));
+  const x0 = fx | 0;
+  const x1 = (x0 + 1) % COLS;
+  const y0 = fy | 0;
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const r0 = y0 * COLS;
+  const r1 = r0 + COLS;
+  const v = (c: number) => (pred(c) ? 1 : 0);
+  return (
+    (v(r0 + x0) * (1 - tx) + v(r0 + x1) * tx) * (1 - ty) +
+    (v(r1 + x0) * (1 - tx) + v(r1 + x1) * tx) * ty
+  );
+}
+
+/** Cor misturada das quatro células em volta (e quanto delas tem cor). */
+function tintAt(
+  x: number,
+  y: number,
+  colorOf: (cell: number) => [number, number, number] | undefined,
+): { rgb: [number, number, number]; cover: number } | null {
+  const fx = (((x - 0.5) % COLS) + COLS) % COLS;
+  const fy = Math.max(0, Math.min(ROWS - 1.001, y - 0.5));
+  const x0 = fx | 0;
+  const x1 = (x0 + 1) % COLS;
+  const y0 = fy | 0;
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const r0 = y0 * COLS;
+  const cells = [r0 + x0, r0 + x1, r0 + COLS + x0, r0 + COLS + x1];
+  const w = [(1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty];
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let sum = 0;
+  for (let k = 0; k < 4; k++) {
+    const col = colorOf(cells[k]!);
+    if (!col) continue;
+    r += col[0] * w[k]!;
+    g += col[1] * w[k]!;
+    b += col[2] * w[k]!;
+    sum += w[k]!;
+  }
+  return sum ? { rgb: [r / sum, g / sum, b / sum], cover: sum } : null;
 }
 
 /** Cor do bioma misturando as quatro células em volta (sem degraus entre células). */
@@ -110,6 +255,34 @@ function biomeAt(d: Derived, x: number, y: number): [number, number, number] {
   return [r / sum, g / sum, b / sum];
 }
 
+/** Ruído suave (valor em grade, interpolado) em [0, 1]: textura fina do terreno de perto. */
+function vnoise(x: number, y: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const tx = x - xi;
+  const ty = y - yi;
+  const h = (a: number, b: number) => {
+    let n = (a * 374761393 + b * 668265263) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const sx = tx * tx * (3 - 2 * tx);
+  const sy = ty * ty * (3 - 2 * ty);
+  const a = h(xi, yi);
+  const b = h(xi + 1, yi);
+  const c = h(xi, yi + 1);
+  const d = h(xi + 1, yi + 1);
+  return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
+}
+
+/** Trecho do mapa (em células) para assar em alta resolução; `x` pode passar da borda. */
+export interface BaseRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export function bakeBase(
   map: WorldMap,
   d: Derived,
@@ -119,35 +292,67 @@ export function bakeBase(
   res = PX,
   /** Religião de cada célula e as cores (modo "religioes"). */
   faith?: { cells: Int16Array; colors: string[] },
+  /**
+   * Só um trecho, em alta resolução (o zoom de perto): ganha também textura
+   * fina (grão do terreno, copas, ondas) que a imagem do planeta inteiro não tem.
+   */
+  region?: BaseRegion,
 ): HTMLCanvasElement {
-  const W = COLS * res;
-  const H = ROWS * res;
+  const W = region ? Math.max(1, Math.ceil(region.w * res)) : COLS * res;
+  const H = region ? Math.max(1, Math.ceil(region.h * res)) : ROWS * res;
+  const ox = region?.x ?? 0;
+  const oy = region?.y ?? 0;
+  const fine = !!region && res > PX * 1.5;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
   const img = ctx.createImageData(W, H);
   const px = img.data;
-  // Alturas efetivas: os lagos aparecem como água.
-  const h = d.eff;
+  // Alturas efetivas: os lagos aparecem como água (com a margem a meio caminho).
+  const h = drawHeights(d);
+  const sh = shadeHeights(d);
   const stateRgb = map.states.map((s) => hex(s.color));
   const cultureRgb = (map.cultures ?? []).map((c) => hex(c.color));
   const faithRgb = (faith?.colors ?? []).map(hex);
   for (let py = 0; py < H; py++) {
     for (let pxx = 0; pxx < W; pxx++) {
-      const x = (pxx + 0.5) / res;
-      const y = (py + 0.5) / res;
+      const x = ox + (pxx + 0.5) / res;
+      const y = oy + (py + 0.5) / res;
       const v = heightAt(h, x, y);
-      const cell = Math.min(ROWS - 1, y | 0) * COLS + Math.min(COLS - 1, x | 0);
+      const cell =
+        Math.max(0, Math.min(ROWS - 1, Math.floor(y))) * COLS +
+        (((Math.floor(x) % COLS) + COLS) % COLS);
+      // De perto, as células não podem aparecer como quadrados: bioma, dono e
+      // cultura são lidos num ponto levemente deslocado (bordas orgânicas) e a
+      // temperatura é interpolada.
+      let cl = cell;
+      if (fine) {
+        const jx = (vnoise(x * 1.3, y * 1.3) - 0.5) * 0.9 + (vnoise(x * 4.1, y * 4.1) - 0.5) * 0.35;
+        const jy =
+          (vnoise(x * 1.3 + 17, y * 1.3 + 5) - 0.5) * 0.9 +
+          (vnoise(x * 4.1 + 9, y * 4.1) - 0.5) * 0.35;
+        const yy = Math.max(0, Math.min(ROWS - 1, Math.floor(y + jy)));
+        cl = yy * COLS + (((Math.floor(x + jx) % COLS) + COLS) % COLS);
+        if (!d.land[cl] && d.land[cell]) cl = cell;
+      }
       let rgb: [number, number, number];
       if (v < SEA - 0.5) {
-        const depth = Math.max(0, Math.min(1, v / (SEA - 1)));
+        // (lagos: a cor pela profundidade de verdade, não pela altura de desenho)
+        const lkc = d.lake[cell]!;
+        const vd = lkc >= 0 ? Math.max(v, heightAt(d.eff, x, y)) : v;
+        const depth = Math.max(0, Math.min(1, vd / (SEA - 1)));
         rgb = lerp3(DEEP, SHALLOW, Math.pow(depth, 1.6));
         // Água rasa perto da costa, suave (pela altura interpolada, não pela célula).
         if (v > SEA - 16) rgb = lerp3(rgb, COAST_SEA, ((v - (SEA - 16)) / 16) * 0.4);
         // Lago salgado: água mais clara e esverdeada.
         const lk = d.lake[cell]!;
         if (lk >= 0 && d.lakes[lk]?.salty) rgb = lerp3(rgb, SALT_LAKE, 0.55);
+        // De perto: leve ondulação na água.
+        if (fine) {
+          const f = 1 + (vnoise(x * 9 + y * 3, y * 9) - 0.5) * 0.05;
+          rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+        }
       } else {
         const e = Math.max(0, (v - SEA) / 127);
         if (mode === "relevo") rgb = relief(e);
@@ -166,27 +371,41 @@ export function bakeBase(
           rgb = biomeAt(d, x + jx, y + jy);
         }
         if (mode === "biomas") {
-          const b = d.land[cell] ? d.biome[cell]! : 4;
+          const b = d.land[cl] ? d.biome[cl]! : 4;
           // Praia: faixa de areia bem junto ao mar (não em gelo nem em pântano).
           if (v < SEA + 3 && b !== 11 && b !== 12 && b !== 10)
             rgb = lerp3(rgb, SAND, ((SEA + 3 - v) / 3) * 0.75);
           // Altitude: rocha nas encostas altas e neve nos picos (mais baixa onde é frio).
-          const temp = d.temp[cell]!;
+          const temp = fine ? fieldAt(d.temp, x, y) : d.temp[cell]!;
           const rock = Math.max(0, Math.min(1, (e - 0.5) / 0.25));
           if (rock > 0) rgb = lerp3(rgb, ROCK, rock * 0.65);
           const snowLine = 0.72 + temp * 0.18;
           const snow = Math.max(0, Math.min(1, (e - snowLine) / 0.08));
           if (snow > 0) rgb = lerp3(rgb, SNOW, snow * 0.9);
           // Textura: florestas com copas (pontilhado), campos e desertos lisos.
-          if (b >= 5 && b <= 9) {
-            const g = Math.sin(pxx * 2.3 + py * 1.1) * Math.sin(py * 2.9 - pxx * 0.7);
+          // De perto, as copas aparecem aos poucos na borda da mata (sem degrau).
+          const forest = fine
+            ? shareAt(x + (vnoise(x * 3, y * 3) - 0.5) * 0.6, y, (c) => {
+                const bb = d.land[c] ? d.biome[c]! : 0;
+                return bb >= 5 && bb <= 9;
+              })
+            : 0;
+          if (fine && forest > 0) {
+            const c = vnoise(x * 24, y * 24);
+            const k = 1 - forest * (0.16 - 0.24 * c * c);
+            rgb = [rgb[0] * k, rgb[1] * k, rgb[2] * k];
+          } else if (!fine && b >= 5 && b <= 9) {
+            // (em coordenadas do mapa, para o desenho não mudar com a resolução)
+            const ax = x * PX;
+            const ay = y * PX;
+            const g = Math.sin(ax * 2.3 + ay * 1.1) * Math.sin(ay * 2.9 - ax * 0.7);
             const f = 0.93 + 0.1 * g;
             rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
           }
         }
         // Sombreamento: luz principal do noroeste e luz ambiente; mais forte nas serras.
-        const gx = heightAt(h, x + 0.6, y) - heightAt(h, x - 0.6, y);
-        const gy = heightAt(h, x, y + 0.6) - heightAt(h, x, y - 0.6);
+        const gx = heightAt(sh, x + 0.6, y) - heightAt(sh, x - 0.6, y);
+        const gy = heightAt(sh, x, y + 0.6) - heightAt(sh, x, y - 0.6);
         const flat =
           mode === "politico" ||
           mode === "culturas" ||
@@ -194,17 +413,40 @@ export function bakeBase(
           mode === "economia" ||
           mode === "riqueza";
         const strength = flat ? 0.012 : 0.026 + e * 0.03;
-        const shade = Math.max(0.5, Math.min(1.28, 1.02 - (gx + gy) * strength));
+        // De perto: grão do terreno em três escalas (mais áspero nas serras).
+        if (fine && !flat) {
+          const n =
+            vnoise(x * 5, y * 5) * 0.5 +
+            vnoise(x * 13, y * 13) * 0.3 +
+            vnoise(x * 37, y * 37) * 0.2;
+          const amp = 0.08 + e * 0.12;
+          const f = 1 + (n - 0.5) * amp * 2;
+          rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+        }
+        // Junto da água (mar e lagos) a encosta some aos poucos: o degrau entre o
+        // nível do lago e a terra não pode virar uma faixa de sombra ou de brilho.
+        const nearWater = Math.max(0, Math.min(1, (v - SEA) / 10));
+        const shade =
+          1 + (Math.max(0.5, Math.min(1.28, 1.02 - (gx + gy) * strength)) - 1) * nearWater;
         rgb = [rgb[0] * shade, rgb[1] * shade, rgb[2] * shade];
-        const o = d.owner[cell]!;
-        const cu = d.culture[cell]!;
+        const o = d.owner[cl]!;
+        const cu = d.culture[cl]!;
         if (mode === "culturas") {
           if (cu >= 0 && cultureRgb[cu]) rgb = lerp3(rgb, cultureRgb[cu]!, 0.6);
         } else if (mode === "religioes" || mode === "economia" || mode === "riqueza") {
-          const r = faith?.cells[cell] ?? -1;
+          const r = faith?.cells[cl] ?? -1;
           if (r >= 0 && faithRgb[r]) rgb = lerp3(rgb, faithRgb[r]!, 0.6);
-        } else if ((states || mode === "politico") && o >= 0 && stateRgb[o])
-          rgb = lerp3(rgb, stateRgb[o]!, mode === "politico" ? 0.55 : 0.32);
+        } else if ((states || mode === "politico") && o >= 0 && stateRgb[o]) {
+          // De perto: a cor do estado se mistura com a do vizinho na fronteira.
+          const a = mode === "politico" ? 0.55 : 0.32;
+          if (fine) {
+            // A cor de cada estado vizinho entra na proporção da sua parte do ponto.
+            const t = tintAt(x, y, (c) =>
+              d.land[c] && d.owner[c]! >= 0 ? stateRgb[d.owner[c]!] : undefined,
+            );
+            if (t) rgb = lerp3(rgb, t.rgb, a * t.cover);
+          } else rgb = lerp3(rgb, stateRgb[o]!, a);
+        }
       }
       // Mundo real: estilo de atlas moderno (mar claro, cores limpas).
       if (d.era === "atual") {
@@ -346,6 +588,69 @@ export function chaikin(pts: [number, number][], passes: number): [number, numbe
   return out;
 }
 
+/**
+ * Junta os segmentos do contorno em linhas contínuas e as suaviza (Chaikin),
+ * para a costa e os lagos não ficarem poligonais de perto. As linhas fechadas
+ * continuam fechadas, sem bico no ponto de partida.
+ */
+export function smoothSegmentsPath(seg: Float32Array, passes = 2): Path2D {
+  const key = (x: number, y: number) => `${x.toFixed(3)},${y.toFixed(3)}`;
+  const n = seg.length / 4;
+  const ends = new Map<string, number[]>();
+  for (let i = 0; i < n; i++)
+    for (const e of [0, 2]) {
+      const k = key(seg[i * 4 + e]!, seg[i * 4 + e + 1]!);
+      const list = ends.get(k);
+      if (list) list.push(i);
+      else ends.set(k, [i]);
+    }
+  const used = new Uint8Array(n);
+  /** Próximo segmento livre que toca o ponto, e a outra ponta dele. */
+  const next = (x: number, y: number): [number, number] | null => {
+    const k = key(x, y);
+    for (const j of ends.get(k) ?? []) {
+      if (used[j]) continue;
+      used[j] = 1;
+      return key(seg[j * 4]!, seg[j * 4 + 1]!) === k
+        ? [seg[j * 4 + 2]!, seg[j * 4 + 3]!]
+        : [seg[j * 4]!, seg[j * 4 + 1]!];
+    }
+    return null;
+  };
+  const path = new Path2D();
+  for (let i = 0; i < n; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    const pts: [number, number][] = [
+      [seg[i * 4]!, seg[i * 4 + 1]!],
+      [seg[i * 4 + 2]!, seg[i * 4 + 3]!],
+    ];
+    for (let q = next(...pts[pts.length - 1]!); q; q = next(...pts[pts.length - 1]!)) pts.push(q);
+    for (let q = next(...pts[0]!); q; q = next(...pts[0]!)) pts.unshift(q);
+    const first = pts[0]!;
+    const last = pts[pts.length - 1]!;
+    const closed = pts.length > 3 && key(first[0], first[1]) === key(last[0], last[1]);
+    let out: [number, number][];
+    if (closed) {
+      out = pts.slice(0, -1);
+      for (let p = 0; p < passes; p++) {
+        const nx: [number, number][] = [];
+        for (let q = 0; q < out.length; q++) {
+          const [ax, ay] = out[q]!;
+          const [bx, by] = out[(q + 1) % out.length]!;
+          nx.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25]);
+          nx.push([ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+        }
+        out = nx;
+      }
+    } else out = chaikin(pts, passes);
+    path.moveTo(out[0]![0], out[0]![1]);
+    for (let q = 1; q < out.length; q++) path.lineTo(out[q]![0], out[q]![1]);
+    if (closed) path.closePath();
+  }
+  return path;
+}
+
 /** Linha suave pelos centros das células (rios e estradas). */
 export function cellsPath(
   cells: number[],
@@ -421,13 +726,13 @@ function riverPieces(r: Derived["rivers"][number], d: Derived) {
 
 /** Só a linha da costa (rápida, para a prévia enquanto pinta). */
 export function coastPath(heights: Uint8Array): Path2D {
-  return segmentsPath(contour((i) => heights[i]!, SEA - 0.5));
+  return smoothSegmentsPath(contour((i) => heights[i]!, SEA - 0.5));
 }
 
 /** Costa e fronteiras como caminhos vetoriais. */
 export function buildVectors(map: WorldMap, d: Derived) {
-  const h = d.eff;
-  const coast = segmentsPath(contour((i) => h[i]!, SEA - 0.5));
+  const dh = drawHeights(d);
+  const coast = smoothSegmentsPath(contour((i) => dh[i]!, SEA - 0.5));
   const borders = new Path2D();
   for (let k = 0; k < map.states.length; k++) {
     // Fronteira só em terra (a costa já tem o seu traço).

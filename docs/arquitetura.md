@@ -452,7 +452,13 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   capitais vizinhas). `world/worldRender.ts` assa a imagem de fundo (biomas/relevo/político com
   sombreamento) e monta caminhos vetoriais (costa e fronteiras por marching squares, rios e
   estradas suavizados); o canvas desenha isso com zoom/arraste e os rótulos em pixels de tela, sem
-  sobreposição.
+  sobreposição. A costa e os lagos são o contorno juntado em linhas e suavizado (`smoothSegmentsPath`),
+  sobre `drawHeights` (o fundo do lago espelha a margem, para o contorno cair a meio caminho e não
+  ficar retangular); o sombreamento usa `shadeHeights` (lagos cheios até a margem). De perto
+  (`view.s × devicePixelRatio > 1,6 × PX`), `WorldMapView` assa só o trecho visível em alta
+  resolução (`bakeBase` com `region`: textura fina por `vnoise`, temperatura interpolada, bioma,
+  dono e cultura com bordas suaves), em blocos de 160 px do centro para fora, sem travar a tela;
+  `drawWorld` desenha esse trecho (`detail`) por cima da imagem do planeta.
 - Clima, culturas e nomes (ideias estudadas no Fantasy Map Generator, de código aberto, e
   reimplementadas aqui): `climate()` em `world/worldgen.ts` calcula a temperatura em °C (trópicos,
   queda até os polos, −6,5 °C/km) e a chuva por ventos predominantes em faixas de 30° (umidade
