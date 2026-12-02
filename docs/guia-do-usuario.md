@@ -913,9 +913,11 @@ No alto da prévia:
   arquivo do computador (ele é copiado para `anexos/`). Use uma imagem grande, de pelo menos
   1800 × 2700 pixels, para a impressão sair nítida;
 - **Escurecer a imagem** (0 a 80%) — para o título aparecer sobre a foto;
-- cores: **Fundo**, **Degradê** (segunda cor, de cima para baixo; "tirar" volta à cor única),
-  **Texto** e **Destaque** (o fio entre título e subtítulo, a frase da quarta capa, o autor na
-  lombada);
+- cores: uma amostra da capa mostra o resultado na hora, e seis **combinações prontas** (Noite,
+  Vinho, Floresta, Areia, Névoa, Carvão) trocam as quatro cores de uma vez. Cada cor também pode
+  ser escolhida à parte, clicando na bolinha: **Fundo**, **Degradê** (segunda cor, de cima para
+  baixo; o × volta à cor única), **Texto** e **Destaque** (o fio entre título e subtítulo, a frase
+  da quarta capa, o autor na lombada);
 - **Fonte do título:** Garamond (clássica), Literata (leitura), Fraunces (marcante) ou Figtree
   (sem serifa);
 - **Posição do título:** Em cima, No meio ou Embaixo.

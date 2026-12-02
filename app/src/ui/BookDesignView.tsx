@@ -306,29 +306,7 @@ export function BookDesignView({ session }: { session: Session }) {
                 )}
               </Group>
               <Group title="Cores e tipografia" hint="Fundo, texto, destaque, fonte e posição">
-                <div className="design-row two">
-                  <Color
-                    label="Fundo"
-                    value={cover.background}
-                    onChange={(background) => setCover({ background })}
-                  />
-                  <Color
-                    label="Degradê"
-                    value={cover.background2}
-                    optional
-                    onChange={(background2) => setCover({ background2 })}
-                  />
-                  <Color
-                    label="Texto"
-                    value={cover.textColor}
-                    onChange={(textColor) => setCover({ textColor })}
-                  />
-                  <Color
-                    label="Cor de destaque"
-                    value={cover.accent}
-                    onChange={(accent) => setCover({ accent })}
-                  />
-                </div>
+                <CoverColors cover={cover} onChange={setCover} />
                 <Field label="Fonte do título">
                   <FontSelect
                     value={cover.titleFont}
@@ -943,6 +921,89 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   );
 }
 
+/** Combinações prontas: fundo, degradê, texto e destaque. */
+const PALETTES: { name: string; c: [string, string, string, string] }[] = [
+  { name: "Noite", c: ["#1c2a4a", "#0b1020", "#f5efe3", "#e7c27d"] },
+  { name: "Vinho", c: ["#5a1626", "#2a0a12", "#f6eadf", "#d9a35b"] },
+  { name: "Floresta", c: ["#1f3b2f", "#0d1d16", "#eef0e4", "#c9b46a"] },
+  { name: "Areia", c: ["#efe4cf", "#d9c6a3", "#2b2118", "#9a3d22"] },
+  { name: "Névoa", c: ["#dfe5ea", "#b9c4cf", "#1d2733", "#b0553a"] },
+  { name: "Carvão", c: ["#2a2a2a", "#111111", "#f2f2f2", "#e05a3a"] },
+];
+
+/** As cores da capa: amostra viva, combinações prontas e as quatro cores. */
+function CoverColors({
+  cover,
+  onChange,
+}: {
+  cover: BookDesign["cover"];
+  onChange(p: Partial<BookDesign["cover"]>): void;
+}) {
+  const bg = (b: string, b2: string) => (b2 ? `linear-gradient(160deg, ${b}, ${b2})` : b);
+  const same = (c: string[]) =>
+    c[0] === cover.background &&
+    c[1] === cover.background2 &&
+    c[2] === cover.textColor &&
+    c[3] === cover.accent;
+  return (
+    <div className="cover-colors">
+      <div className="cc-top">
+        <div
+          className="cc-sample"
+          style={{ background: bg(cover.background, cover.background2), color: cover.textColor }}
+          aria-hidden="true"
+        >
+          <b>Aa</b>
+          <i style={{ background: cover.accent }} />
+        </div>
+        <div className="cc-palettes" role="group" aria-label="Combinações prontas">
+          {PALETTES.map((p) => (
+            <button
+              key={p.name}
+              type="button"
+              className="cc-palette"
+              title={p.name}
+              aria-label={p.name}
+              aria-pressed={same(p.c)}
+              style={{ background: bg(p.c[0], p.c[1]), color: p.c[2] }}
+              onClick={() =>
+                onChange({
+                  background: p.c[0],
+                  background2: p.c[1],
+                  textColor: p.c[2],
+                  accent: p.c[3],
+                })
+              }
+            >
+              <span>Aa</span>
+              <i style={{ background: p.c[3] }} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="cc-list">
+        <Color
+          label="Fundo"
+          value={cover.background}
+          onChange={(background) => onChange({ background })}
+        />
+        <Color
+          label="Degradê"
+          value={cover.background2}
+          optional
+          onChange={(background2) => onChange({ background2 })}
+        />
+        <Color
+          label="Texto"
+          value={cover.textColor}
+          onChange={(textColor) => onChange({ textColor })}
+        />
+        <Color label="Destaque" value={cover.accent} onChange={(accent) => onChange({ accent })} />
+      </div>
+    </div>
+  );
+}
+
 function Color({
   label,
   value,
@@ -955,15 +1016,31 @@ function Color({
   onChange(v: string): void;
 }) {
   return (
-    <label className="design-color">
-      <span>{label}</span>
-      <input type="color" value={value || "#000000"} onChange={(e) => onChange(e.target.value)} />
+    <div className={"design-color" + (value ? "" : " empty")}>
+      <label>
+        <span className="dc-dot" style={value ? { background: value } : undefined}>
+          <input
+            type="color"
+            value={value || "#000000"}
+            onChange={(e) => onChange(e.target.value)}
+            aria-label={label}
+          />
+        </span>
+        <span className="dc-name">{label}</span>
+        <span className="dc-hex">{value ? value.toUpperCase() : "sem"}</span>
+      </label>
       {optional && value && (
-        <button type="button" className="link-btn" onClick={() => onChange("")}>
-          Remover
+        <button
+          type="button"
+          className="dc-clear"
+          aria-label={`Remover ${label.toLowerCase()}`}
+          title="Remover"
+          onClick={() => onChange("")}
+        >
+          ×
         </button>
       )}
-    </label>
+    </div>
   );
 }
 
