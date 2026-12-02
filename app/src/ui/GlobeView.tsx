@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEven
 import { COLS, ROWS } from "../world/worldgen";
 import { drawWorld } from "./worldDraw";
 import { GlobeCpu, type GlobeProps } from "./GlobeCpu";
+import { drawMarkerGlyph } from "./mapIcons";
+import { MARKER_TYPES } from "../world/society";
 
 /*
  * O planeta como globo, na placa de vídeo (WebGL): um shader desenha a esfera
@@ -11,7 +13,7 @@ import { GlobeCpu, type GlobeProps } from "./GlobeCpu";
  * Sem WebGL, cai na versão em canvas 2D (`GlobeCpu`).
  */
 
-const TEX = 4; // pixels de textura por célula
+const TEX = 6; // pixels de textura por célula
 const DEG = Math.PI / 180;
 const toLonLat = (x: number, y: number) =>
   [(x / COLS) * 2 * Math.PI - Math.PI, Math.PI / 2 - (y / ROWS) * Math.PI] as const;
@@ -165,12 +167,13 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       vectors: p.vectors,
       view: { s: TEX, x: 0, y: 0 },
       size: { w: c.width, h: c.height },
-      layers: { ...p.layers, cidades: false, rotulos: false },
+      layers: { ...p.layers, cidades: false, rotulos: false, marcadores: false },
       capitals: p.capitals,
       meta: p.meta,
+      style: p.style,
     });
     return c;
-  }, [p.map, p.derived, p.base, p.vectors, p.layers, p.capitals, p.meta]);
+  }, [p.map, p.derived, p.base, p.vectors, p.layers, p.capitals, p.meta, p.style]);
 
   const geom = () => {
     const { w, h } = size.current;
@@ -278,6 +281,17 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       });
       ctx.globalAlpha = 1;
     }
+    if (q.layers.marcadores && q.markers) {
+      // Marcadores com o mesmo ícone do mapa plano; somem perto da borda do disco.
+      const r = rot.current.zoom > 1.2 ? 8 : rot.current.zoom > 0.7 ? 6.5 : 5;
+      for (const m of q.markers) {
+        const pt = project(...toLonLat(m.x, m.y));
+        if (!pt || pt.depth < 0.15) continue;
+        ctx.globalAlpha = Math.min(1, (pt.depth - 0.15) * 4);
+        drawMarkerGlyph(ctx, m, pt.x, pt.y, r, MARKER_TYPES[m.type].icon);
+      }
+      ctx.globalAlpha = 1;
+    }
     if (q.layers.cidades) {
       for (const b of q.map.burgs) {
         const pt = project(...toLonLat(b.x, b.y));
@@ -335,7 +349,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const R = Math.min(w, h) * rot.current.zoom;
     const want = R * dpr * DEG; // pixels de tela por célula, no centro
-    if (want <= TEX * 1.5) {
+    if (want <= TEX * 1.15) {
       if (detail.current) {
         g.gl.uniform1f(g.don, 0);
         detail.current = null;
@@ -373,7 +387,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     };
     region.h = Math.min(ROWS, y1 + my) - region.y;
     let res = Math.min(48, Math.ceil(want));
-    while (res > TEX && region.w * region.h * res * res > 4e6) res--;
+    while (res > TEX && region.w * region.h * res * res > 6e6) res--;
     const d = detail.current;
     if (
       d &&

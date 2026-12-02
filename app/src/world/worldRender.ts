@@ -42,8 +42,17 @@ export const NATURE_MODES: MapMode[] = [
   "chuva",
 ];
 
+/**
+ * Ajustes do desenho do fundo: `texture` é a força do grão do terreno (0 = liso,
+ * 1 = normal, 2 = bem marcado), escolhida na tela do mapa.
+ */
+const bakeSettings = { texture: 1 };
+export const setBakeTexture = (v: number) => {
+  bakeSettings.texture = Math.max(0, Math.min(2, v));
+};
+
 /** Pixels por célula na imagem de fundo. */
-export const PX = 3;
+export const PX = 4;
 
 const hex = (h: string): [number, number, number] => [
   parseInt(h.slice(1, 3), 16),
@@ -557,12 +566,18 @@ export function bakeBase(
               ? 0.034 + e * 0.04
               : 0.026 + e * 0.03;
         // De perto: grão do terreno em três escalas (mais áspero nas serras).
-        if (fine && !flat) {
-          const n =
-            vnoise(x * 5, y * 5) * 0.5 +
-            vnoise(x * 13, y * 13) * 0.3 +
-            vnoise(x * 37, y * 37) * 0.2;
-          const amp = 0.08 + e * 0.12;
+        if (
+          !flat &&
+          bakeSettings.texture > 0 &&
+          (fine || mode === "satelite" || mode === "biomas")
+        ) {
+          // (no planeta inteiro, só o grão mais largo, mais fraco)
+          const n = fine
+            ? vnoise(x * 5, y * 5) * 0.5 +
+              vnoise(x * 13, y * 13) * 0.3 +
+              vnoise(x * 37, y * 37) * 0.2
+            : vnoise(x * 3, y * 3) * 0.6 + vnoise(x * 7, y * 7) * 0.4;
+          const amp = (0.08 + e * 0.12) * bakeSettings.texture * (fine ? 1 : 0.5);
           const f = 1 + (n - 0.5) * amp * 2;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
         }

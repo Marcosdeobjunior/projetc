@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cellOf, COLS, DEFAULT_OPTIONS, deriveWorld, generateWorld, ROWS, SEA } from "./worldgen";
-import { paintTerrain, settleOnLand } from "./terrain";
+import { applyGlobal, paintTerrain, settleOnLand } from "./terrain";
 
 /** Maior pedaço de terra com uma célula dada. */
 function landAt(h: Uint8Array, start: number) {
@@ -92,4 +92,38 @@ describe("editar terreno", () => {
     if (moved) expect(h[cellOf(moved.x, moved.y)]!).toBeGreaterThanOrEqual(SEA);
     for (const x of next.burgs) expect(h[cellOf(x.x, x.y)]!).toBeGreaterThanOrEqual(SEA);
   }, 60000);
+});
+
+describe("ferramentas novas de terreno", () => {
+  const flat = () => {
+    const h = new Uint8Array(COLS * ROWS).fill(SEA + 10);
+    return h;
+  };
+  it("vulcão: cone com cratera no meio", () => {
+    const h = paintTerrain(flat(), 100.5, 90.5, 8, "vulcao", 3);
+    const center = h[90 * COLS + 100]!;
+    const ring = h[90 * COLS + 103]!;
+    expect(ring).toBeGreaterThan(SEA + 30);
+    expect(center).toBeLessThan(ring);
+  });
+  it("ilha: terra nova no mar", () => {
+    const sea = new Uint8Array(COLS * ROWS).fill(SEA - 20);
+    const h = paintTerrain(sea, 100.5, 90.5, 6, "ilha", 3);
+    expect(h[90 * COLS + 100]!).toBeGreaterThanOrEqual(SEA);
+  });
+  it("erosão gasta o pico e não afunda abaixo do mar", () => {
+    const h = flat();
+    h[90 * COLS + 100] = 240;
+    const out = paintTerrain(h, 100.5, 90.5, 5, "erosao", 3);
+    expect(out[90 * COLS + 100]!).toBeLessThan(240);
+    for (let i = 0; i < out.length; i++)
+      if (h[i]! >= SEA) expect(out[i]!).toBeGreaterThanOrEqual(SEA);
+  });
+  it("mar sobe e desce mudam a fração de terra", () => {
+    const h = new Uint8Array(COLS * ROWS);
+    for (let i = 0; i < h.length; i++) h[i] = SEA - 20 + (i % 40);
+    const land = (a: Uint8Array) => a.filter((v) => v >= SEA).length;
+    expect(land(applyGlobal(h, "mar-sobe"))).toBeLessThan(land(h));
+    expect(land(applyGlobal(h, "mar-desce"))).toBeGreaterThan(land(h));
+  });
 });

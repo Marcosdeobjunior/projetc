@@ -1398,11 +1398,14 @@ inventados) e **estradas** entre elas.
   marcador para editar; arraste uma cidade ou um marcador para mudá-lo de lugar), **Terreno**,
   **Cidade** (clique em terra para criar uma), **Marcador** e **Rota**. **Desfazer** e **Refazer**
   (Ctrl+Z, Ctrl+Shift+Z) voltam até 30 passos.
+- **Planeta inteiro e textura** (no painel do Terreno): **Mar sobe**, **Mar desce**, **Erosão**
+  (envelhece todo o relevo), **Mais detalhe** e **Suavizar** agem no mapa todo (e entram no
+  Desfazer); **Textura do terreno** vai de lisa a forte e vale para o plano e o globo.
 - **Editar terreno:** a ferramenta **Terreno** abre a paleta de pincéis: **Terra** (cria terra no
   mar), **Mar** (afunda a terra: abre baías e estreitos e separa um continente ao meio),
   **Montanha** (serras com picos irregulares), **Neve** (picos acima da linha da neve, com gelo
   no topo), **Lago** (cava uma bacia fechada que enche de água até transbordar), **Elevar**,
-  **Rebaixar**, **Suavizar** e **Aplainar** (nivela pela altura onde o traço começou), com
+  **Rebaixar**, **Suavizar**, **Vulcão** (cone com cratera; no mar vira ilha vulcânica), **Ilha** (ilha de contorno irregular), **Rugosidade** (morros e vales miúdos), **Erosão** (desgasta encostas e cava vales por onde a água escorre) e **Aplainar** (nivela pela altura onde o traço começou), com
   **Tamanho** e **Força**. Ao soltar, o mapa se reorganiza sozinho: rios mudam de curso, lagos
   enchem, neve e biomas acompanham a altitude, fronteiras, estradas e províncias se refazem, e
   cidades (e centros de povos) que ficaram no mar vão para a terra mais perto; se não houver

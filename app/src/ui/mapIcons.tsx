@@ -77,3 +77,51 @@ export function MarkerGlyph({ type, size = 18 }: { type: MarkerType; size?: numb
     </svg>
   );
 }
+
+/** Desenha um marcador (disco + ícone, ou o emoji próprio) centrado em (sx, sy), raio r. */
+export function drawMarkerGlyph(
+  ctx: CanvasRenderingContext2D,
+  m: { type: MarkerType; icon?: string },
+  sx: number,
+  sy: number,
+  r: number,
+  defaultIcon: string,
+  bg = "rgba(255,250,238,0.92)",
+) {
+  const g = MARKER_GLYPHS[m.type];
+  const custom = m.icon && m.icon !== defaultIcon;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 1;
+  ctx.beginPath();
+  ctx.arc(sx, sy, r, 0, Math.PI * 2);
+  ctx.fillStyle = custom ? bg : g.color;
+  ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  ctx.beginPath();
+  ctx.arc(sx, sy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  if (custom) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `${r * 1.25}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.fillStyle = "#2b2a26";
+    ctx.fillText(m.icon!, sx, sy + 0.5);
+    ctx.restore();
+    return;
+  }
+  const k = (r * 1.25) / 24;
+  ctx.save();
+  ctx.translate(sx - 12 * k, sy - 12 * k);
+  ctx.scale(k, k);
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2.3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke(glyphPath(m.type));
+  ctx.restore();
+}

@@ -25,7 +25,14 @@ import {
   type Sector,
   type Wealth,
 } from "../world/economy";
-import { BRUSHES, paintTerrain, settleOnLand, type BrushKind } from "../world/terrain";
+import {
+  applyGlobal,
+  BRUSHES,
+  GLOBAL_TOOLS,
+  paintTerrain,
+  settleOnLand,
+  type BrushKind,
+} from "../world/terrain";
 import { MarkerDialog } from "./MarkerDialog";
 import { StateDialog } from "./StateDialog";
 import { ClimateDialog } from "./ClimateDialog";
@@ -70,6 +77,7 @@ import {
   buildProvinceVectors,
   buildVectors,
   coastPath,
+  setBakeTexture,
   type MapMode,
 } from "../world/worldRender";
 import { deriveSociety, MARKER_TYPES, MARKER_TYPES_BY_ERA, type Marker } from "../world/society";
@@ -452,6 +460,16 @@ function WorldEditor({
     [geo, derived, socKey],
   );
   const provinceVectors = useMemo(() => buildProvinceVectors(society, derived), [society, derived]);
+  // Força da textura do terreno (lembrada neste computador).
+  const [texture, setTexture] = useState(() => {
+    try {
+      const v = Number(localStorage.getItem("talia.mapa.textura"));
+      return Number.isFinite(v) && localStorage.getItem("talia.mapa.textura") !== null ? v : 1;
+    } catch {
+      return 1;
+    }
+  });
+  setBakeTexture(texture);
   const baseMain = useMemo(
     () =>
       mode === "economia" || mode === "riqueza"
@@ -461,7 +479,7 @@ function WorldEditor({
             colors: society.religions.map((r) => r.color),
           }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [geo, derived, mode, layers.estados, colorKey, mode === "religioes" ? society : null],
+    [geo, derived, mode, layers.estados, colorKey, mode === "religioes" ? society : null, texture],
   );
   const fullVectors = useMemo(() => buildVectors(geo, derived), [geo, derived]);
   // Enquanto pinta: só o relevo e a costa são refeitos (em resolução menor);
@@ -590,7 +608,7 @@ function WorldEditor({
         ),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [baseMain, economy, mode],
+    [baseMain, economy, mode, texture],
   );
   /**
    * Zoom de perto: a imagem do planeta (PX pixels por célula) fica borrada.
@@ -636,14 +654,14 @@ function WorldEditor({
     base: HTMLCanvasElement;
   } | null>(null);
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
-  const wantDetail = !painted && view.s * dpr > PX * 1.6;
+  const wantDetail = !painted && view.s * dpr > PX * 1.15;
   /** Redesenha conforme os blocos do trecho ficam prontos. */
   const [detailTick, setDetailTick] = useState(0);
   const detailJob = useRef<{ cancel: boolean } | null>(null);
   useEffect(() => () => void (detailJob.current && (detailJob.current.cancel = true)), []);
   useEffect(() => {
     if (!wantDetail || size.w < 1) return;
-    const res = Math.min(32, Math.ceil(view.s * dpr));
+    const res = Math.min(40, Math.ceil(view.s * dpr * 1.1));
     const vx = -view.x / view.s;
     const vy = -view.y / view.s;
     const vw = size.w / view.s;
@@ -1267,6 +1285,8 @@ function WorldEditor({
             selectedBurg={selected?.kind === "burg" ? selected.id : null}
             focus={burg ?? null}
             bakeRegion={bakeDetail}
+            markers={society.markers}
+            style={mode}
             onHover={(x, y) => setHover(hoverText(x, y))}
             onPick={(x, y) => {
               const b = map.burgs.find((q) => q.x === x && q.y === y);
@@ -1375,6 +1395,44 @@ function WorldEditor({
                 max={3}
                 value={strength}
                 onChange={(e) => setStrength(+e.target.value)}
+              />
+            </label>
+            <div className="wm-terrain-global">
+              <span className="wm-group-label">Planeta inteiro</span>
+              <div className="wm-terrain-global-btns">
+                {GLOBAL_TOOLS.map((t) => (
+                  <button
+                    key={t.value}
+                    type="button"
+                    className="btn ghost sm"
+                    title={t.hint}
+                    onClick={() => commit(settleOnLand(map, applyGlobal(map.heights, t.value)))}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="wm-terrain-range">
+              <span>
+                Textura do terreno:{" "}
+                {["lisa", "suave", "normal", "marcada", "forte"][Math.round(texture * 2)]}
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={2}
+                step={0.5}
+                value={texture}
+                onChange={(e) => {
+                  const v = +e.target.value;
+                  setTexture(v);
+                  try {
+                    localStorage.setItem("talia.mapa.textura", String(v));
+                  } catch {
+                    // sem armazenamento: vale só agora
+                  }
+                }}
               />
             </label>
             <p className="field-hint">

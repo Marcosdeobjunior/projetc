@@ -12539,3 +12539,15 @@ tr:hover .lx-actions .icon-btn,
   display: block;
   max-width: none;
 }
+.wm-terrain-global {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.wm-terrain-global-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

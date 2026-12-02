@@ -11,7 +11,7 @@ import {
 import { FEATURE_KINDS } from "../world/geography";
 import type { buildProvinceVectors, buildVectors } from "../world/worldRender";
 import { MARKER_TYPES, type Society } from "../world/society";
-import { MARKER_GLYPHS, glyphPath } from "./mapIcons";
+import { drawMarkerGlyph } from "./mapIcons";
 
 /*
  * Desenho do mapa-múndi num canvas (tela ou exportação): fundo assado,
@@ -577,36 +577,7 @@ function drawCopy(
     for (const m of o.society.markers) {
       const [sx, sy] = toS(m.x, m.y);
       if (sx < -20 || sy < -20 || sx > size.w + 20 || sy > size.h + 20) continue;
-      const g = MARKER_GLYPHS[m.type];
-      const custom = m.icon && m.icon !== MARKER_TYPES[m.type].icon;
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.35)";
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetY = 1;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fillStyle = custom ? T.markerBg : g.color;
-      ctx.fill();
-      ctx.restore();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "rgba(255,255,255,0.95)";
-      ctx.stroke();
-      if (custom) {
-        ctx.font = `${r * 1.25}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
-        ctx.fillStyle = "#2b2a26";
-        ctx.fillText(m.icon!, sx, sy + 0.5);
-      } else {
-        const k = (r * 1.25) / 24;
-        ctx.save();
-        ctx.translate(sx - 12 * k, sy - 12 * k);
-        ctx.scale(k, k);
-        ctx.strokeStyle = "#fff";
-        ctx.lineWidth = 2.3;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.stroke(glyphPath(m.type));
-        ctx.restore();
-      }
+      drawMarkerGlyph(ctx, m, sx, sy, r, MARKER_TYPES[m.type].icon, T.markerBg);
       if (o.selectedMarker === m.key) {
         ctx.beginPath();
         ctx.arc(sx, sy, r + 4, 0, Math.PI * 2);

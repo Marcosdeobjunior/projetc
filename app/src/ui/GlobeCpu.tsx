@@ -1,3 +1,4 @@
+import type { Marker } from "../world/society";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { COLS, ROWS, type Derived, type WorldMap } from "../world/worldgen";
 import type { buildVectors } from "../world/worldRender";
@@ -26,6 +27,10 @@ export interface GlobeProps {
   capitals: Set<string>;
   meta: Map<string, BurgMeta>;
   selectedBurg: string | null;
+  /** Marcadores (vulcões, ruínas…) desenhados por cima do globo. */
+  markers?: Marker[];
+  /** Estilo do fundo (no satélite, costa e rios mais naturais). */
+  style?: string;
   /** Clique num ponto do planeta (em células) ou numa cidade. */
   onPick(x: number, y: number): void;
   onHover(x: number | null, y: number | null): void;

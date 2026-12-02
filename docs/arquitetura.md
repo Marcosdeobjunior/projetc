@@ -510,6 +510,13 @@ direções e bustrofédon).
   `style`: no satélite a costa é uma linha clara fina; os rios são desenhados em três passadas
   (margem, água, brilho nos largos). Ícones dos marcadores em `ui/mapIcons.tsx` (caminhos SVG 24×24
   usados como `Path2D` no canvas e como `<svg>` na interface, com a cor da categoria).
+- Resolução: imagem do planeta com `PX = 4` pixels por célula; o detalhe de perto começa a
+  1,15 × `PX` (até 40 px por célula); o globo usa textura de `TEX = 6` e o detalhe a 1,15 × `TEX`
+  (até 6 milhões de pixels). `setBakeTexture` (0 a 2, escolhido na tela e lembrado em
+  `talia.mapa.textura`) dá a força do grão do terreno. O globo desenha os marcadores por cima
+  (`drawMarkerGlyph`, o mesmo do plano) e recebe o `style`. Terreno: pincéis `vulcao`, `ilha`,
+  `rugosidade` e `erosao` (`erode`: deslizamento + escoamento que cava pela vazão) e
+  `applyGlobal` (mar sobe/desce, erosão, mais detalhe, suavizar) em `world/terrain.ts`.
 - Estilos de dados em `bakeBase`: `satelite` (cores naturais por bioma, rocha, neve e frio),
   `altitude` (faixas de altitude e batimetria), `temperatura` (`tempC`) e `chuva` (`moist`), sem a
   cor dos estados por cima; gelo marinho abaixo de −2 °C em satélite, biomas e relevo. Legenda em
