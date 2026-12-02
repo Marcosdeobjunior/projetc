@@ -923,6 +923,11 @@ flowchart LR
   (`break` de página ou de coluna). Como esses textos vêm do projeto gráfico, `withLayout`
   (`book/miniBook.ts`) refaz as partes a partir de `MiniBook.source` (livro, opções e capítulos já
   montados), e `paginate` trata agradecimentos e colofão como aberturas (sem cabeço nem fólio).
+- **`book/templates.ts`**: os modelos de miolo (`TEMPLATES`, só os campos de desenho do
+  `LayoutDesign`), `applyTemplate` (guarda formato, papel e textos) e `currentTemplate` (o modelo
+  que o miolo segue à risca). Na `BookDesignView`, toda mudança passa por `commit`, que guarda o
+  projeto anterior numa pilha de desfazer (até 100; mudanças no mesmo campo em menos de 1 s viram
+  uma só); `undo`/`redo` trocam entre as pilhas, com Ctrl+Z / Ctrl+Shift+Z fora de campos de texto.
 - **`book/isbn.ts`**: `normalizeIsbn` (ISBN-10 ou 13, com dígito verificador, sempre devolve o 13) e
   `ean13Modules` (os 95 módulos do EAN-13). `drawBarcode`, em `book/cover.ts`, desenha o código na
   quarta capa quando o ISBN é válido.
@@ -1062,6 +1067,7 @@ Windows; `dmg`/`app` no Mac; `deb`/`AppImage`/`rpm` no Linux — `targets: "all"
 | `book/design.test.ts`       | Estimativa de páginas, lombada, capa aberta, `sanitizeDesign`     |
 | `book/preflight.test.ts`    | Verificação para a gráfica (dpi, medianiz, páginas)               |
 | `book/isbn.test.ts`         | ISBN-10/13 e módulos do EAN-13                                    |
+| `book/templates.test.ts`    | Modelos de miolo: aplicar, reconhecer, validação                  |
 | `export/matter.test.ts`     | Créditos, dedicatória, epígrafe, agradecimentos e colofão         |
 | `sync/engine.test.ts`       | Decisão três vias e `applySync` com um Drive falso                |
 | `sync/mergeProject.test.ts` | Junção de `project.json`                                          |

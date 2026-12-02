@@ -993,6 +993,18 @@ unidade ao lado (mm, pt, em, %…); dá para digitar o valor também.
 - **Cabeço (título corrente)** — autor nas páginas pares e título nas ímpares (padrão editorial
   brasileiro), título nas duas, ou sem cabeço.
 
+**Modelos** (no alto da aba Miolo) — **Clássico** (Garamond justificado, capitular e versalete, o
+padrão), **Moderno** (alinhado à esquerda, títulos grandes, espaço entre parágrafos), **Poesia**
+(margens largas, títulos em versalete) e **Infantil** (letra grande, capitular de 3 linhas). Cada
+um troca de uma vez fonte, corpo, entrelinha, margens, texto, abertura de capítulo e página; o
+formato, o papel e os textos abaixo ficam. Depois, tudo continua editável (o modelo marcado some
+quando algo muda: vira "Personalizado").
+
+**Desfazer e refazer** — os botões ↶ ↷ no alto da prévia, ou **Ctrl+Z** e **Ctrl+Shift+Z** (ou
+Ctrl+Y), desfazem qualquer mudança da diagramação (capa, quarta capa, lombada, miolo, modelo,
+"Voltar ao padrão"). Mudanças seguidas no mesmo campo contam como uma. Dentro de um campo de
+texto, o atalho desfaz a digitação do próprio campo.
+
 Grupos de **páginas do livro** (fechados até serem preenchidos; vazio = a página não entra):
 
 - **Créditos e ISBN** — **Edição** (ex.: "1ª edição, 2026"), **Editora ou selo**, **ISBN** (o app

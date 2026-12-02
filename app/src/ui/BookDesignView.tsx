@@ -20,6 +20,7 @@ import {
 } from "../book/design";
 import { imageSize, renderPart, renderSpread, toPng, type BookInfo } from "../book/cover";
 import { normalizeIsbn } from "../book/isbn";
+import { applyTemplate, currentTemplate, TEMPLATES, type BookTemplate } from "../book/templates";
 import { preflight, type CoverImageField, type ImageSize, type Issue } from "../book/preflight";
 import { printImage } from "../book/print";
 import { buildBook, type ExportOptions } from "../export/book";
@@ -70,6 +71,13 @@ export function BookDesignView({ session }: { session: Session }) {
   const platform = useApp((s) => s.platform);
   const showMessage = useApp((s) => s.showMessage);
   const [design, setDesign] = useState<BookDesign | null>(null);
+  // Desfazer e refazer: o projeto gráfico antes e depois de cada mudança. Mudanças
+  // seguidas no mesmo campo (digitar, arrastar) contam como uma só.
+  const [history, setHistory] = useState<{ past: BookDesign[]; future: BookDesign[] }>({
+    past: [],
+    future: [],
+  });
+  const lastEdit = useRef({ key: "", at: 0 });
   const [tab, setTab] = useState<Tab>("capa");
   const [preview, setPreview] = useState<Preview>("3d");
   const [faces, setFaces] = useState<{ front: string; back: string; spine: string } | null>(null);
@@ -198,13 +206,63 @@ export function BookDesignView({ session }: { session: Session }) {
     };
   }, [design, info, pages, spine]);
 
+  const commit = (next: BookDesign, key: string) => {
+    if (!design) return;
+    const now = Date.now();
+    const merge = key === lastEdit.current.key && now - lastEdit.current.at < 1000;
+    lastEdit.current = { key, at: now };
+    const prev = design;
+    setHistory((h) =>
+      merge ? { past: h.past, future: [] } : { past: [...h.past.slice(-99), prev], future: [] },
+    );
+    setDesign(next);
+  };
+  const undo = () => {
+    const prev = history.past.at(-1);
+    if (!prev || !design) return;
+    lastEdit.current = { key: "", at: 0 };
+    setHistory({ past: history.past.slice(0, -1), future: [design, ...history.future] });
+    setDesign(prev);
+  };
+  const redo = () => {
+    const next = history.future[0];
+    if (!next || !design) return;
+    lastEdit.current = { key: "", at: 0 };
+    setHistory({ past: [...history.past, design], future: history.future.slice(1) });
+    setDesign(next);
+  };
+  // Ctrl+Z / Ctrl+Shift+Z (ou Ctrl+Y). Dentro de um campo de texto, vale o desfazer do próprio campo.
+  const keys = useRef({ undo, redo });
+  useEffect(() => {
+    keys.current = { undo, redo };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t?.closest(
+          "input:not([type=checkbox]):not([type=range]):not([type=color]), textarea, select, [contenteditable]",
+        )
+      )
+        return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) keys.current.undo();
+      else if ((k === "z" && e.shiftKey) || k === "y") keys.current.redo();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (!design) return <div className="editor-state" aria-busy="true" />;
   const cover = design.cover;
   const layout = design.layout;
   const setCover = (patch: Partial<CoverDesign>) =>
-    setDesign((d) => d && { ...d, cover: { ...d.cover, ...patch } });
+    commit({ ...design, cover: { ...cover, ...patch } }, "c:" + Object.keys(patch).join());
   const setLayout = (patch: Partial<LayoutDesign>) =>
-    setDesign((d) => d && { ...d, layout: { ...d.layout, ...patch } });
+    commit({ ...design, layout: { ...layout, ...patch } }, "l:" + Object.keys(patch).join());
   const imageFiles = session.attachments.filter((a) => attachmentKind(a) === "image");
 
   const run = async (what: string, task: () => Promise<void>) => {
@@ -514,6 +572,28 @@ export function BookDesignView({ session }: { session: Session }) {
 
           {tab === "miolo" && (
             <>
+              <Group title="Modelos" hint="Um ponto de partida; tudo continua editável">
+                <div className="tpl-grid" role="radiogroup" aria-label="Modelo do miolo">
+                  {TEMPLATES.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      className="tpl"
+                      aria-checked={currentTemplate(layout)?.id === t.id}
+                      title={t.hint}
+                      onClick={() => commit({ ...design, layout: applyTemplate(layout, t) }, "tpl")}
+                    >
+                      <TemplateThumb t={t} />
+                      <b>{t.name}</b>
+                    </button>
+                  ))}
+                </div>
+                <small className="hint">
+                  {currentTemplate(layout)?.hint ??
+                    "Personalizado. Escolha um modelo para recomeçar dele (Ctrl+Z desfaz)."}
+                </small>
+              </Group>
               <Group title="Formato e fonte" hint="Tamanho do livro, fonte, corpo e entrelinha">
                 <Field label="Tamanho do livro">
                   <select
@@ -839,13 +919,13 @@ export function BookDesignView({ session }: { session: Session }) {
                 type="button"
                 className="link-btn design-reset"
                 onClick={() =>
-                  setDesign(
-                    (d) =>
-                      d && {
-                        ...d,
-                        // Volta o desenho do miolo, mas guarda os textos (dedicatória, ISBN…).
-                        layout: { ...DEFAULT_DESIGN.layout, ...pickMatter(d.layout) },
-                      },
+                  commit(
+                    {
+                      ...design,
+                      // Volta o desenho do miolo, mas guarda os textos (dedicatória, ISBN…).
+                      layout: { ...DEFAULT_DESIGN.layout, ...pickMatter(layout) },
+                    },
+                    "reset",
                   )
                 }
               >
@@ -886,6 +966,28 @@ export function BookDesignView({ session }: { session: Session }) {
       </div>
 
       <section className="design-preview" aria-label="Prévia">
+        <div className="design-history">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Desfazer"
+            title="Desfazer (Ctrl+Z)"
+            disabled={!history.past.length}
+            onClick={undo}
+          >
+            <Icon name="undo" size={16} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Refazer"
+            title="Refazer (Ctrl+Shift+Z)"
+            disabled={!history.future.length}
+            onClick={redo}
+          >
+            <Icon name="redo" size={16} />
+          </button>
+        </div>
         <div className="design-preview-tabs segmented" role="radiogroup" aria-label="Prévia">
           {(
             [
@@ -1089,6 +1191,51 @@ function Group({
       </summary>
       <div className="design-group-body">{children}</div>
     </details>
+  );
+}
+
+/** Miniatura de uma página de abertura no modelo (título, capitular e linhas de texto). */
+function TemplateThumb({ t }: { t: BookTemplate }) {
+  const l = t.layout;
+  const title =
+    l.chapterTitleCase === "upper"
+      ? "O COMEÇO"
+      : l.chapterTitleCase === "smallcaps"
+        ? "o começo"
+        : "O começo";
+  const num = { arabic: "1", roman: "I", words: "Um", none: "" }[l.chapterNumber];
+  const label = [l.chapterLabel, num].filter(Boolean).join(" ");
+  const lines = [100, 96, 100, 92, 100, 70];
+  return (
+    <span
+      className={"tpl-page" + (l.align === "left" ? " left" : "")}
+      style={{ fontFamily: FONTS[l.font].css, paddingTop: `${8 + l.chapterSink * 0.5}%` }}
+      aria-hidden="true"
+    >
+      {label && <i className="tpl-label">{label}</i>}
+      <span
+        className="tpl-title"
+        style={{
+          fontSize: `${Math.min(l.chapterTitleSize * 5, 10)}px`,
+          fontVariant: l.chapterTitleCase === "smallcaps" ? "small-caps" : undefined,
+        }}
+      >
+        {title}
+      </span>
+      <span className="tpl-text" style={{ gap: `${2 + l.leading + l.paraSpace * 3}px` }}>
+        {l.dropCap && <b className={"tpl-drop d" + l.dropLines}>E</b>}
+        {lines.map((w, i) => (
+          <i
+            key={i}
+            style={{
+              width: `${l.align === "left" ? w - (i % 3) * 9 : w}%`,
+              marginLeft: i > 0 && l.indent && i % 3 === 0 ? `${l.indent * 6}px` : undefined,
+              height: `${Math.max(1.5, l.size / 6)}px`,
+            }}
+          />
+        ))}
+      </span>
+    </span>
   );
 }
 
