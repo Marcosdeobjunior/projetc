@@ -534,7 +534,7 @@ export function BookDesignView({ session }: { session: Session }) {
                 </div>
               </Group>
               <Group title="Cenas e capítulos" hint="Ornamento e página de abertura">
-                <Field label="Ornamento entre cenas" group>
+                <Field label="Ornamento entre cenas (opcional)" group>
                   <div className="segmented wide ornaments" role="radiogroup">
                     {ORNAMENTS.map((o) => (
                       <button
@@ -547,6 +547,15 @@ export function BookDesignView({ session }: { session: Session }) {
                         {o}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={layout.ornament === ""}
+                      title="Sem ornamento: só uma linha em branco entre as cenas"
+                      onClick={() => setLayout({ ornament: "" })}
+                    >
+                      Sem
+                    </button>
                   </div>
                 </Field>
                 <Check

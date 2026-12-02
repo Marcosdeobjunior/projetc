@@ -81,7 +81,12 @@ export function typographyCss(l: LayoutDesign, s = ""): string {
 ${s}p { margin: 0; text-indent: ${l.indent}em; orphans: ${l.widows}; widows: ${l.widows}; ${l.paraSpace ? `margin-bottom: ${l.paraSpace}em;` : ""} }
 ${s}p.first, ${s}p.sep, ${s}.title-page p, ${s}.credits p, ${s}.ch-label { text-indent: 0; }
 ${s}p.sep { text-align: center; margin: ${l.sceneSpace}em 0; font-size: 0; }
-${s}p.sep::after { content: ${q(l.ornament || "* * *")}; font-size: ${l.size * 1.15}pt; letter-spacing: ${l.ornament.length > 2 ? ".4em" : "0"}; }
+${
+  l.ornament
+    ? `${s}p.sep::after { content: ${q(l.ornament)}; font-size: ${l.size * 1.15}pt; letter-spacing: ${l.ornament.length > 2 ? ".4em" : "0"}; }`
+    : // Sem ornamento: a quebra de cena é só uma linha em branco.
+      `${s}p.sep { height: ${(l.size * l.leading).toFixed(2)}pt; } ${s}p.sep::after { content: none; }`
+}
 ${s}h2, ${s}h3, ${s}h4, ${s}h5 { font-family: ${font}; font-weight: 500; text-align: center; break-after: avoid; }
 ${s}.chapter { counter-increment: talia-ch; }
 ${s}.chapter > header { margin: 0 0 2.6em; padding-top: ${l.chapterSink}%; text-align: center; }

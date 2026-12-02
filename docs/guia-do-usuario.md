@@ -957,7 +957,9 @@ unidade ao lado (mm, pt, em, %…); dá para digitar o valor também.
   corpo: 1,45 = 45% a mais que o tamanho da letra);
 - margens, em milímetros: **de cima**, **de baixo**, **medianiz** (a margem do lado da costura)
   e **de fora**. As margens são espelhadas entre as páginas da esquerda e da direita;
-- **Ornamento entre cenas** — ❦, ✦, ⁂, \* \* \*, ~ ou ◆ no lugar do separador de cena;
+- **Ornamento entre cenas** (opcional) — ❦, ✦, ⁂, \* \* \*, ~ ou ◆ no lugar do separador de
+  cena, ou **Sem**: a quebra de cena vira só uma linha em branco (o parágrafo seguinte começa sem
+  recuo);
 - **Capítulo sempre começa na página da direita**.
 
 **Texto** (os controles que as editoras usam na composição):
