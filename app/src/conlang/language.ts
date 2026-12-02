@@ -7,7 +7,8 @@
 /** Como a escrita representa os sons. */
 export type ScriptKind = "alfabeto" | "abjad" | "abugida" | "silabario" | "logografico";
 /** O traço dos símbolos. */
-export type GlyphStyle = "runico" | "cursivo" | "geometrico" | "cuneiforme" | "pictografico";
+export type GlyphStyle =
+  "runico" | "cursivo" | "geometrico" | "cuneiforme" | "pictografico" | "latino";
 /** Para que lado se escreve. */
 export type Direction = "ltr" | "rtl" | "ttb" | "boustrofedon";
 export type WordOrder = "SVO" | "SOV" | "VSO" | "VOS" | "OVS" | "OSV";
@@ -176,6 +177,11 @@ export const GLYPH_STYLES: { s: GlyphStyle; name: string; hint: string }[] = [
   { s: "geometrico", name: "Geométrico", hint: "Círculos, arcos e pontos: arcano, celeste." },
   { s: "cuneiforme", name: "Cuneiforme", hint: "Cunhas marcadas no barro, como na Mesopotâmia." },
   { s: "pictografico", name: "Pictográfico", hint: "Blocos de traços que lembram desenhos." },
+  {
+    s: "latino",
+    name: "Letras (abc)",
+    hint: "Sem símbolos inventados: o idioma escrito com o nosso alfabeto.",
+  },
 ];
 
 export const DIRECTIONS: { d: Direction; name: string }[] = [
@@ -203,6 +209,8 @@ export const AFFIX_ROLES: { r: AffixRole; name: string }[] = [
 
 export interface LanguagePreset {
   id: string;
+  /** Começa vazio: sem palavras nem afixos. */
+  blank?: boolean;
   name: string;
   hint: string;
   consonants: string[];
@@ -216,6 +224,31 @@ export interface LanguagePreset {
 
 /** Pontos de partida: cada um com um "sabor" de som e uma escrita. */
 export const LANGUAGE_PRESETS: LanguagePreset[] = [
+  {
+    id: "branco",
+    blank: true,
+    name: "Em branco",
+    hint: "Sem sons, palavras nem gramática: monte tudo do seu jeito, passo a passo.",
+    consonants: [],
+    vowels: [],
+    patterns: ["CV"],
+    codas: [],
+    order: "SVO",
+    adjective: "depois",
+    script: { kind: "alfabeto", style: "latino", direction: "ltr" },
+  },
+  {
+    id: "abc",
+    name: "Com letras (abc)",
+    hint: "Sons próximos aos do português, escritos com o nosso alfabeto. Simples de ler.",
+    consonants: ["t", "n", "r", "s", "l", "m", "d", "k", "v", "p", "b", "g", "f", "sh"],
+    vowels: ["a", "e", "i", "o", "u"],
+    patterns: ["CV", "CVC", "V"],
+    codas: ["n", "r", "s", "l"],
+    order: "SVO",
+    adjective: "depois",
+    script: { kind: "alfabeto", style: "latino", direction: "ltr" },
+  },
   {
     id: "suave",
     name: "Suave e fluido",
@@ -329,7 +362,10 @@ export function newScript(
 
 /** Idioma novo a partir de um modelo (as palavras e afixos vêm de `words.ts`). */
 export function languageFromPreset(preset: LanguagePreset, seed = newSeed()): Language {
-  const kindName = SCRIPT_KINDS.find((k) => k.k === preset.script.kind)!.name;
+  const kindName =
+    preset.script.style === "latino"
+      ? "Letras latinas"
+      : SCRIPT_KINDS.find((k) => k.k === preset.script.kind)!.name;
   return {
     consonants: [...preset.consonants],
     vowels: [...preset.vowels],
@@ -455,7 +491,7 @@ export function sanitizeLanguage(raw: unknown): Language | null {
     : [];
   return {
     consonants,
-    vowels: vowels.length ? vowels : ["a", "i", "u"],
+    vowels,
     patterns: patterns.length ? patterns : ["CV"],
     codas: phonemeList(r.codas).filter((c) => consonants.includes(c)),
     minSyllables: min,

@@ -11326,3 +11326,25 @@ select option {
 .lang-editor .small {
   font-size: 12px;
 }
+.lang-abc {
+  font: 600 18px/26px var(--font-text);
+  letter-spacing: 0.04em;
+}
+.lang-letter {
+  font: 600 22px/30px var(--font-text);
+}
+.script-latin {
+  font-family: var(--font-text);
+  line-height: 1.4;
+}
+.script-latin.dir-rtl {
+  direction: rtl;
+}
+.script-latin.dir-ttb {
+  writing-mode: vertical-rl;
+  max-height: 320px;
+}
+.script-latin .script-line.mirrored {
+  transform: scaleX(-1);
+  justify-content: flex-end;
+}

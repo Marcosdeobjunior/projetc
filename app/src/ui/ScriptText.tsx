@@ -108,6 +108,31 @@ export function ScriptText({
   const t = table ?? own!;
   const lines = useMemo(() => writeText(text, lang, script), [text, lang, script]);
   const tall = script.kind === "abugida";
+  if (script.style === "latino") {
+    // Letras latinas: o texto como está (no abjad, só as consoantes).
+    const shown =
+      script.kind === "abjad"
+        ? lines.map((l) => l.map((u) => (u.kind === "space" ? " " : u.text)).join(""))
+        : text.split("\n");
+    return (
+      <div
+        className={`script-text script-latin dir-${script.direction}`}
+        style={{ fontSize: size * 0.8 }}
+      >
+        {shown.map((l, i) => (
+          <div
+            key={i}
+            className={
+              "script-line" +
+              (script.direction === "boustrofedon" && i % 2 === 1 ? " mirrored" : "")
+            }
+          >
+            {l || "\u00a0"}
+          </div>
+        ))}
+      </div>
+    );
+  }
   const unit = (u: Unit, i: number, mirrored: boolean) => {
     if (u.kind === "space") return <Space key={i} script={script} size={size} />;
     if (u.kind === "punct")

@@ -110,6 +110,8 @@ describe("escritas", () => {
 
   it("desenha todos os símbolos, sem dois iguais", () => {
     for (const p of LANGUAGE_PRESETS) {
+      // Letras latinas não têm símbolos desenhados.
+      if (p.script.style === "latino") continue;
       const l = languageFromPreset(p, 7);
       for (const kind of ["alfabeto", "silabario", "abugida"] as const) {
         const script = { ...l.scripts[0]!, kind };
@@ -120,6 +122,32 @@ describe("escritas", () => {
         expect(new Set(sigs).size).toBe(sigs.length);
       }
     }
+  });
+
+  it("todos os estilos desenham símbolos distintos para muitos sons", () => {
+    const l = { ...languageFromPreset(LANGUAGE_PRESETS[2]!, 3), vowels: ["a", "e", "i", "o", "u"] };
+    for (const style of [
+      "runico",
+      "cursivo",
+      "geometrico",
+      "cuneiforme",
+      "pictografico",
+    ] as const) {
+      const script = { ...l.scripts[0]!, kind: "silabario" as const, style };
+      const t = buildGlyphs(l, script);
+      const sigs = [...t.glyphs.values()].map((s) => s.map((x) => x.d).join("|"));
+      expect(sigs.every((x) => x.length > 0)).toBe(true);
+      expect(new Set(sigs).size).toBe(sigs.length);
+    }
+  });
+
+  it("letras latinas escrevem o texto, sem símbolos", () => {
+    const l = languageFromPreset(
+      LANGUAGE_PRESETS.find((p) => p.id === "abc")!,
+      1,
+    );
+    const t = buildGlyphs(l, l.scripts[0]!);
+    expect([...t.glyphs.values()].every((s) => s.length === 0)).toBe(true);
   });
 
   it("trocar a variação troca só aquele símbolo", () => {
@@ -151,7 +179,7 @@ describe("arquivo", () => {
       words: [{ word: "ka", cls: "nada" }],
     })!;
     expect(l.consonants).toEqual(["k", "b"]);
-    expect(l.vowels).toEqual(["a", "i", "u"]);
+    expect(l.vowels).toEqual([]);
     expect(l.patterns).toEqual(["CV"]);
     expect(l.order).toBe("SVO");
     expect(l.scripts[0]).toMatchObject({ kind: "alfabeto", seed: 1, variants: { a: 2 } });

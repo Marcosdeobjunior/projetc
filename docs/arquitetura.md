@@ -420,7 +420,12 @@ não se leem de volta som a som ou com mais de duas consoantes seguidas), `gener
 afixos e `BASIC_VOCABULARY`. `script.ts`: `writeText` transforma o texto em símbolos conforme o
 tipo (alfabeto, abjad, abugida com marcas de vogal e virama, silabário, logográfico com sílabas
 para o que não está no dicionário); `drawGlyph`/`drawMark` desenham cada símbolo com a semente
-(`world/geom.ts` `rng`/`hashSeed`) no estilo escolhido, e `buildGlyphs` evita dois iguais.
+(`world/geom.ts` `rng`/`hashSeed`) no estilo escolhido, e `buildGlyphs` evita dois iguais. Os
+geradores ficam em `glyphs.ts`, cada um com regras do estilo: runas com galhos presos à haste
+(sem horizontais) ou formas sem haste; cursiva como um traço contínuo de movimentos de pena sobre
+a linha de base; geométrica com uma forma central e complementos simétricos; cuneiforme com
+cunhas numa grade; pictográfica com radicais em blocos (lado a lado, em cima/embaixo). O estilo
+`latino` não desenha nada: `ScriptText` mostra o próprio texto (no abjad, só as consoantes).
 `translate.ts`: tradutor de rascunho (dicionário, plural, formas comuns de verbo, irregulares,
 negação, artigos descartados, reordenação SVO/adjetivo). Arquivo em `.talia/idiomas/<id>.json`
 (`conlang/io.ts`), estado em `state/languages.ts` (fila `serial`), tela em

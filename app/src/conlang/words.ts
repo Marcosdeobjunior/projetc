@@ -102,6 +102,8 @@ function readsBack(parts: string[], lang: Language): boolean {
  * gera a mesma palavra); `taken` evita repetir palavras do dicionário.
  */
 export function generateWord(lang: Language, key: string, taken: Set<string> = new Set()): string {
+  // Sem vogais não há sílaba: nada a gerar.
+  if (!lang.vowels.length) return "";
   for (let attempt = 0; attempt < 60; attempt++) {
     const r = rng(hashSeed(`${lang.seed}|${key}|${attempt}`));
     const parts = makeWord(lang, r);
@@ -118,6 +120,7 @@ export function sampleWords(lang: Language, n: number, seed: number): string[] {
   const taken = new Set<string>();
   for (let i = 0; out.length < n && i < n * 5; i++) {
     const w = generateWord(lang, `amostra-${seed}-${i}`, taken);
+    if (!w) break;
     if (!taken.has(w)) {
       taken.add(w);
       out.push(w);
@@ -145,6 +148,7 @@ export function applyAffix(word: string, affix: Pick<Affix, "kind" | "form">): s
 
 /** Afixo curto gerado com os sons do idioma. */
 export function generateAffix(lang: Language, key: string): string {
+  if (!lang.vowels.length) return "";
   const short: Language = { ...lang, minSyllables: 1, maxSyllables: 1 };
   const r = rng(hashSeed(`${lang.seed}|afixo|${key}`));
   for (let i = 0; i < 30; i++) {
@@ -261,6 +265,7 @@ export function newWord(lang: Language, meaning: string, cls: WordClass, word?: 
 
 /** Acrescenta o vocabulário básico que ainda falta no dicionário. */
 export function addBasicVocabulary(lang: Language): Word[] {
+  if (!lang.vowels.length) return lang.words;
   const known = new Set(lang.words.flatMap((w) => meaningsOf(w.meaning)));
   const words = [...lang.words];
   for (const [meaning, cls] of BASIC_VOCABULARY) {

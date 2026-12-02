@@ -103,8 +103,11 @@ export function LanguageEditor({ noteId }: { noteId: string }) {
 
   const start = (preset: LanguagePreset) => {
     const base = languageFromPreset(preset);
-    const withAffixes = { ...base, affixes: defaultAffixes(base) };
-    void save(noteId, { ...withAffixes, words: addBasicVocabulary(withAffixes) });
+    if (preset.blank) void save(noteId, base);
+    else {
+      const withAffixes = { ...base, affixes: defaultAffixes(base) };
+      void save(noteId, { ...withAffixes, words: addBasicVocabulary(withAffixes) });
+    }
     setRestart(false);
     setTab("sons");
   };
@@ -193,13 +196,17 @@ function PresetPicker({ onPick }: { onPick(p: LanguagePreset): void }) {
         <li key={p.id}>
           <button type="button" className="lang-preset" onClick={() => onPick(p)}>
             <span className="lang-preset-glyphs" aria-hidden>
-              {glyphs.map((g, i) => (
-                <Glyph key={i} strokes={g} size={22} />
-              ))}
+              {p.blank ? (
+                <Icon name="plus" size={22} />
+              ) : p.script.style === "latino" ? (
+                <span className="lang-abc">Aa Bb Cc</span>
+              ) : (
+                glyphs.map((g, i) => <Glyph key={i} strokes={g} size={26} />)
+              )}
             </span>
             <b>{p.name}</b>
             <small>{p.hint}</small>
-            <i>{words.join(" · ")}</i>
+            {words.length > 0 && <i>{words.join(" · ")}</i>}
           </button>
         </li>
       ))}
@@ -396,7 +403,11 @@ function SoundsTab({ lang, update }: TabProps) {
             <Icon name="refresh" size={13} /> Outras palavras
           </button>
         </div>
-        <p className="lang-words">{words.join(" · ")}</p>
+        {words.length ? (
+          <p className="lang-words">{words.join(" · ")}</p>
+        ) : (
+          <p className="muted small">Escolha pelo menos uma vogal para ouvir palavras.</p>
+        )}
       </div>
     </div>
   );
@@ -424,8 +435,9 @@ function WordsTab({ lang, update }: TabProps) {
     .sort((a, b) => a.meaning.localeCompare(b.meaning, "pt-BR"));
   const setWord = (id: string, patch: Partial<(typeof lang.words)[number]>) =>
     update({ words: lang.words.map((w) => (w.id === id ? { ...w, ...patch } : w)) });
+  const canGenerate = lang.vowels.length > 0;
   const add = () => {
-    if (!meaning.trim()) return;
+    if (!meaning.trim() || (!typed.trim() && !canGenerate)) return;
     update({ words: [...lang.words, newWord(lang, meaning, cls, typed)] });
     setMeaning("");
     setTyped("");
@@ -451,13 +463,22 @@ function WordsTab({ lang, update }: TabProps) {
           <Select value={cls} options={classOptions} onChange={(v) => setCls(v as WordClass)} />
           <input
             className="text-input"
-            placeholder="Palavra (vazio = criar)"
+            placeholder={
+              canGenerate
+                ? "Palavra (vazio = criar)"
+                : "Palavra (escolha vogais em Sons para criar)"
+            }
             aria-label="Palavra no idioma"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && add()}
           />
-          <button type="button" className="btn sm" disabled={!meaning.trim()} onClick={add}>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!meaning.trim() || (!typed.trim() && !canGenerate)}
+            onClick={add}
+          >
             <Icon name="plus" size={13} /> Adicionar
           </button>
         </div>
@@ -469,7 +490,7 @@ function WordsTab({ lang, update }: TabProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {missingBasic > 0 && (
+          {missingBasic > 0 && canGenerate && (
             <button
               type="button"
               className="btn ghost sm"
@@ -564,22 +585,28 @@ function WordsTab({ lang, update }: TabProps) {
           </div>
         )}
       </div>
-      <div className="lang-block">
-        <div className="lang-row">
-          <h4>Nomes para personagens e lugares</h4>
-          <button type="button" className="btn ghost sm" onClick={() => setNameSeed((s) => s + 1)}>
-            <Icon name="refresh" size={13} /> Outros
-          </button>
-        </div>
-        <p className="muted small">Clique num nome para copiar.</p>
-        <div className="lang-chips">
-          {names.map((n) => (
-            <button key={n} type="button" className="lang-chip name" onClick={() => copy(n)}>
-              {n}
+      {canGenerate && (
+        <div className="lang-block">
+          <div className="lang-row">
+            <h4>Nomes para personagens e lugares</h4>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => setNameSeed((s) => s + 1)}
+            >
+              <Icon name="refresh" size={13} /> Outros
             </button>
-          ))}
+          </div>
+          <p className="muted small">Clique num nome para copiar.</p>
+          <div className="lang-chips">
+            {names.map((n) => (
+              <button key={n} type="button" className="lang-chip name" onClick={() => copy(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -795,13 +822,15 @@ function ScriptsTab({ lang, update }: TabProps) {
                 options={DIRECTIONS.map((d) => ({ value: d.d, label: d.name }))}
                 onChange={(v) => v && setScript({ direction: v as WritingSystem["direction"] })}
               />
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => setScript({ seed: newSeed(), variants: {} })}
-              >
-                <Icon name="refresh" size={13} /> Sortear todos os símbolos
-              </button>
+              {script.style !== "latino" && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => setScript({ seed: newSeed(), variants: {} })}
+                >
+                  <Icon name="refresh" size={13} /> Sortear todos os símbolos
+                </button>
+              )}
               <button
                 type="button"
                 className="btn ghost sm"
@@ -845,9 +874,15 @@ function ScriptsTab({ lang, update }: TabProps) {
                   onClick={() => setScript({ style: s, variants: {} })}
                 >
                   <span className="lang-preset-glyphs" aria-hidden>
-                    {lang.consonants.slice(0, 4).map((c) => (
-                      <Glyph key={c} strokes={drawGlyph(s, script.seed, c)} size={20} />
-                    ))}
+                    {s === "latino" ? (
+                      <span className="lang-abc">Aa Bb Cc</span>
+                    ) : (
+                      (lang.consonants.length ? lang.consonants : ["b", "k", "t", "m"])
+                        .slice(0, 4)
+                        .map((c) => (
+                          <Glyph key={c} strokes={drawGlyph(s, script.seed, c)} size={22} />
+                        ))
+                    )}
                   </span>
                   <b>{name}</b>
                   <small>{hint}</small>
@@ -909,11 +944,19 @@ function GlyphTableView({
             <li key={key}>
               <button
                 type="button"
-                title={`${keyLabel(key)}${meaning ? ` (${meaning})` : ""}: clique para sortear outro`}
-                onClick={() => reroll(key)}
+                title={
+                  script.style === "latino"
+                    ? keyLabel(key)
+                    : `${keyLabel(key)}${meaning ? ` (${meaning})` : ""}: clique para sortear outro`
+                }
+                onClick={() => script.style !== "latino" && reroll(key)}
               >
-                <Glyph strokes={table.glyphs.get(key)!} size={30} />
-                <span>{meaning || keyLabel(key)}</span>
+                {script.style === "latino" ? (
+                  <b className="lang-letter">{keyLabel(key)}</b>
+                ) : (
+                  <Glyph strokes={table.glyphs.get(key)!} size={30} />
+                )}
+                {script.style !== "latino" && <span>{meaning || keyLabel(key)}</span>}
               </button>
             </li>
           );
@@ -924,7 +967,7 @@ function GlyphTableView({
           E mais {glyphs.length - TABLE_LIMIT} símbolos (aparecem ao escrever).
         </p>
       )}
-      {marks.length > 0 && sampleGlyph && (
+      {marks.length > 0 && sampleGlyph && script.style !== "latino" && (
         <>
           <h4>Marcas das vogais</h4>
           <p className="muted small">
@@ -1028,7 +1071,7 @@ function TranslatorTab({ lang, update }: TabProps) {
             )}
           </div>
         )}
-        {result.missing.length > 0 && (
+        {result.missing.length > 0 && lang.vowels.length > 0 && (
           <div className="lang-row lang-missing">
             <span className="small">
               Faltam no dicionário: <b>{result.missing.join(", ")}</b>

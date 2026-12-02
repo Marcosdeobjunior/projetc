@@ -5,13 +5,10 @@
  */
 import { hashSeed, rng } from "../world/geom";
 import type { GlyphStyle, Language, WritingSystem } from "./language";
+import { STYLE_DRAW, circle, line, one, poly, type Stroke } from "./glyphs";
 import { meaningsOf, tokenize } from "./words";
 
-export interface Stroke {
-  d: string;
-  /** Forma cheia (cunha, ponto) em vez de traço. */
-  fill?: boolean;
-}
+export type { Stroke } from "./glyphs";
 
 /** Um símbolo do texto: o principal e, na abugida, a marca da vogal. */
 export interface GlyphUnit {
@@ -150,170 +147,20 @@ export function logogramMeaning(lang: Language, key: string): string {
 
 // --- Desenho dos símbolos ---
 
-type R = () => number;
-const one = <T>(list: readonly T[], r: R): T => list[Math.floor(r() * list.length)]!;
-const n = (v: number) => Math.round(Math.max(6, Math.min(94, v)));
-const line = (x1: number, y1: number, x2: number, y2: number): Stroke => ({
-  d: `M${n(x1)} ${n(y1)}L${n(x2)} ${n(y2)}`,
-});
-const poly = (pts: [number, number][], fill = false): Stroke => ({
-  d: "M" + pts.map(([x, y]) => `${n(x)} ${n(y)}`).join("L") + (fill ? "Z" : ""),
-  fill,
-});
-const circle = (cx: number, cy: number, r: number, fill = false): Stroke => ({
-  d: `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`,
-  fill,
-});
-
-/** Runas: hastes verticais com galhos em diagonal (sem horizontais, que racham a madeira). */
-function runic(r: R, complexity: number): Stroke[] {
-  const staves = r() < 0.22 ? [32, 68] : [50];
-  const out = staves.map((x) => line(x, 8, x, 92));
-  const levels = [10, 30, 50, 70, 90];
-  const branches = 1 + Math.floor(r() * 2) + complexity;
-  for (let i = 0; i < branches; i++) {
-    const x0 = one(staves, r);
-    const y0 = one(levels, r);
-    const dir = staves.length === 2 ? (x0 < 50 ? 1 : -1) : r() < 0.5 ? -1 : 1;
-    const k = r();
-    if (staves.length === 2 && k < 0.45) out.push(line(32, y0, 68, one(levels, r)));
-    else if (k < 0.55) out.push(line(x0, y0, x0 + dir * 32, y0 + (r() < 0.5 ? -22 : 22)));
-    else if (k < 0.8 && y0 <= 50)
-      out.push(
-        poly([
-          [x0, y0],
-          [x0 + dir * 30, y0 + 20],
-          [x0, y0 + 40],
-        ]),
-      );
-    else out.push(line(x0 - 26, y0 - 16, x0 + 26, y0 + 16));
-  }
-  return out;
-}
-
-/** Cursiva: uma ou duas curvas contínuas, às vezes com um ponto. */
-function cursive(r: R, complexity: number): Stroke[] {
-  const pt = () => `${n(10 + r() * 80)} ${n(20 + r() * 70)}`;
-  const curves = 2 + complexity + Math.floor(r() * 2);
-  let d = `M${pt()}C${pt()} ${pt()} ${pt()}`;
-  for (let i = 1; i < curves; i++) d += `S${pt()} ${pt()}`;
-  const out: Stroke[] = [{ d }];
-  if (r() < 0.3) out.push(circle(n(25 + r() * 50), 10, 5, true));
-  if (complexity > 0 && r() < 0.5) out.push({ d: `M${pt()}Q${pt()} ${pt()}` });
-  return out;
-}
-
-/** Geométrica: círculos, arcos, retas e pontos numa grade. */
-function geometric(r: R, complexity: number): Stroke[] {
-  const g = [30, 50, 70];
-  const out: Stroke[] = [];
-  const count = 2 + complexity + (r() < 0.4 ? 1 : 0);
-  for (let i = 0; i < count; i++) {
-    const k = i === 0 ? r() * 0.5 : r();
-    const cx = one(g, r);
-    const cy = one(g, r);
-    if (k < 0.25) {
-      const rad = Math.min(one([14, 20, 28], r), cx - 6, 94 - cx, cy - 6, 94 - cy);
-      out.push(circle(cx, cy, rad));
-    } else if (k < 0.5) {
-      const rad = one([18, 26, 36], r);
-      const [x0, x1] = [n(cx - rad), n(cx + rad)];
-      out.push({ d: `M${x0} ${cy}A${rad} ${rad} 0 0 ${r() < 0.5 ? 1 : 0} ${x1} ${cy}` });
-    } else if (k < 0.8) {
-      const e = [12, 50, 88];
-      out.push(line(one(e, r), one(e, r), one(e, r), one(e, r)));
-    } else out.push(circle(cx, cy, 6, true));
-  }
-  return out;
-}
-
-/** Cuneiforme: cunhas (triângulos compridos) deitadas, em pé ou inclinadas. */
-function cuneiform(r: R, complexity: number): Stroke[] {
-  const out: Stroke[] = [];
-  const dirs: [number, number][] = [
-    [1, 0],
-    [0, 1],
-    [0.7, 0.7],
-    [0.7, -0.7],
-  ];
-  const count = 2 + complexity + Math.floor(r() * 3);
-  for (let i = 0; i < count; i++) {
-    const [ux, uy] = r() < 0.75 ? one(dirs.slice(0, 2), r) : one(dirs.slice(2), r);
-    const len = one([34, 46, 60], r);
-    const x = 14 + r() * (80 - ux * len);
-    const y = uy >= 0 ? 14 + r() * (80 - uy * len) : 14 + len * -uy + r() * (80 + uy * len);
-    const [px, py] = [-uy, ux];
-    out.push(
-      poly(
-        [
-          [x - px * 10, y - py * 10],
-          [x + px * 10, y + py * 10],
-          [x + ux * len, y + uy * len],
-        ],
-        true,
-      ),
-    );
-  }
-  return out;
-}
-
-/** Pictográfica: blocos de traços retos, caixas e pontinhos. */
-function pictographic(r: R, complexity: number): Stroke[] {
-  const g = [14, 32, 50, 68, 86];
-  const out: Stroke[] = [];
-  const count = 3 + complexity * 2 + Math.floor(r() * 2);
-  for (let i = 0; i < count; i++) {
-    const k = r();
-    const a = Math.floor(r() * 4);
-    const b = a + 1 + Math.floor(r() * (4 - a));
-    const at = one(g, r);
-    if (k < 0.35) out.push(line(g[a]!, at, g[b]!, at));
-    else if (k < 0.65) out.push(line(at, g[a]!, at, g[b]!));
-    else if (k < 0.78)
-      out.push(
-        poly([
-          [g[a]!, g[a]!],
-          [g[b]!, g[a]!],
-          [g[b]!, g[b]!],
-          [g[a]!, g[b]!],
-          [g[a]!, g[a]!],
-        ]),
-      );
-    else if (k < 0.9) {
-      const x = one(g, r);
-      const y = one(g, r);
-      out.push(line(x - 6, y - 6, x + 5, y + 6));
-    } else
-      out.push(
-        poly([
-          [g[a]!, at],
-          [g[b]!, at],
-          [g[b]! - 8, at + 10],
-        ]),
-      );
-  }
-  return out;
-}
-
-const STYLE: Record<GlyphStyle, (r: R, complexity: number) => Stroke[]> = {
-  runico: runic,
-  cursivo: cursive,
-  geometrico: geometric,
-  cuneiforme: cuneiform,
-  pictografico: pictographic,
-};
-
 /** Desenho de um símbolo. `variant` > 0 quando foi sorteado de novo. */
 export function drawGlyph(style: GlyphStyle, seed: number, key: string, variant = 0): Stroke[] {
+  // Letras latinas: não há símbolo a desenhar, o texto aparece como está.
+  if (style === "latino") return [];
   const r = rng(hashSeed(`${style}|${seed}|${key}|${variant}`));
-  return STYLE[style](r, key.startsWith("w:") ? 2 : 0);
+  return STYLE_DRAW[style](r, key.startsWith("w:") ? 1 : 0);
 }
 
 /** Marca da vogal (abugida): pequena, no estilo da escrita. Fica no quadrado de 0 a 100. */
 export function drawMark(style: GlyphStyle, seed: number, key: string, variant = 0): Stroke[] {
+  if (style === "latino") return [];
   if (key === NO_VOWEL) return [line(30, 30, 70, 70)];
   const r = rng(hashSeed(`marca|${style}|${seed}|${key}|${variant}`));
-  const shapes: Record<GlyphStyle, string[]> = {
+  const shapes: Record<Exclude<GlyphStyle, "latino">, string[]> = {
     runico: ["reta", "v", "duas"],
     cursivo: ["arco", "gancho", "ponto"],
     geometrico: ["ponto", "anel", "dois-pontos", "arco"],
@@ -338,7 +185,7 @@ export function drawMark(style: GlyphStyle, seed: number, key: string, variant =
     case "arco":
       return [{ d: `M15 ${r() < 0.5 ? 70 : 30}Q50 ${r() < 0.5 ? 0 : 100} 85 50` }];
     case "gancho":
-      return [{ d: `M20 30C60 ${n(r() * 100)} 90 40 ${n(40 + r() * 40)} 85` }];
+      return [{ d: `M20 30C60 ${Math.round(r() * 100)} 90 40 ${Math.round(40 + r() * 40)} 85` }];
     case "ponto":
       return [circle(50, 50, 14, true)];
     case "anel":
@@ -398,7 +245,7 @@ export function buildGlyphs(lang: Language, script: WritingSystem): GlyphTable {
     for (const key of keys) {
       let v = script.variants[key] ?? 0;
       let s = draw(script.style, script.seed, key, v);
-      for (let i = 0; i < 20 && seen.has(signature(s)); i++)
+      for (let i = 0; i < 40 && s.length && seen.has(signature(s)); i++)
         s = draw(script.style, script.seed, key, (v += 1000));
       seen.add(signature(s));
       map.set(key, s);

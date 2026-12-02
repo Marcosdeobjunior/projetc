@@ -287,10 +287,12 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
 
 #### Idiomas: criador de idiomas
 
-Na ficha de um idioma, embaixo, fica o **Criador de idioma**. Comece por um **modelo** (Suave e
-fluido, Duro como pedra, Do norte gelado, Das areias, Melodia das ilhas, Império antigo,
-Sibilante, Tábuas de barro): cada um já traz sons, gramática, uma escrita, quatro afixos e um
-vocabulário básico. Tudo muda depois, em cinco passos:
+Na ficha de um idioma, embaixo, fica o **Criador de idioma**. Comece **Em branco** (sem sons,
+palavras nem gramática, para montar tudo do zero) ou por um **modelo**: **Com letras (abc)**
+(sons próximos aos do português, escrito com o nosso alfabeto), Suave e fluido, Duro como pedra,
+Do norte gelado, Das areias, Melodia das ilhas, Império antigo, Sibilante e Tábuas de barro. Os
+modelos já trazem sons, gramática, uma escrita, quatro afixos e um vocabulário básico. Tudo muda
+depois, em cinco passos:
 
 1. **Sons:** ligue ou desligue consoantes e vogais (passe o mouse para ver como soam), crie
    outras, escolha as formas de sílaba (CV, CVC…) e quantas sílabas cada palavra tem. Os sons que
@@ -305,7 +307,8 @@ vocabulário básico. Tudo muda depois, em cinco passos:
    tradutor; crie outros à vontade.
 4. **Escritas:** um idioma pode ter várias. Escolha o **tipo** (alfabeto, abjad só com
    consoantes, abugida com marquinhas de vogal, silabário, logográfico com um símbolo por
-   palavra), o **estilo** do traço (rúnico, cursivo, geométrico, cuneiforme, pictográfico) e a
+   palavra), o **estilo** do traço (rúnico, cursivo, geométrico, cuneiforme, pictográfico, ou **Letras
+   (abc)**, que escreve com o nosso alfabeto, sem símbolos inventados) e a
    **direção** (esquerda→direita, direita→esquerda, colunas ou bustrofédon). O app desenha os
    símbolos; clique num símbolo da tabela para sortear outro, ou **Sortear todos os símbolos**.
    **Teste** mostra qualquer texto na escrita.
