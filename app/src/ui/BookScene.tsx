@@ -84,16 +84,21 @@ export function paginate(book: MiniBook): BookLayout {
     const page = (el: Element) => Math.round((el as HTMLElement).offsetLeft / step);
     const end = flow.querySelector(".mb-end");
     const chapters = [...flow.querySelectorAll(".chapter")].map(page);
+    // Cada parte do miolo começa onde começa o seu primeiro elemento (a página
+    // da parte do livro, se houver, ou a abertura do capítulo).
+    const starts = [...flow.querySelectorAll(".mb-part")].map((el) =>
+      page(el.firstElementChild ?? el),
+    );
     // Agradecimentos e colofão também abrem página sem cabeço nem número.
     const openers = new Set([
       ...chapters,
-      ...[...flow.querySelectorAll(".acknowledgments, .colophon")].map(page),
+      ...[...flow.querySelectorAll(".acknowledgments, .colophon, .part-page")].map(page),
     ]);
     const layout: BookLayout = {
       pages: end ? page(end) + 1 : 1,
       openers,
       firstChapter: chapters.length ? Math.min(...chapters) : Infinity,
-      partStart: [0, ...chapters],
+      partStart: [0, ...starts],
     };
     layoutCache.set(book, layout);
     return layout;

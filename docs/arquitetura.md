@@ -851,7 +851,23 @@ flowchart LR
   e `print()`. Com `livro.json` e estilo Livro, o CSS vem de `book/interior.ts`, entra a página de
   créditos e uma página em branco para o 1º capítulo cair na direita.
 - **EPUB** (`epub.ts`): EPUB 3 com `nav` e `toc.ncx` (leitores antigos); `mimetype` primeiro e
-  sem compressão; capa = `renderPart("front")` a 1600 px de largura se houver design.
+  sem compressão; capa = `renderPart("front")` a 1600 px de largura se houver design. Com design
+  (`EpubDesign`), o pré-texto vira arquivos próprios (`creditos`, `dedicatoria`, `epigrafe`, antes
+  do `nav`) e o pós-texto (`agradecimentos`, `colofao`) vem depois dos capítulos; o rótulo do
+  capítulo é escrito no HTML (`chapterLabelText`, porque leitores não têm `@counter-style`); o CSS
+  é `bookCss` + `ebookCss` (as regras de `typographyCss`/`matterCss` sem corpo em pt, margens,
+  cabeço e fólio). A fonte vem de `export/fonts.ts` (`ebookFonts`): acha as regras `@font-face`
+  da família na página, baixa os arquivos e os põe em `OEBPS/fonts/`. ISBN válido vira
+  `urn:isbn:` no `dc:identifier` (e no `dtb:uid` do NCX); a editora vira `dc:publisher`.
+- **Partes do livro:** `Chapter.part` (opcional, texto; vazio = "Parte N" sem título) marca o
+  capítulo onde uma parte começa (`setChapterPart` em `manuscript/tree.ts`; saneado em
+  `loadProject`, juntado no sync por `pick`, sem deixar `part: undefined`). `buildBook` põe
+  `BookChapter.part = { number, title }` no primeiro capítulo escolhido de cada parte;
+  `chapterHtml` antepõe `partHtml` (`.part-page`), e `tocHtml` acrescenta `li.toc-part`. Na
+  impressão a página é `page: front` e começa na direita (se `chapterOnRight`); na tela,
+  `paginate` usa `.mb-part > :first-child` para o início de cada parte do miolo e trata
+  `.part-page` como abertura. `export/roman.ts` (número romano) fica sem dependências para não
+  criar ciclo entre `html.ts` e `book/interior.ts`.
 - **Markdown/Texto** (`text.ts`): um arquivo; título/autor no topo se "Folha de rosto".
 - Nome do arquivo: `folderName(título).<ext>`.
 - As opções são guardadas por projeto em `localStorage["talia.export.<projectId>"]`

@@ -7,6 +7,7 @@ import { buildBook, clean, unlink, type ExportOptions } from "./book";
 import { epub } from "./epub";
 import { textExport } from "./text";
 import { bookHtml } from "./pdf";
+import { DEFAULT_DESIGN } from "../book/design";
 
 const options = (o: Partial<ExportOptions> = {}): ExportOptions => ({
   format: "epub",
@@ -142,5 +143,78 @@ describe("casos difíceis da exportação", () => {
     expect(files["OEBPS/images/img1.png"]).toBeDefined();
     expect(cap.includes("\u000B")).toBe(false);
     expect(cap).toContain('class="dialogue"');
+  });
+
+  it("o EPUB usa o projeto gráfico: páginas do livro, rótulo do capítulo, fonte e ISBN", async () => {
+    const { fs, p, chapters } = await sample();
+    const opts = options({ chapterIds: chapters });
+    const layout = {
+      ...DEFAULT_DESIGN.layout,
+      chapterLabel: "Capítulo",
+      chapterNumber: "words" as const,
+      dedication: "Para Lia.",
+      epigraph: "Tudo passa.",
+      acknowledgments: "Obrigada.",
+      colophon: true,
+      isbn: "978-85-359-0277-8",
+      publisher: "Selo Maré",
+    };
+    const font = {
+      file: "g.woff2",
+      bytes: new Uint8Array([1]),
+      mime: "font/woff2",
+      rule: '@font-face { font-family: "G"; src: url("fonts/g.woff2"); }',
+    };
+    const files = unzipSync(
+      epub(await buildBook(fs, p, opts), opts, p.id, undefined, new Date(0), {
+        layout,
+        fonts: [font],
+      }),
+    );
+    const opf = strFromU8(files["OEBPS/content.opf"]!);
+    const order = [...opf.matchAll(/<itemref idref="([^"]+)"/g)].map((m) => m[1]);
+    expect(order).toEqual([
+      "titulo",
+      "creditos",
+      "dedicatoria",
+      "epigrafe",
+      "nav",
+      "cap1",
+      "cap2",
+      "agradecimentos",
+      "colofao",
+    ]);
+    expect(opf).toContain("urn:isbn:9788535902778");
+    expect(opf).toContain("<dc:publisher>Selo Maré</dc:publisher>");
+    expect(opf).toContain('href="fonts/g.woff2" media-type="font/woff2"');
+    expect(files["OEBPS/fonts/g.woff2"]).toBeDefined();
+    expect(strFromU8(files["OEBPS/cap2.xhtml"]!)).toContain(
+      '<p class="ch-label">Capítulo dois</p>',
+    );
+    const css = strFromU8(files["OEBPS/style.css"]!);
+    expect(css).toContain('src: url("fonts/g.woff2")');
+    expect(css).toContain("::first-letter");
+    expect(strFromU8(files["OEBPS/creditos.xhtml"]!)).toContain("ISBN 978-85-359-0277-8");
+  });
+
+  it("partes do livro: página de abertura, sumário e parte que pula para o próximo capítulo escolhido", async () => {
+    const { fs, p, chapters } = await sample();
+    const withParts = {
+      ...p,
+      chapters: p.chapters.map((c, i) => (i === 0 ? { ...c, part: "A partida" } : c)),
+    };
+    const book = await buildBook(fs, withParts, options({ chapterIds: chapters }));
+    expect(book.chapters.map((c) => c.part)).toEqual([
+      { number: 1, title: "A partida" },
+      undefined,
+    ]);
+    const html = bookHtml(book, options({ format: "pdf" }), () => "");
+    expect(html).toContain(
+      '<section class="part-page"><p class="part-label">Parte I</p><h2>A partida</h2>',
+    );
+    expect(html).toContain('<li class="toc-part"><a href="#cap-1">Parte I – A partida</a></li>');
+    // Só o 2º capítulo escolhido: a parte abre nele.
+    const only2 = await buildBook(fs, withParts, options({ chapterIds: [chapters[1]!] }));
+    expect(only2.chapters[0]!.part).toEqual({ number: 1, title: "A partida" });
   });
 });

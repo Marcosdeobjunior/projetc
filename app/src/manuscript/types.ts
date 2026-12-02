@@ -22,6 +22,11 @@ export interface Chapter {
   /** Nome da pasta dentro de `manuscrito/`. */
   dir: string;
   scenes: Scene[];
+  /**
+   * Opcional: uma parte do livro começa neste capítulo ("Parte I – título").
+   * Ausente = o capítulo segue na parte anterior (ou o livro não tem partes).
+   */
+  part?: string;
 }
 
 export interface Scene {

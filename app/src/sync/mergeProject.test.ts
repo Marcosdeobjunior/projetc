@@ -9,6 +9,7 @@ import {
   removeScene,
   renameChapter,
   renameScene,
+  setChapterPart,
 } from "../manuscript/tree";
 import type { Project } from "../manuscript/types";
 import { mergeProjects } from "./mergeProject";
@@ -74,5 +75,15 @@ describe("juntar project.json", () => {
     const m = mergeProjects(null, local, remote);
     expect(m.notes.map((n) => n.title).sort()).toEqual(["Helena", "Ideia A", "Ideia B"]);
     expect(titles(m)).toEqual(titles(b));
+  });
+
+  it("partes do livro: a de um lado entra, e tirar de um lado vale", () => {
+    const b = setChapterPart(base(), base().chapters[0]!.id, "Início").project;
+    const [c1, c2] = b.chapters;
+    const local = setChapterPart(b, c2!.id, "Volta").project;
+    const remote = setChapterPart(b, c1!.id, null).project;
+    const m = mergeProjects(b, local, remote);
+    expect(m.chapters.map((c) => c.part)).toEqual([undefined, "Volta"]);
+    expect("part" in m.chapters[0]!).toBe(false);
   });
 });

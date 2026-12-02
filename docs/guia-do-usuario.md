@@ -199,6 +199,13 @@ No celular, com o painel do Manuscrito aberto, o trilho mostra só os ícones.
   ela chega no começo ou no fim do seu.
 - **Excluir:** a lixeirinha. O app pede confirmação; o texto vai para a
   [Lixeira](#9-lixeira) e pode voltar.
+- **Partes do livro (opcional):** livros longos podem ser divididos em partes ("Parte I – A
+  partida", "Parte II – O retorno"). Passe o mouse sobre o capítulo que abre a parte e clique no
+  **livrinho**: aparece uma linha "PARTE I" acima dele, pronta para o título (pode ficar sem
+  título). Os capítulos seguintes ficam nessa parte até a próxima. O lápis renomeia e o **×** tira a
+  divisão (os capítulos continuam). Na diagramação e na exportação (PDF e EPUB), cada parte ganha
+  uma página de abertura (na página da direita, sem cabeço nem número) e aparece no sumário; a
+  numeração dos capítulos segue contínua. Sem partes, nada muda.
 - O número à direita de cada capítulo e cena é a contagem de palavras.
 - A setinha ao lado do capítulo recolhe ou mostra as cenas dele. O app lembra, em cada projeto,
   quais capítulos ficaram recolhidos.
@@ -790,8 +797,15 @@ anexos que não são imagem ficam de fora. As escolhas desta aba ficam guardadas
 
 **Com o projeto gráfico feito** (na Diagramação): o **PDF** no estilo Livro usa a diagramação do
 miolo (tamanho, fonte, margens, cabeçalhos, capitular, ornamento) em vez do tamanho escolhido
-aqui, ganha a página de créditos depois da folha de rosto, e o **EPUB** ganha a capa. A prévia
-desta aba não mostra a diagramação — para vê-la, use "Página do miolo" na Diagramação.
+aqui, com créditos, dedicatória, epígrafe, agradecimentos e colofão. O **EPUB** usa o mesmo
+projeto gráfico, adaptado à tela: a **fonte vai embutida** no arquivo, a abertura de capítulo
+(rótulo, número — por extenso ou romano, como escolhido —, título e afundamento), a capitular, a
+primeira linha em versalete e o ornamento entre cenas são os mesmos; entram a **capa** (a capa
+oficial do e-book, a que aparece na estante do leitor), os créditos (com ISBN e ficha), a
+dedicatória, a epígrafe, os agradecimentos e o colofão. Com ISBN, ele vira o identificador do
+e-book; a editora entra nos dados do arquivo. O que é do papel (tamanho da página, margens,
+cabeço, número de página, corpo em pt) fica com o leitor de e-book. A prévia desta aba mostra o
+miolo com a diagramação.
 
 ### 10.3 Sincronização (Google Drive)
 

@@ -349,3 +349,18 @@ export function renameProject(p: Project, title: string): Project {
 function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
 }
+
+/**
+ * Começa uma parte do livro neste capítulo (`title` pode ser vazio: só "Parte I"),
+ * ou tira a parte (`null`). Não mexe em arquivos.
+ */
+export function setChapterPart(p: Project, chapterId: string, title: string | null): TreeChange {
+  const chapters = p.chapters.map((c) => {
+    if (c.id !== chapterId) return c;
+    const next = { ...c };
+    if (title === null) delete next.part;
+    else next.part = title.trim().slice(0, 200);
+    return next;
+  });
+  return { project: { ...p, chapters }, ops: [] };
+}

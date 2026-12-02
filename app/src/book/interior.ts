@@ -1,6 +1,7 @@
 import type { Book } from "../export/book";
 import { FONTS, TRIM, type LayoutDesign } from "./design";
 import { cssString } from "../export/cssString";
+import { romanNumeral } from "../export/roman";
 
 /*
  * CSS da diagramação do miolo. `typographyCss` é a parte do texto (parágrafos,
@@ -178,6 +179,7 @@ ${matterCss(l, "", "page", trim.h - l.marginTop - l.marginBottom - 4)}
 .credits p { margin: .3em 0; }
 .toc { break-after: page; }
 .dedication, .epigraph, .colophon { page: front; break-after: page; }
+.part-page { page: front; break-before: ${l.chapterOnRight ? "right" : "page"}; }
 .acknowledgments { page: opener; break-before: page; }
 /* Folha de rosto, créditos e sumário ocupam 3 páginas: a em branco faz o 1º capítulo cair na página 5 (direita). */
 .blank { page: front; break-after: page; height: 1px; }
@@ -210,7 +212,49 @@ ${s}.acknowledgments { break-before: ${brk}; }
 ${s}.acknowledgments h2 { margin: ${(l.chapterSink * h) / 100}mm 0 1.6em; font-size: 1.3em; font-weight: 500; text-align: center; }
 ${s}.acknowledgments p { margin: 0; text-indent: ${l.indent}em; }
 ${s}.acknowledgments p:first-of-type { text-indent: 0; }
+${s}.part-page { break-before: ${brk}; break-after: ${brk}; padding-top: ${Math.max(18, l.chapterSink + 8)}%; text-align: center; }
+${s}.part-label { margin: 0 0 1em; text-indent: 0; font-size: .85em; letter-spacing: .3em; text-transform: uppercase; }
+${s}.part-page h2 { margin: 0; font-size: ${(l.chapterTitleSize * 1.15).toFixed(2)}em; font-weight: 500; line-height: 1.2; }
+${s}.toc li.toc-part { margin-top: 1em; font-variant: small-caps; letter-spacing: .05em; }
 ${s}.colophon { break-before: ${brk}; display: flex; flex-direction: column; justify-content: flex-end; height: ${h - 4}mm; text-align: center; font-size: .8em; font-style: italic; }
 ${s}.colophon p { margin: 0 15%; text-indent: 0; }
+`;
+}
+
+/** O rótulo do capítulo escrito por extenso no HTML (o e-book não tem contadores de CSS). */
+export function chapterLabelText(l: LayoutDesign, n: number): string {
+  const num =
+    l.chapterNumber === "none"
+      ? ""
+      : l.chapterNumber === "roman"
+        ? romanNumeral(n)
+        : l.chapterNumber === "words"
+          ? (EXTENSO[n - 1] ?? String(n))
+          : String(n);
+  return [l.chapterLabel.trim(), num].filter(Boolean).join(" ");
+}
+
+/**
+ * CSS do e-book com o projeto gráfico: as mesmas regras do texto (abertura de
+ * capítulo, capitular, versalete, ornamento, pré e pós-texto), sem o que é do
+ * papel (corpo em pt, margens, cabeço, fólio): no leitor, quem decide é o aparelho.
+ */
+export function ebookCss(l: LayoutDesign, fontFaces = ""): string {
+  const font = FONTS[l.font].css;
+  return `${fontFaces}
+body { font-family: ${font}; line-height: ${l.leading}; text-align: ${l.align}; hyphens: ${l.hyphenate ? "auto" : "manual"}; -webkit-hyphens: ${l.hyphenate ? "auto" : "manual"}; }
+h1, h2, h3 { font-family: ${font}; }
+${typographyCss(l)}
+${matterCss(l, "", "page", 150)}
+.ch-label { font-size: .78em; }
+.ch-label::before { content: none; }
+p.sep::after { font-size: 1.15em; }
+figure img { max-height: 90vh; }
+.chapter > header { padding-top: ${Math.min(l.chapterSink, 30)}%; }
+.credits { height: auto; display: block; padding-top: 40%; }
+.dedication, .epigraph { height: auto; display: block; padding-top: 35%; }
+.dedication { text-align: right; }
+.colophon { height: auto; display: block; padding-top: 50%; }
+.acknowledgments h2 { margin-top: 0; padding-top: ${Math.min(l.chapterSink, 30)}%; }
 `;
 }

@@ -3,6 +3,7 @@ import { chapterHeading, type Book, type BookChapter, type ExportOptions } from 
 import type { LayoutDesign } from "../book/design";
 import { interiorCss } from "../book/interior";
 import { cssString } from "./cssString";
+import { romanNumeral } from "./roman";
 
 /*
  * O livro em (X)HTML. O mesmo texto serve para o PDF (impressão com CSS de
@@ -92,9 +93,19 @@ export function chapterHtml(c: BookChapter, opts: ExportOptions, image: (src: st
     })
     .join("\n");
   return (
+    (c.part ? partHtml(c.part) : "") +
     `<section class="chapter" id="cap-${c.number}">` +
     `<header>${h.label ? `<p class="ch-label">${esc(h.label)}</p>` : ""}<h2>${esc(h.title)}</h2></header>` +
     `${scenes}</section>`
+  );
+}
+
+/** Página de abertura de uma parte do livro. */
+export function partHtml(part: { number: number; title: string }) {
+  return (
+    `<section class="part-page"><p class="part-label">Parte ${romanNumeral(part.number)}</p>` +
+    (part.title ? `<h2>${esc(part.title)}</h2>` : "") +
+    `</section>`
   );
 }
 
@@ -117,7 +128,7 @@ const paras = (text: string) =>
     .join("");
 
 /** Verso da folha de rosto: direitos, edição, editora, ISBN e ficha catalográfica. */
-function creditsHtml(book: Book, l?: LayoutDesign) {
+export function creditsHtml(book: Book, l?: LayoutDesign) {
   const year = new Date().getFullYear();
   const lines = [
     `<p>© ${year} ${esc(book.author || book.title)}</p>`,
@@ -135,23 +146,35 @@ function creditsHtml(book: Book, l?: LayoutDesign) {
 
 /** Dedicatória e epígrafe, cada uma numa página (depois dos créditos). */
 function dedicationHtml(l: LayoutDesign) {
-  let out = "";
-  if (l.dedication.trim()) out += `<section class="dedication">${paras(l.dedication)}</section>`;
-  if (l.epigraph.trim())
-    out +=
-      `<section class="epigraph"><blockquote>${paras(l.epigraph)}</blockquote>` +
-      (l.epigraphSource.trim() ? `<p class="source">${esc(l.epigraphSource.trim())}</p>` : "") +
-      `</section>`;
-  return out;
+  return dedicationPageHtml(l) + epigraphPageHtml(l);
+}
+
+export function dedicationPageHtml(l: LayoutDesign) {
+  return l.dedication.trim() ? `<section class="dedication">${paras(l.dedication)}</section>` : "";
+}
+
+export function epigraphPageHtml(l: LayoutDesign) {
+  if (!l.epigraph.trim()) return "";
+  return (
+    `<section class="epigraph"><blockquote>${paras(l.epigraph)}</blockquote>` +
+    (l.epigraphSource.trim() ? `<p class="source">${esc(l.epigraphSource.trim())}</p>` : "") +
+    `</section>`
+  );
 }
 
 /** Depois do último capítulo: agradecimentos e colofão. */
 export function backMatterHtml(l: LayoutDesign, colophon: string) {
-  let out = "";
-  if (l.acknowledgments.trim())
-    out += `<section class="acknowledgments"><h2>Agradecimentos</h2>${paras(l.acknowledgments)}</section>`;
-  if (l.colophon) out += `<section class="colophon"><p>${esc(colophon)}</p></section>`;
-  return out;
+  return acknowledgmentsHtml(l) + colophonHtml(l, colophon);
+}
+
+export function acknowledgmentsHtml(l: LayoutDesign) {
+  return l.acknowledgments.trim()
+    ? `<section class="acknowledgments"><h2>Agradecimentos</h2>${paras(l.acknowledgments)}</section>`
+    : "";
+}
+
+export function colophonHtml(l: LayoutDesign, text: string) {
+  return l.colophon ? `<section class="colophon"><p>${esc(text)}</p></section>` : "";
 }
 
 /** Quantas páginas o pré-texto ocupa (folha de rosto, créditos, dedicatória, epígrafe, sumário). */
@@ -163,7 +186,13 @@ export function tocHtml(book: Book, opts: ExportOptions, href: (c: BookChapter) 
   const items = book.chapters
     .map((c) => {
       const h = chapterHeading(c, opts);
-      return `<li><a href="${href(c)}">${h.label ? `${esc(h.label)}: ` : ""}${esc(h.title)}</a></li>`;
+      const part = c.part
+        ? `<li class="toc-part"><a href="${href(c)}">Parte ${romanNumeral(c.part.number)}${c.part.title ? ` – ${esc(c.part.title)}` : ""}</a></li>`
+        : "";
+      return (
+        part +
+        `<li><a href="${href(c)}">${h.label ? `${esc(h.label)}: ` : ""}${esc(h.title)}</a></li>`
+      );
     })
     .join("");
   return `<section class="toc"><h2>Sumário</h2><ol>${items}</ol></section>`;

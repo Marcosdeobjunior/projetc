@@ -69,7 +69,7 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
     // Cada parte é desenhada sozinha: o contador do capítulo começa no número certo.
     chapters: book.chapters.map(
       (c, i) =>
-        `<div style="counter-reset: talia-ch ${i}">${chapterHtml(c, opts, bookImageUrl(book))}</div>`,
+        `<div class="mb-part" style="counter-reset: talia-ch ${i}">${chapterHtml(c, opts, bookImageUrl(book))}</div>`,
     ),
   };
   const parts = buildParts(source, layout);

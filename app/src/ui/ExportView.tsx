@@ -97,7 +97,10 @@ export function ExportView({ session }: { session: Session }) {
       (await fs.exists(DESIGN_FILE)) ? (await loadDesign(fs)).layout : null,
     ).then(setLayout);
   }, [fs]);
-  const usesDesign = opts.format === "pdf" && opts.style === "book" && layout !== null;
+  const usesDesign =
+    (opts.format === "pdf" || opts.format === "epub") &&
+    (opts.style === "book" || opts.format === "epub") &&
+    layout !== null;
 
   const preview = useMemo(
     () =>
@@ -225,7 +228,11 @@ export function ExportView({ session }: { session: Session }) {
                   : "Serifa, recuo de parágrafo e cada capítulo começando numa página nova."}
             </p>
             {usesDesign && (
-              <p className="hint">O PDF usa o tamanho, a fonte e as margens da aba Diagramação.</p>
+              <p className="hint">
+                {opts.format === "epub"
+                  ? "O e-book usa o projeto gráfico da aba Diagramação: a fonte (embutida), a abertura de capítulo, a capitular, o ornamento, a capa e as páginas de créditos, dedicatória, epígrafe, agradecimentos e colofão. Tamanho de página, margens e números de página ficam com o leitor."
+                  : "O PDF usa o tamanho, a fonte e as margens da aba Diagramação."}
+              </p>
             )}
             {opts.format !== "epub" && !manuscript && !usesDesign && (
               <label className="inline">
