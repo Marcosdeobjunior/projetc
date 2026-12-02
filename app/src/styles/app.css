@@ -11920,7 +11920,12 @@ tr:hover .lx-actions .icon-btn,
   background: var(--panel);
   color: var(--fg);
   font: 16px/1.55 var(--font-text);
-  resize: vertical;
+  height: 132px;
+  overflow-y: auto;
+  resize: none;
+}
+.lx-textarea.short {
+  height: 84px;
 }
 .lx-textarea:focus {
   border-color: var(--accent);

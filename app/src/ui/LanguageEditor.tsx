@@ -1655,7 +1655,7 @@ function TranslatorStep({ lang, update }: StepProps) {
           hint="Digite na grafia latina do idioma (nomes, inscrições, placas) para ver na escrita."
         >
           <textarea
-            className="lx-textarea"
+            className="lx-textarea short"
             aria-label="Texto no idioma"
             rows={2}
             value={direct}
