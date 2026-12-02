@@ -22,6 +22,8 @@ export interface ImageSize {
   name: string;
   w: number;
   h: number;
+  /** Tamanho no livro (imagens do miolo): "" automático, "10".."100" %, "page". */
+  width?: string;
 }
 
 export interface PreflightInput {
@@ -55,12 +57,26 @@ export function minInnerMargin(pages: number): number {
   return 22;
 }
 
-/** Resolução efetiva (dpi) de uma imagem do miolo, no tamanho em que entra na mancha. */
-export function interiorDpi(img: ImageSize, textW: number, maxH: number): number {
-  // Como no CSS: o tamanho natural (96 px por polegada), reduzido para caber.
+/** Resolução efetiva (dpi) de uma imagem do miolo, no tamanho em que entra na página. */
+export function interiorDpi(
+  img: ImageSize,
+  textW: number,
+  maxH: number,
+  page?: { w: number; h: number },
+): number {
+  // Página inteira: cobre a folha toda (corta o que sobra).
+  if (img.width === "page" && page) {
+    const k = Math.max(page.w / img.w, page.h / img.h); // mm por pixel
+    return Math.round(25.4 / k);
+  }
   const w = img.w * CSS_PX_MM;
   const h = img.h * CSS_PX_MM;
-  const k = Math.min(1, textW / w, maxH / h);
+  // Com largura escolhida, a imagem estica até ela; no automático, só encolhe.
+  const pct = Number(img.width);
+  const k =
+    img.width && Number.isFinite(pct)
+      ? Math.min((textW * pct) / 100 / w, maxH / h)
+      : Math.min(1, textW / w, maxH / h);
   return Math.round(img.w / inch(w * k));
 }
 
@@ -98,7 +114,7 @@ export function preflight(input: PreflightInput): Issue[] {
   const textW = trim.w - l.marginInner - l.marginOuter;
   const textH = trim.h - l.marginTop - l.marginBottom;
   for (const img of input.interiorImages) {
-    const dpi = interiorDpi(img, textW, textH * 0.8);
+    const dpi = interiorDpi(img, textW, textH * (img.width ? 0.85 : 0.8), trim);
     if (dpi < MIN_DPI)
       problem(
         "miolo",

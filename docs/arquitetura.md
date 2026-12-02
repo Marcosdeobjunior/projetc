@@ -384,6 +384,19 @@ e anexos. Colchetes não são escapados, para os `[[links]]` continuarem legíve
 itens de lista são lidas e gravadas coladas. O alinhamento (`editor/textAlign.ts`, atributo
 `textAlign` de parágrafo/título) vira `<!-- alinhar: … -->` antes do bloco e é respeitado na
 prévia e nas exportações (HTML/EPUB e DOCX).
+Imagens (`markdown/imageMark.ts`): o nó `attachment` tem `width` (`""`, `"10"`…`"100"` ou
+`"page"`), `align` (`""`, `left`, `right`) e `caption`. Tamanho e posição viram
+`<!-- imagem: 60% direita -->` (ou `página inteira`) antes do anexo, e a legenda vai no título
+da imagem; `validWidth`/`validAlign` limitam o que vem de fora. No editor, a barra e a alça
+ficam na node view (`imageTools` em `editor/attachments.ts`, que muda os atributos com
+`setNodeMarkup`). No livro, `figureHtml` (`export/html.ts`) gera `figure.img-w` com
+`style="width:N%"`, `img-left/right`, `figcaption`, ou `figure.img-page`: na impressão ela usa
+a página nomeada `fullbleed` (margem 0, sem cabeço e fólio) e cobre a folha; no miolo paginado
+ocupa uma coluna inteira (invisível) e `paginate` registra a página em `fullPages`, que o
+`PageView` desenha como a folha toda. `prepareMiniBook` grava `width`/`height` reais em cada
+`<img>` para o espaço ficar reservado antes de a imagem carregar (senão a paginação mede altura
+zero e o texto seguinte cai fora da página). O DOCX escala pela largura escolhida e põe a
+legenda num parágrafo em itálico.
 
 ### 6.0 Linha do tempo
 

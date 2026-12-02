@@ -54,6 +54,8 @@ export interface BookLayout {
   firstChapter: number;
   /** Página onde começa cada parte do miolo (veja MiniBook.parts). */
   partStart: number[];
+  /** Páginas que são uma imagem de página inteira (sem margens, cabeço nem número). */
+  fullPages: Map<number, { src: string; caption: string }>;
 }
 
 /** A paginação depende só do miolo (em mm), então vale para sempre por livro. */
@@ -94,7 +96,17 @@ export function paginate(book: MiniBook): BookLayout {
       ...chapters,
       ...[...flow.querySelectorAll(".acknowledgments, .colophon, .part-page")].map(page),
     ]);
+    const fullPages = new Map(
+      [...flow.querySelectorAll("figure.img-page")].map((f) => [
+        page(f),
+        {
+          src: f.querySelector("img")?.getAttribute("src") ?? "",
+          caption: f.querySelector("figcaption")?.textContent ?? "",
+        },
+      ]),
+    );
     const layout: BookLayout = {
+      fullPages,
       pages: end ? page(end) + 1 : 1,
       openers,
       firstChapter: chapters.length ? Math.min(...chapters) : Infinity,
@@ -754,6 +766,20 @@ export const PageView = memo(function PageView({
     return <div className={"mb-page mb-endpaper " + side} style={style} aria-hidden="true" />;
   const l = book.layout;
   const box = pageBox(l);
+  // Imagem de página inteira: a folha toda, sem margens.
+  const full = layout.fullPages?.get(index);
+  if (full)
+    return (
+      <div className={"mb-page " + side} style={style} aria-hidden="true">
+        <div
+          className="mb-sheet mb-full"
+          style={{ width: `${box.w}mm`, height: `${box.h}mm`, transform: `scale(${scale})` }}
+        >
+          <img src={full.src} alt="" draggable={false} />
+          {full.caption && <span className="mb-flow">{full.caption}</span>}
+        </div>
+      </div>
+    );
   let part = 0;
   for (let k = layout.partStart.length - 1; k >= 0; k--)
     if (layout.partStart[k]! <= index) {

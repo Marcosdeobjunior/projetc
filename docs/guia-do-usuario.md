@@ -480,6 +480,21 @@ para lista numerada.
 O corretor ortográfico do sistema funciona normalmente (o texto é marcado como português do
 Brasil).
 
+**Imagens no livro.** Passe o mouse sobre uma imagem do texto para ver a barra dela:
+
+- **25% · 50% · 75% · 100%** — largura em relação à linha de texto. Clicar de novo no tamanho
+  escolhido volta ao automático (até a largura do texto). Para um tamanho livre, arraste a
+  **alça no canto** da imagem (de 5 em 5%);
+- **Página** — a imagem ocupa a **página inteira** do livro, sem margens, cabeço nem número
+  (cortando o que sobra para cobrir a folha). Fica numa página só dela;
+- **⇤ ↔ ⇥** — encostada à esquerda, no centro ou à direita;
+- **Legenda** — um texto embaixo da imagem, em itálico e alinhado à direita (como o crédito de
+  uma ilustração). Enter confirma; vazio tira a legenda.
+
+O editor mostra a imagem como ela vai sair. Tamanho, posição e legenda valem na diagramação (miolo
+paginado e PDF), no EPUB e no Word. A verificação para a gráfica confere a resolução no tamanho
+escolhido (a página inteira pede mais pixels).
+
 ### 4.2 Menu do botão direito
 
 Selecione um trecho e clique com o **botão direito**. Aparece um menu com:

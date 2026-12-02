@@ -25,6 +25,7 @@ const DOCX_ALIGN: Record<string, (typeof AlignmentType)[keyof typeof AlignmentTy
 import type { PMNode } from "../markdown/types";
 import { chapterHeading, type Book, type BookImage, type ExportOptions } from "./book";
 import { romanNumeral } from "./roman";
+import { validAlign, validWidth } from "../markdown/imageMark";
 
 /*
  * Word (.docx). Estilo "livro": serifa, recuo na primeira linha, capítulos em
@@ -154,10 +155,27 @@ export async function docx(
         case "attachment": {
           const img = images.get(String(b.attrs?.src));
           if (!img) break;
-          const scale = Math.min(1, textWidthPx / img.width);
+          // Tamanho escolhido no editor: % da largura do texto; "página inteira" vira
+          // a largura toda do texto, numa página só dela (o Word não tem sangria simples).
+          const w = validWidth(b.attrs?.width);
+          const full = w === "page";
+          const target = full ? textWidthPx : w ? (textWidthPx * Number(w)) / 100 : textWidthPx;
+          const textHeightPx = ((page.h - 2 * margin) / 25.4) * 96 * 0.85;
+          const scale = Math.min(
+            w ? target / img.width : Math.min(1, textWidthPx / img.width),
+            textHeightPx / img.height,
+          );
+          const align = validAlign(b.attrs?.align);
+          const caption = String(b.attrs?.caption ?? "").trim();
           para({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 200, after: 200 },
+            alignment:
+              align === "left"
+                ? AlignmentType.LEFT
+                : align === "right"
+                  ? AlignmentType.RIGHT
+                  : AlignmentType.CENTER,
+            pageBreakBefore: full,
+            spacing: { before: 200, after: caption ? 60 : 200 },
             children: [
               new ImageRun({
                 type: img.type,
@@ -169,6 +187,14 @@ export async function docx(
               }),
             ],
           });
+          if (caption)
+            para({
+              alignment: align === "left" ? AlignmentType.LEFT : AlignmentType.RIGHT,
+              spacing: { after: 200 },
+              children: [
+                new TextRun({ text: caption, italics: true, size: Math.round(size * 0.8) }),
+              ],
+            });
           break;
         }
       }

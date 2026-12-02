@@ -1,3 +1,4 @@
+import { validAlign, validWidth } from "../markdown/imageMark";
 import { Node, mergeAttributes, type Editor } from "@tiptap/core";
 import type { VaultFs } from "../platform/types";
 import { ATTACHMENTS_DIR, slugify, uniqueName } from "../vault/paths";
@@ -145,7 +146,15 @@ export const Attachment = Node.create({
   selectable: true,
 
   addAttributes() {
-    return { src: { default: "" }, name: { default: "" } };
+    return {
+      src: { default: "" },
+      name: { default: "" },
+      // Só imagens: largura no livro ("" automático, "10".."100" % do texto, "page" página
+      // inteira), posição ("" centro, "left", "right") e legenda.
+      width: { default: "" },
+      align: { default: "" },
+      caption: { default: "" },
+    };
   },
 
   parseHTML() {
@@ -155,6 +164,9 @@ export const Attachment = Node.create({
         getAttrs: (dom) => ({
           src: dom.getAttribute("data-src") ?? "",
           name: dom.getAttribute("data-name") ?? "",
+          width: validWidth(dom.getAttribute("data-width")),
+          align: validAlign(dom.getAttribute("data-align")),
+          caption: dom.getAttribute("data-caption") ?? "",
         }),
       },
     ];
@@ -167,12 +179,15 @@ export const Attachment = Node.create({
         "data-attachment": "",
         "data-src": node.attrs.src,
         "data-name": node.attrs.name,
+        "data-width": node.attrs.width,
+        "data-align": node.attrs.align,
+        "data-caption": node.attrs.caption,
       }),
     ];
   },
 
   addNodeView() {
-    return ({ node }) => {
+    return ({ node, getPos, editor }) => {
       const src = String(node.attrs.src);
       const name = String(node.attrs.name || src.split("/").pop());
       const kind = attachmentKind(src);
@@ -205,8 +220,26 @@ export const Attachment = Node.create({
       if (media) dom.append(media);
 
       const caption = el("figcaption");
-      caption.textContent = name;
+      const captionText = String(node.attrs.caption ?? "");
+      caption.textContent = kind === "image" && captionText ? captionText : name;
+      if (kind === "image" && captionText) caption.classList.add("has-caption");
       if (kind !== "file") dom.append(caption);
+
+      // Imagem: tamanho no livro, posição, página inteira e legenda.
+      if (kind === "image") {
+        const width = validWidth(node.attrs.width);
+        const align = validAlign(node.attrs.align);
+        if (width === "page") dom.classList.add("img-page");
+        else if (width) dom.style.width = `${width}%`;
+        if (align) dom.classList.add(`img-${align}`);
+        const set = (attrs: Record<string, unknown>) => {
+          const pos = typeof getPos === "function" ? getPos() : undefined;
+          if (typeof pos !== "number") return;
+          const { state, dispatch } = editor.view;
+          dispatch(state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs }));
+        };
+        if (editor.isEditable) dom.append(imageTools(width, align, captionText, set, dom));
+      }
 
       void attachmentUrl(src).then((url) => {
         if (!url) {
@@ -221,10 +254,123 @@ export const Attachment = Node.create({
 
       return {
         dom,
-        // Os players tratam os próprios cliques (play, volume).
-        stopEvent: (e) => e.target instanceof HTMLMediaElement,
+        // Os players tratam os próprios cliques (play, volume); a barra da imagem também.
+        stopEvent: (e) =>
+          e.target instanceof HTMLMediaElement ||
+          (e.target instanceof Element && !!e.target.closest(".img-tools, .img-resize")),
         ignoreMutation: () => true,
       };
     };
   },
 });
+
+/** Barra da imagem (aparece ao passar o mouse): tamanhos, posição, legenda e a alça de redimensionar. */
+function imageTools(
+  width: string,
+  align: string,
+  caption: string,
+  set: (attrs: Record<string, unknown>) => void,
+  figure: HTMLElement,
+): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  const bar = el("div", "img-tools");
+  bar.setAttribute("role", "toolbar");
+  bar.setAttribute("aria-label", "Imagem no livro");
+  const button = (label: string, title: string, on: boolean, click: () => void) => {
+    const b = el("button", "img-tool" + (on ? " on" : ""));
+    b.type = "button";
+    b.textContent = label;
+    b.title = title;
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      click();
+    });
+    return b;
+  };
+  for (const w of ["25", "50", "75", "100"])
+    bar.append(
+      button(`${w}%`, `Largura: ${w}% da linha de texto`, width === w, () =>
+        set({ width: width === w ? "" : w }),
+      ),
+    );
+  bar.append(
+    button(
+      "Página",
+      "Página inteira: a imagem ocupa a página toda, sem margens",
+      width === "page",
+      () => set({ width: width === "page" ? "" : "page", align: "" }),
+    ),
+  );
+  if (width !== "page") {
+    bar.append(el("span", "img-sep"));
+    for (const [a, label, title] of [
+      ["left", "⇤", "Encostada à esquerda"],
+      ["", "↔", "No centro"],
+      ["right", "⇥", "Encostada à direita"],
+    ] as const)
+      bar.append(button(label, title, align === a, () => set({ align: a })));
+  }
+  bar.append(el("span", "img-sep"));
+  bar.append(
+    button(
+      caption ? "Legenda ✓" : "Legenda",
+      "Texto embaixo da imagem, no livro",
+      !!caption,
+      () => {
+        // Um campo dentro da própria barra (sem janelas do sistema).
+        const input = el("input", "img-caption-input");
+        input.value = caption;
+        input.placeholder = "Legenda (Enter confirma, vazio tira)";
+        input.maxLength = 300;
+        let done = false;
+        const commit = (save: boolean) => {
+          if (done) return;
+          done = true;
+          if (save && input.value.trim() !== caption) set({ caption: input.value.trim() });
+          else input.remove();
+        };
+        input.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") commit(true);
+          else if (e.key === "Escape") commit(false);
+        });
+        input.addEventListener("blur", () => commit(true));
+        bar.append(input);
+        input.focus();
+      },
+    ),
+  );
+  frag.append(bar);
+
+  // Alça no canto: arraste para redimensionar (em % da largura da linha de texto).
+  if (width !== "page") {
+    const handle = el("span", "img-resize");
+    handle.title = "Arraste para redimensionar";
+    handle.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const host = figure.parentElement;
+      if (!host) return;
+      const full = host.getBoundingClientRect().width;
+      const start = figure.getBoundingClientRect();
+      const fromRight = figure.classList.contains("img-right");
+      handle.setPointerCapture(e.pointerId);
+      let pct = (start.width / full) * 100;
+      const move = (ev: PointerEvent) => {
+        const w = fromRight ? start.right - ev.clientX : ev.clientX - start.left;
+        pct = Math.max(10, Math.min(100, (w / full) * 100));
+        figure.style.width = `${pct}%`;
+      };
+      const up = () => {
+        handle.removeEventListener("pointermove", move);
+        set({ width: String(Math.round(pct / 5) * 5 || 10) });
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up, { once: true });
+      handle.addEventListener("pointercancel", up, { once: true });
+    });
+    frag.append(handle);
+  }
+  return frag;
+}

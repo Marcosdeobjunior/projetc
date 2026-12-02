@@ -212,6 +212,7 @@ Markdown aceito e gerado (`markdown/serialize.ts` e `parse.ts`):
 | Anexo                  | `![nome](anexos/arquivo.ext)` numa linha própria; com espaço ou parênteses: `![nome](<anexos/meu arquivo.png>)`                                                                 |
 | Lista dentro de lista  | Item recuado com 2 espaços (ou o tamanho do marcador) sob o item de cima, sem linha em branco                                                                                   |
 | Alinhamento            | `<!-- alinhar: centro -->` (ou `direita`, `justificado`) numa linha própria logo antes do parágrafo ou título; invisível em outros programas. À esquerda é o padrão (sem marca) |
+| Imagem no livro        | `<!-- imagem: 60% direita -->` (largura de 10 a 100% da linha de texto e `esquerda`/`centro`/`direita`) ou `<!-- imagem: página inteira -->` numa linha própria antes do anexo; legenda no título: `![nome](anexos/x.png "Legenda")`. Sem marca = tamanho automático |
 
 Caracteres que virariam formatação são escapados com `\` (`\*`, `\_`, `` \` ``, `\~`, `\=` antes
 de outro `=`, e `#`, `>`, `-`, `1.` no começo da linha). Links, sublinhado, código e blocos de

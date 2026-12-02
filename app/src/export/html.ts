@@ -4,6 +4,7 @@ import type { LayoutDesign } from "../book/design";
 import { interiorCss } from "../book/interior";
 import { cssString } from "./cssString";
 import { romanNumeral } from "./roman";
+import { validAlign, validWidth } from "../markdown/imageMark";
 
 /*
  * O livro em (X)HTML. O mesmo texto serve para o PDF (impressão com CSS de
@@ -69,10 +70,8 @@ export function blocksHtml(blocks: PMNode[], image: (src: string) => string): st
         case "horizontalRule":
           first = true;
           return '<p class="sep">* * *</p>';
-        case "attachment": {
-          const alt = esc(String(b.attrs?.name ?? ""));
-          return `<figure><img src="${esc(image(String(b.attrs?.src)))}" alt="${alt}"/></figure>`;
-        }
+        case "attachment":
+          return figureHtml(b, image);
         default:
           return "";
       }
@@ -97,6 +96,27 @@ export function chapterHtml(c: BookChapter, opts: ExportOptions, image: (src: st
     `<section class="chapter" id="cap-${c.number}">` +
     `<header>${h.label ? `<p class="ch-label">${esc(h.label)}</p>` : ""}<h2>${esc(h.title)}</h2></header>` +
     `${scenes}</section>`
+  );
+}
+
+/**
+ * Uma imagem do livro, com o tamanho e a posição escolhidos no editor
+ * (`img-page` = página inteira) e a legenda.
+ */
+export function figureHtml(b: PMNode, image: (src: string) => string) {
+  const alt = esc(String(b.attrs?.name ?? ""));
+  const width = validWidth(b.attrs?.width);
+  const align = validAlign(b.attrs?.align);
+  const caption = String(b.attrs?.caption ?? "").trim();
+  const cls =
+    width === "page"
+      ? "img-page"
+      : [width && "img-w", align && `img-${align}`].filter(Boolean).join(" ");
+  const style = width && width !== "page" ? ` style="width:${width}%"` : "";
+  return (
+    `<figure${cls ? ` class="${cls}"` : ""}${style}><img src="${esc(image(String(b.attrs?.src)))}" alt="${alt}"/>` +
+    (caption ? `<figcaption>${esc(caption)}</figcaption>` : "") +
+    `</figure>`
   );
 }
 

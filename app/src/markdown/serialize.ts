@@ -1,4 +1,5 @@
 import type { PMNode } from "./types";
+import { imageMark } from "./imageMark";
 
 /*
  * Converte o documento do editor em Markdown legível. Cobre o que o editor
@@ -147,7 +148,12 @@ function blockBody(node: PMNode, prefix = ""): string[] {
       // ![nome](anexos/arquivo.ext); caminhos com espaço ou parênteses vão entre < >.
       const name = String(node.attrs?.name ?? "").replace(/[\\[\]]/g, "\\$&");
       const src = String(node.attrs?.src ?? "");
-      return [`![${name}](${/[\s()<>]/.test(src) ? `<${src}>` : src})`];
+      // Legenda no título da imagem; tamanho e posição num comentário na linha de cima.
+      const caption = String(node.attrs?.caption ?? "")
+        .replace(/[\r\n]+/g, " ")
+        .replace(/["\\]/g, "\\$&");
+      const title = caption ? ` "${caption}"` : "";
+      return [`${imageMark(node)}![${name}](${/[\s()<>]/.test(src) ? `<${src}>` : src}${title})`];
     }
     default:
       return c.length ? [blocks(c)] : [];

@@ -1362,6 +1362,142 @@ p {
   color: var(--faint);
   text-align: center;
 }
+/* Imagem com tamanho, posição e página inteira (como vai sair no livro). */
+.prose .attachment.kind-image {
+  position: relative;
+  margin-left: auto;
+  margin-right: auto;
+}
+.prose .attachment.kind-image[style*="width"] img {
+  width: 100%;
+  max-height: none;
+}
+.prose .attachment.img-left {
+  margin-left: 0;
+  align-items: flex-start;
+}
+.prose .attachment.img-right {
+  margin-right: 0;
+  align-items: flex-end;
+}
+.prose .attachment.img-page {
+  width: 100%;
+  padding: 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.prose .attachment.img-page::before {
+  content: "Página inteira no livro";
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  font: 600 11px/1.6 var(--font-ui);
+  color: var(--text);
+}
+.prose .attachment.img-page img {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: cover;
+}
+.prose .attachment figcaption.has-caption {
+  align-self: stretch;
+  text-align: right;
+  font: italic 13px/1.4 var(--font-ui);
+  color: var(--muted);
+}
+.img-tools {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  left: 50%;
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: min(520px, 90vw);
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+  font: 600 11.5px/1 var(--font-ui);
+}
+.prose .attachment:hover .img-tools,
+.prose .attachment.ProseMirror-selectednode .img-tools,
+.img-tools:focus-within {
+  display: flex;
+}
+.prose .attachment.img-right .img-tools {
+  right: 8px;
+  left: auto;
+  transform: none;
+}
+.prose .attachment.img-left .img-tools {
+  left: 8px;
+  transform: none;
+}
+.img-tool {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.img-tool:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.img-tool.on {
+  background: var(--accent);
+  color: var(--bg);
+}
+.img-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--line);
+}
+.img-caption-input {
+  flex: 1 1 100%;
+  min-width: 180px;
+  height: 26px;
+  margin-top: 2px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px var(--font-ui);
+}
+.img-resize {
+  position: absolute;
+  right: -6px;
+  bottom: 24px;
+  display: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.prose .attachment.img-right .img-resize {
+  right: auto;
+  left: -6px;
+  cursor: nesw-resize;
+}
+.prose .attachment:hover .img-resize,
+.prose .attachment.ProseMirror-selectednode .img-resize {
+  display: block;
+}
 .prose .attachment.missing figcaption {
   color: var(--danger);
 }
@@ -5151,6 +5287,27 @@ div.row-title {
   top: 0;
   left: 0;
   transform-origin: 0 0;
+}
+.mb-full {
+  overflow: hidden;
+}
+.mb-full img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mb-full span {
+  position: absolute;
+  right: 8%;
+  bottom: 4%;
+  left: 8%;
+  color: #fff;
+  font-size: 9pt;
+  font-style: italic;
+  text-align: right;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 .mb-window {
   position: absolute;

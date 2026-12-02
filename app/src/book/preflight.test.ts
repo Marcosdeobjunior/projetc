@@ -50,6 +50,11 @@ describe("preflight", () => {
     // 3000 px reduzidos para 100 mm: ~762 dpi; 300 px em tamanho natural: 96 dpi.
     expect(interiorDpi({ name: "a", w: 3000, h: 2000 }, 100, 150)).toBe(762);
     expect(interiorDpi({ name: "b", w: 300, h: 200 }, 100, 150)).toBe(96);
+    // Escolhida a 100% (100 mm), 1200 px: ~305 dpi; página inteira 14×21 com 1000×1500 px: ~181 dpi.
+    expect(interiorDpi({ name: "c", w: 1200, h: 800, width: "100" }, 100, 150)).toBe(305);
+    expect(
+      interiorDpi({ name: "d", w: 1000, h: 1500, width: "page" }, 100, 150, { w: 140, h: 210 }),
+    ).toBe(181);
   });
 
   it("avisa quando o número de páginas informado não bate com o miolo", () => {

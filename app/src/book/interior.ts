@@ -110,7 +110,13 @@ ${s}h3, ${s}h4, ${s}h5 { font-size: 1em; margin: 1.2em 0 .6em; }
 ${s}blockquote { margin: .8em 1.6em; font-style: italic; }
 ${s}ul, ${s}ol { margin: .6em 0 .6em 1.5em; padding: 0; }
 ${s}figure { margin: 1.2em 0; text-align: center; break-inside: avoid; }
-${s}figure img { max-width: 100%; max-height: ${Math.round(textH * 0.8)}mm; object-fit: contain; }
+${s}figure img { max-width: 100%; height: auto; max-height: ${Math.round(textH * 0.8)}mm; object-fit: contain; }
+${s}figure.img-w { margin-left: auto; margin-right: auto; }
+${s}figure.img-w img { width: 100%; max-height: ${Math.round(textH * 0.85)}mm; }
+${s}figure.img-left { margin-left: 0; }
+${s}figure.img-right { margin-right: 0; }
+${s}figure figcaption { margin: .45em 0 0; font-size: .78em; font-style: italic; line-height: 1.3; text-align: right; text-indent: 0; }
+${s}figure.img-left figcaption { text-align: left; }
 `;
 }
 
@@ -180,6 +186,11 @@ ${matterCss(l, "", "page", trim.h - l.marginTop - l.marginBottom - 4)}
 .toc { break-after: page; }
 .dedication, .epigraph, .colophon { page: front; break-after: page; }
 .part-page { page: front; break-before: ${l.chapterOnRight ? "right" : "page"}; }
+/* Imagem de página inteira: uma página só dela, sem margens, cabeço nem número. */
+@page fullbleed { margin: 0; @top-center { ${none} } @top-left { ${none} } @top-right { ${none} } @bottom-left { ${none} } @bottom-right { ${none} } @bottom-center { ${none} } }
+figure.img-page { page: fullbleed; break-before: page; break-after: page; position: relative; margin: 0; width: ${trim.w}mm; height: ${trim.h}mm; }
+figure.img-page img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+figure.img-page figcaption { position: absolute; right: ${l.marginOuter}mm; bottom: ${l.marginBottom / 2}mm; left: ${l.marginInner}mm; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
 .acknowledgments { page: opener; break-before: page; }
 /* Folha de rosto, créditos e sumário ocupam 3 páginas: a em branco faz o 1º capítulo cair na página 5 (direita). */
 .blank { page: front; break-after: page; height: 1px; }
@@ -250,6 +261,8 @@ ${matterCss(l, "", "page", 150)}
 .ch-label::before { content: none; }
 p.sep::after { font-size: 1.15em; }
 figure img { max-height: 90vh; }
+figure.img-page { break-before: page; break-after: page; margin: 0; }
+figure.img-page img { width: 100%; height: auto; max-height: 100vh; object-fit: contain; }
 .chapter > header { padding-top: ${Math.min(l.chapterSink, 30)}%; }
 .credits { height: auto; display: block; padding-top: 40%; }
 .dedication, .epigraph { height: auto; display: block; padding-top: 35%; }

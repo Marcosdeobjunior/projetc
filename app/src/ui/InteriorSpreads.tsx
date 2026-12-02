@@ -39,9 +39,13 @@ export function useInterior(session: Session, layout: LayoutDesign) {
         if (dead) return;
         setBase(b);
         // Tamanho real de cada imagem do miolo (para a verificação).
-        const found = [...b.html.matchAll(/<img src="([^"]+)" alt="([^"]*)"/g)];
+        const found = [
+          ...b.html.matchAll(
+            /<figure([^>]*)><img(?: width="\d+" height="\d+")? src="([^"]+)" alt="([^"]*)"/g,
+          ),
+        ];
         const sizes = await Promise.all(
-          found.map(async ([, src, alt]) => {
+          found.map(async ([, figure, src, alt]) => {
             const img = new Image();
             img.src = src!;
             const ok = await img.decode().then(
@@ -54,9 +58,16 @@ export function useInterior(session: Session, layout: LayoutDesign) {
               .replace(/&lt;/g, "<")
               .replace(/&gt;/g, ">")
               .replace(/&amp;/g, "&");
-            return ok
-              ? { name: name || "imagem", w: img.naturalWidth, h: img.naturalHeight }
-              : null;
+            const width = /img-page/.test(figure ?? "")
+              ? "page"
+              : (/width:(\d+)%/.exec(figure ?? "")?.[1] ?? "");
+            const size: ImageSize = {
+              name: name || "imagem",
+              w: img.naturalWidth,
+              h: img.naturalHeight,
+              width,
+            };
+            return ok ? size : null;
           }),
         );
         if (!dead) setImages(sizes.filter((x): x is ImageSize => !!x));

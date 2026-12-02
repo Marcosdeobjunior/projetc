@@ -92,18 +92,24 @@ export async function prepareMiniBook(fs: VaultFs): Promise<MiniBook> {
   const book = await loadMiniBook(fs);
   // As imagens precisam estar carregadas antes de medir as páginas (senão
   // entrariam com altura zero e o texto depois delas cairia na página errada).
+  let out = book;
   if (typeof Image !== "undefined") {
-    const srcs = [...book.html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]!).filter(Boolean);
+    const srcs = [...new Set([...book.html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]!))];
+    const sizes = new Map<string, { w: number; h: number }>();
     await Promise.race([
       Promise.all(
-        srcs.map((src) => {
+        srcs.map(async (src) => {
           const img = new Image();
           img.src = src;
-          return img.decode().catch(() => undefined);
+          await img.decode().catch(() => undefined);
+          if (img.naturalWidth) sizes.set(src, { w: img.naturalWidth, h: img.naturalHeight });
         }),
       ),
       new Promise((r) => setTimeout(r, 2500)),
     ]);
+    // Largura e altura no HTML: a página reserva o espaço da imagem mesmo antes de
+    // ela aparecer, e a paginação não muda quando ela carrega.
+    if (sizes.size) out = withImageSizes(book, sizes);
   }
   const fonts = typeof document !== "undefined" ? document.fonts : undefined;
   if (fonts) {
@@ -117,7 +123,18 @@ export async function prepareMiniBook(fs: VaultFs): Promise<MiniBook> {
     // Sem esperar para sempre: se a fonte demorar, mede com a que houver.
     await Promise.race([wait, new Promise((r) => setTimeout(r, 1500))]);
   }
-  return book;
+  return out;
+}
+
+function withImageSizes(book: MiniBook, sizes: Map<string, { w: number; h: number }>): MiniBook {
+  const fix = (html: string) =>
+    html.replace(/<img src="([^"]+)"/g, (m, src: string) => {
+      const s = sizes.get(src);
+      return s ? `<img width="${s.w}" height="${s.h}" src="${src}"` : m;
+    });
+  const source = { ...book.source, chapters: book.source.chapters.map(fix) };
+  const parts = book.parts.map(fix);
+  return { ...book, source, parts, html: parts.join("\n") };
 }
 
 /**
@@ -170,6 +187,7 @@ ${s} .toc ol { list-style: none; margin: 0; padding: 0; }
 ${s} .toc li { margin: .45em 0; }
 ${s} .toc a { color: inherit; text-decoration: none; pointer-events: none; }
 ${s} .chapter { break-before: column; }
+${s} figure.img-page { break-before: column; break-after: column; height: ${box.textH - 1}mm; margin: 0; visibility: hidden; }
 ${typographyCss(l, `${s} `)}
 ${matterCss(l, `${s} `, "column", box.textH)}
 `;

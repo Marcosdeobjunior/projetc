@@ -173,4 +173,34 @@ describe("Markdown que outros programas entendem", () => {
     });
     expect(md).toBe("**A** *B*\n");
   });
+
+  it("imagem: tamanho, posição e legenda vão e voltam", () => {
+    const a = (attrs: Record<string, unknown>): PMNode => ({
+      type: "attachment",
+      attrs: { src: "anexos/m.png", name: "m", ...attrs },
+    });
+    const d = doc(
+      a({ width: "60", align: "right", caption: 'O "vale", por Ana' }),
+      a({ width: "page" }),
+      a({}),
+    );
+    const md = toMarkdown(d);
+    expect(md).toBe(
+      '<!-- imagem: 60% direita -->\n![m](anexos/m.png "O \\"vale\\", por Ana")\n\n' +
+        "<!-- imagem: página inteira -->\n![m](anexos/m.png)\n\n![m](anexos/m.png)\n",
+    );
+    const back = parseMarkdown(md).content!;
+    expect(back.map((n) => n.attrs)).toEqual([
+      { src: "anexos/m.png", name: "m", caption: 'O "vale", por Ana', width: "60", align: "right" },
+      { src: "anexos/m.png", name: "m", width: "page", align: "" },
+      { src: "anexos/m.png", name: "m" },
+    ]);
+    // Valores de fora são limitados.
+    expect(parseMarkdown("<!-- imagem: 900% -->\n![x](anexos/x.png)").content![0]!.attrs).toEqual({
+      src: "anexos/x.png",
+      name: "x",
+      width: "100",
+      align: "",
+    });
+  });
 });

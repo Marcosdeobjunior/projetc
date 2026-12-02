@@ -1,4 +1,5 @@
 import { ALIGN_FROM_WORD } from "./serialize";
+import { IMAGE_MARK, parseImageMark } from "./imageMark";
 import type { PMNode } from "./types";
 
 /*
@@ -114,19 +115,31 @@ export function parseMarkdown(markdown: string): PMNode {
 const ALIGN_MARK = /^<!--\s*alinhar:\s*(centro|direita|justificado)\s*-->\s*$/;
 const ALIGN_PLACEHOLDER = "__align";
 
-/** Passa o alinhamento marcado para o parágrafo ou título seguinte. */
+const IMAGE_PLACEHOLDER = "__image";
+
+/**
+ * Passa o alinhamento marcado para o parágrafo ou título seguinte, e o tamanho
+ * e a posição de imagem para o anexo seguinte.
+ */
 function applyAlign(nodes: PMNode[]): PMNode[] {
   const out: PMNode[] = [];
   let pending: string | null = null;
+  let image: Record<string, unknown> | null = null;
   for (const n of nodes) {
     if (n.type === ALIGN_PLACEHOLDER) {
       pending = String(n.attrs?.textAlign ?? "") || null;
       continue;
     }
+    if (n.type === IMAGE_PLACEHOLDER) {
+      image = n.attrs ?? null;
+      continue;
+    }
     if (pending && (n.type === "paragraph" || n.type === "heading"))
       out.push({ ...n, attrs: { ...n.attrs, textAlign: pending } });
+    else if (image && n.type === "attachment") out.push({ ...n, attrs: { ...n.attrs, ...image } });
     else out.push(n);
     pending = null;
+    image = null;
   }
   return out;
 }
@@ -152,6 +165,14 @@ function parseBlocks(lines: string[], inList = false): PMNode[] {
       continue;
     }
 
+    // <!-- imagem: 60% direita --> vale para o anexo logo abaixo.
+    const imageMarkMatch = line.match(IMAGE_MARK);
+    if (imageMarkMatch) {
+      out.push({ type: IMAGE_PLACEHOLDER, attrs: { ...parseImageMark(imageMarkMatch[1]!) } });
+      i++;
+      continue;
+    }
+
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       out.push({
@@ -164,12 +185,15 @@ function parseBlocks(lines: string[], inList = false): PMNode[] {
       continue;
     }
 
-    const embed = line.match(/^!\[((?:\\.|[^\]\\])*)\]\((<[^>]+>|[^)\s]+)\)\s*$/);
+    const embed = line.match(
+      /^!\[((?:\\.|[^\]\\])*)\]\((<[^>]+>|[^)\s]+)(?:\s+"((?:\\.|[^"\\])*)")?\)\s*$/,
+    );
     if (embed) {
       const src = embed[2]!.replace(/^<|>$/g, "");
+      const caption = (embed[3] ?? "").replace(/\\(.)/g, "$1");
       out.push({
         type: "attachment",
-        attrs: { src, name: embed[1]!.replace(/\\(.)/g, "$1") },
+        attrs: { src, name: embed[1]!.replace(/\\(.)/g, "$1"), ...(caption ? { caption } : {}) },
       });
       i++;
       continue;
