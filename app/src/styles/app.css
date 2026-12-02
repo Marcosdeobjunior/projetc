@@ -2116,6 +2116,85 @@ p {
   font-family: "EB Garamond Variable", Georgia, serif;
   font-size: 16px;
 }
+.preflight {
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.preflight summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.preflight summary::-webkit-details-marker {
+  display: none;
+}
+.preflight summary::after {
+  content: "";
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-135deg);
+  transition: transform 0.15s ease;
+}
+.preflight[open] summary::after {
+  transform: rotate(45deg);
+}
+.pf-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font: 700 11px/1 var(--font-ui);
+  color: #111;
+  background: #7fbf8e;
+}
+.preflight.bad .pf-dot {
+  background: #e9a23b;
+}
+.preflight ul {
+  max-height: 34vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 14px 10px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.preflight li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border-left: 3px solid #e9a23b;
+  background: color-mix(in srgb, #e9a23b 9%, var(--page));
+  line-height: 1.45;
+}
+.preflight li.dica {
+  border-left-color: var(--muted);
+  background: var(--page);
+  color: var(--muted);
+}
+.preflight li span {
+  flex: 1;
+}
+.preflight li .link-btn {
+  flex: none;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.preflight > p {
+  margin: 0;
+  padding: 0 14px 12px;
+}
 .design-actions {
   display: flex;
   flex-wrap: wrap;

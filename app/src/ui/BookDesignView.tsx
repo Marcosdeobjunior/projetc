@@ -17,7 +17,8 @@ import {
   type FontId,
   type LayoutDesign,
 } from "../book/design";
-import { renderPart, renderSpread, toPng, type BookInfo } from "../book/cover";
+import { imageSize, renderPart, renderSpread, toPng, type BookInfo } from "../book/cover";
+import { preflight, type CoverImageField, type ImageSize, type Issue } from "../book/preflight";
 import { printImage } from "../book/print";
 import { buildBook, type ExportOptions } from "../export/book";
 import { printPdf } from "../export/pdf";
@@ -25,11 +26,13 @@ import { attachmentKind, ATTACHMENTS_DIR } from "../editor/attachments";
 import { formatCount } from "../manuscript/wordCount";
 import { folderName } from "../vault/paths";
 import { Book3D } from "./Book3D";
-import { InteriorSpreads } from "./InteriorSpreads";
+import { InteriorSpreads, useInterior } from "./InteriorSpreads";
 import { Icon } from "./Icon";
 
 type Tab = "capa" | "quarta" | "lombada" | "miolo";
 type Preview = "3d" | "aberta" | "pagina";
+
+const COVER_IMAGES: CoverImageField[] = ["image", "backImage", "frontArt", "backArt", "spineArt"];
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "capa", label: "Capa", icon: "image" },
@@ -127,8 +130,51 @@ export function BookDesignView({ session }: { session: Session }) {
     return () => window.clearTimeout(t);
   }, [author, project.author, change]);
 
-  const pages = design ? pageCount(design.layout, words, project.chapters.length) : 0;
+  // O miolo paginado de verdade: dá o número real de páginas para a lombada.
+  const interior = useInterior(session, design?.layout ?? DEFAULT_DESIGN.layout);
+  const ready = !!design && interior.book?.mini.layout === design.layout;
+  const counted = ready ? interior.book!.layout.pages + (interior.book!.layout.pages % 2) : 0;
+  const pages = design
+    ? design.layout.pages > 0 || !counted
+      ? pageCount(design.layout, words, project.chapters.length)
+      : counted
+    : 0;
   const spine = design ? spineWidth(design.layout, pages) : 0;
+
+  // Tamanho das imagens da capa (para a verificação da gráfica).
+  const [coverImages, setCoverImages] = useState<Partial<Record<CoverImageField, ImageSize>>>({});
+  const imageKey = design ? COVER_IMAGES.map((f) => design.cover[f]).join("\n") : "";
+  useEffect(() => {
+    let dead = false;
+    const srcs = imageKey.split("\n");
+    void Promise.all(
+      COVER_IMAGES.map(async (f, i) => {
+        const src = srcs[i] ?? "";
+        const size = src ? await imageSize(src) : null;
+        return [f, size && { name: src.split("/").pop() ?? src, ...size }] as const;
+      }),
+    ).then((list) => {
+      if (dead) return;
+      const out: Partial<Record<CoverImageField, ImageSize>> = {};
+      for (const [f, s] of list) if (s) out[f] = s;
+      setCoverImages(out);
+    });
+    return () => {
+      dead = true;
+    };
+  }, [imageKey]);
+
+  const issues: Issue[] = design
+    ? preflight({
+        design,
+        pages,
+        counted,
+        spineMm: spine,
+        author,
+        coverImages,
+        interiorImages: interior.images,
+      })
+    : [];
 
   // Desenha capa, quarta capa e lombada para a prévia.
   useEffect(() => {
@@ -410,14 +456,22 @@ export function BookDesignView({ session }: { session: Session }) {
                 </Field>
                 <Field
                   label="Número de páginas"
-                  hint={`Estimativa pelo texto (${formatCount(words)} palavras): ${estimatePages(layout, words, project.chapters.length)} páginas. Depois de gerar o PDF do miolo, coloque aqui o número real.`}
+                  hint={
+                    counted
+                      ? `Contado no miolo paginado: ${counted} páginas, com o projeto gráfico atual. ${layout.pages > 0 ? "Apague o número para usar a contagem." : "Muda sozinho quando o texto ou a diagramação mudam."}`
+                      : `Contando as páginas do miolo… (estimativa pelo texto, ${formatCount(words)} palavras: ${estimatePages(layout, words, project.chapters.length)} páginas)`
+                  }
                 >
                   <input
                     type="number"
                     min={0}
                     step={2}
                     value={layout.pages || ""}
-                    placeholder={`${estimatePages(layout, words, project.chapters.length)} (estimado)`}
+                    placeholder={
+                      counted
+                        ? `${counted} (contado)`
+                        : `${estimatePages(layout, words, project.chapters.length)} (estimado)`
+                    }
                     onChange={(e) => setLayout({ pages: Number(e.target.value) || 0 })}
                   />
                 </Field>
@@ -701,6 +755,7 @@ export function BookDesignView({ session }: { session: Session }) {
           )}
         </div>
 
+        <Preflight issues={issues} checking={!counted && !layout.pages} onGo={setTab} />
         <div className="design-actions">
           <span className="muted">Arquivos para a gráfica e as lojas:</span>
           <button
@@ -772,7 +827,12 @@ export function BookDesignView({ session }: { session: Session }) {
             </p>
           </div>
         )}
-        {preview === "pagina" && <InteriorSpreads session={session} layout={layout} />}
+        {preview === "pagina" && (
+          <InteriorSpreads
+            book={ready ? interior.book : null}
+            chapterTitles={project.chapters.map((c) => c.title)}
+          />
+        )}
       </section>
     </div>
   );
@@ -917,6 +977,56 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
         <Icon name="down" size={14} />
       </summary>
       <div className="design-group-body">{children}</div>
+    </details>
+  );
+}
+
+/** Verificação antes da gráfica: o que pode sair errado na impressão. */
+function Preflight({
+  issues,
+  checking,
+  onGo,
+}: {
+  issues: Issue[];
+  checking: boolean;
+  onGo(tab: Tab): void;
+}) {
+  const problems = issues.filter((i) => i.level === "problema").length;
+  const tips = issues.length - problems;
+  const summary = checking
+    ? "Verificando…"
+    : problems
+      ? `${problems} ${problems === 1 ? "problema" : "problemas"} para a gráfica`
+      : "Pronto para a gráfica";
+  return (
+    <details className={"preflight" + (problems ? " bad" : " ok")}>
+      <summary>
+        <span className="pf-dot" aria-hidden="true">
+          {problems ? "!" : "✓"}
+        </span>
+        <b>{summary}</b>
+        {tips > 0 && (
+          <span className="muted">
+            {tips} {tips === 1 ? "dica" : "dicas"}
+          </span>
+        )}
+      </summary>
+      {issues.length ? (
+        <ul>
+          {issues.map((i) => (
+            <li key={i.text} className={i.level}>
+              <span>{i.text}</span>
+              <button type="button" className="link-btn" onClick={() => onGo(i.tab)}>
+                {TABS.find((t) => t.id === i.tab)?.label ?? "Ver"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">
+          Imagens, margens, texto, lombada e páginas conferidos. Nada a corrigir.
+        </p>
+      )}
     </details>
   );
 }

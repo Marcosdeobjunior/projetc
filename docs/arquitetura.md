@@ -901,9 +901,18 @@ flowchart LR
   com o prefixo `.mb-flow `). Os campos novos do `LayoutDesign` (`align`, `hyphenate`, `indent`,
   `paraSpace`, `widows`, `sceneSpace`, `chapterSink`, `chapterLabel`, `chapterNumber`,
   `chapterTitleSize`, `chapterTitleCase`, `dropLines`, `smallCapsLead`, `folio`, `heads`) são
-  conferidos em `sanitizeDesign`. A prévia "Miolo paginado" (`ui/InteriorSpreads.tsx`) lê o texto
-  uma vez e só troca o CSS a cada ajuste (`withLayout`), paginando com `paginate`/`PageView`; cada
-  capítulo vem num `div` com `counter-reset` para o número sair certo mesmo desenhado sozinho.
+  conferidos em `sanitizeDesign`. A paginação do miolo fica no hook `useInterior`
+  (`ui/InteriorSpreads.tsx`), chamado pela `BookDesignView` sempre que ela está aberta: lê o texto
+  uma vez e só troca o CSS a cada ajuste (`withLayout`), paginando com `paginate`. O total de
+  páginas (arredondado para par) é o que a lombada e a capa aberta usam quando `layout.pages` é 0;
+  a prévia "Miolo paginado" só desenha esse resultado com `PageView`. Cada capítulo vem num `div`
+  com `counter-reset` para o número sair certo mesmo desenhado sozinho.
+- **`book/preflight.ts`**: a verificação para a gráfica, pura. Recebe o projeto gráfico, as páginas
+  (informadas e contadas), a lombada e os tamanhos das imagens já medidos pela tela (`imageSize`
+  em `book/cover.ts` para a capa; as imagens do miolo vêm de `useInterior`) e devolve `Issue`s
+  ("problema" ou "dica", com a aba onde se corrige): resolução abaixo de 200 dpi, medianiz por
+  número de páginas (`minInnerMargin`), margens abaixo de 10 mm, corpo e entrelinha, viúvas,
+  lombada fina, páginas informadas × contadas, múltiplo de 4, autor e sinopse.
 - **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte). Leva as
   imagens (endereços `blob:` de `bookImageUrl`, em `export/book.ts`, os mesmos das prévias de
   Diagramação e Exportação) e as pré-carrega antes de paginar.
@@ -1038,6 +1047,7 @@ Windows; `dmg`/`app` no Mac; `deb`/`AppImage`/`rpm` no Linux — `targets: "all"
 | `search/search.test.ts`     | Busca sem acento, palavra inteira, trechos                        |
 | `export/export.test.ts`     | Montagem do livro, EPUB, texto                                    |
 | `book/design.test.ts`       | Estimativa de páginas, lombada, capa aberta, `sanitizeDesign`     |
+| `book/preflight.test.ts`    | Verificação para a gráfica (dpi, medianiz, páginas)               |
 | `sync/engine.test.ts`       | Decisão três vias e `applySync` com um Drive falso                |
 | `sync/mergeProject.test.ts` | Junção de `project.json`                                          |
 | `sync/md5.test.ts`          | MD5 contra vetores conhecidos                                     |

@@ -3,6 +3,7 @@ import type { Session } from "../state/store";
 import { flushAll } from "../state/writes";
 import type { LayoutDesign } from "../book/design";
 import { pageBox, prepareMiniBook, withLayout, type MiniBook } from "../book/miniBook";
+import type { ImageSize } from "../book/preflight";
 import { PageView, paginate, type BookLayout } from "./BookScene";
 import { Icon } from "./Icon";
 
@@ -15,25 +16,48 @@ import { Icon } from "./Icon";
 
 const PX_PER_MM = 96 / 25.4;
 
-export function InteriorSpreads({ session, layout }: { session: Session; layout: LayoutDesign }) {
-  const [base, setBase] = useState<MiniBook | null>(null);
-  const [book, setBook] = useState<{ mini: MiniBook; layout: BookLayout } | null>(null);
-  const [spread, setSpread] = useState(0);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const box = useRef<HTMLDivElement>(null);
+export interface Interior {
+  mini: MiniBook;
+  layout: BookLayout;
+}
 
-  // Lê o texto do livro (de novo só quando o projeto ou os textos mudam).
+/**
+ * O miolo paginado com o projeto gráfico atual: lê o texto (de novo só quando
+ * o projeto ou os textos mudam) e refaz a paginação pouco depois de cada
+ * ajuste. Dá o número real de páginas (para a lombada) e as imagens do miolo.
+ */
+export function useInterior(session: Session, layout: LayoutDesign) {
+  const [base, setBase] = useState<MiniBook | null>(null);
+  const [book, setBook] = useState<Interior | null>(null);
+  const [images, setImages] = useState<ImageSize[]>([]);
+
   useEffect(() => {
     let dead = false;
     void flushAll()
       .then(() => prepareMiniBook(session.fs))
-      .then((b) => !dead && setBase(b));
+      .then(async (b) => {
+        if (dead) return;
+        setBase(b);
+        // Tamanho real de cada imagem do miolo (para a verificação).
+        const found = [...b.html.matchAll(/<img src="([^"]+)" alt="([^"]*)"/g)];
+        const sizes = await Promise.all(
+          found.map(async ([, src, alt]) => {
+            const img = new Image();
+            img.src = src!;
+            const ok = await img.decode().then(
+              () => true,
+              () => false,
+            );
+            return ok ? { name: alt || "imagem", w: img.naturalWidth, h: img.naturalHeight } : null;
+          }),
+        );
+        if (!dead) setImages(sizes.filter((x): x is ImageSize => !!x));
+      });
     return () => {
       dead = true;
     };
   }, [session.fs, session.project, session.texts]);
 
-  // Aplica o projeto gráfico atual e pagina (um pouco depois do último ajuste).
   useEffect(() => {
     if (!base) return;
     let dead = false;
@@ -47,6 +71,20 @@ export function InteriorSpreads({ session, layout }: { session: Session; layout:
       window.clearTimeout(t);
     };
   }, [base, layout]);
+
+  return { book, images };
+}
+
+export function InteriorSpreads({
+  book,
+  chapterTitles,
+}: {
+  book: Interior | null;
+  chapterTitles: string[];
+}) {
+  const [spread, setSpread] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const box = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -76,9 +114,9 @@ export function InteriorSpreads({ session, layout }: { session: Session; layout:
     if (!book) return [];
     return book.layout.partStart.slice(1).map((p, i) => ({
       page: p,
-      title: session.project.chapters[i]?.title ?? `Capítulo ${i + 1}`,
+      title: chapterTitles[i] ?? `Capítulo ${i + 1}`,
     }));
-  }, [book, session.project.chapters]);
+  }, [book, chapterTitles]);
 
   const left = shown * 2 - 1;
   const right = shown * 2;

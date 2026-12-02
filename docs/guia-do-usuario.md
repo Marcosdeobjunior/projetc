@@ -939,8 +939,10 @@ No alto da prévia:
 #### Aba Lombada e orelhas
 
 - **Papel do miolo** — Branco (offset 75–90 g) ou Creme (pólen 80 g). O papel muda a espessura;
-- **Número de páginas** — em branco, o app estima pelo número de palavras, pela fonte e pelas
-  margens. Depois de gerar o PDF do miolo, coloque aqui o número real de páginas;
+- **Número de páginas** — em branco, o app **conta as páginas do miolo paginado** com o projeto
+  gráfico atual (enquanto conta, usa uma estimativa pelo número de palavras) e recalcula sozinho
+  quando o texto ou a diagramação mudam. Digite um número só se a gráfica pedir outro; o app avisa
+  se ele for muito diferente do miolo;
 - o app mostra a **largura da lombada** (páginas × espessura do papel + 1 mm da capa) e o tamanho
   da **capa aberta** com sangria. Lombadas com menos de 6 mm são finas demais para ter texto;
 - **Orelhas** e a **largura de cada orelha** (40 a 120 mm; padrão 80 mm).
@@ -991,6 +993,22 @@ unidade ao lado (mm, pt, em, %…); dá para digitar o valor também.
 
 **Voltar ao padrão** restaura todos os valores do miolo. Folha de rosto, créditos, sumário e
 páginas de abertura de capítulo ficam sem cabeço nem número.
+
+#### Verificação para a gráfica
+
+Acima dos botões de arquivo, uma linha mostra **Pronto para a gráfica** ou quantos **problemas** e
+**dicas** existem. Clicando, abre a lista, e cada item tem um link para a aba onde se corrige:
+
+- **imagens** da capa, quarta capa ou lombada abaixo de 200 dpi no tamanho de impressão (com o
+  tamanho mínimo em pixels) e imagens do miolo que ficariam borradas;
+- **margem interna** pequena para o número de páginas (o texto some na dobra) e margens abaixo de
+  10 mm (o corte pode pegar o texto ou o número da página);
+- **corpo** menor que 9 pt e **entrelinha** apertada;
+- **linhas viúvas e órfãs** liberadas;
+- **lombada** fina demais para ter texto (ou para uma lombada pronta), número de páginas informado
+  diferente do miolo e total que não é múltiplo de 4 (a gráfica completa o caderno com páginas em
+  branco);
+- falta do **autor** na capa e da **sinopse** na quarta capa.
 
 #### Arquivos para a gráfica e as lojas
 

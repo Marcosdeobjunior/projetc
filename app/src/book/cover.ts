@@ -41,6 +41,12 @@ async function loadImage(src: string, fs?: VaultFs): Promise<HTMLImageElement | 
   return p;
 }
 
+/** Tamanho real (px) de uma imagem anexada, para a verificação da gráfica. */
+export async function imageSize(src: string): Promise<{ w: number; h: number } | null> {
+  const img = await loadImage(src);
+  return img ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+}
+
 /**
  * Imagem lida direto de um projeto que não está aberto (a estante da tela
  * inicial desenha as capas de todos). Sem cache: cada capa é desenhada uma
