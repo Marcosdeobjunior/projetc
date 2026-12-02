@@ -1180,8 +1180,11 @@ function Group({
   open?: boolean;
   children: ReactNode;
 }) {
+  // Só o estado inicial: depois quem abre e fecha é a pessoa (apagar o texto de
+  // um grupo não pode fechá-lo no meio da digitação).
+  const [initial] = useState(open);
   return (
-    <details className="design-group" open={open}>
+    <details className="design-group" open={initial}>
       <summary>
         <span>
           <b>{title}</b>

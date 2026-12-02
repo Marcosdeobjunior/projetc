@@ -1039,8 +1039,8 @@ Windows; `dmg`/`app` no Mac; `deb`/`AppImage`/`rpm` no Linux — `targets: "all"
   raiz vem dos diálogos e da lista de recentes) e `export_write` aceita qualquer caminho absoluto.
   A proteção é a interface ser só código local: a **CSP** (`tauri.conf.json`) é
   `default-src 'self'`; imagens `self data: blob:`; mídia `self blob:`; estilos `self` +
-  `unsafe-inline`; fontes `self data:`; conexões só `ipc:`, `http://ipc.localhost` e
-  `https://www.googleapis.com`; `object-src`, `base-uri` e `form-action` `'none'`. Não há scripts
+  `unsafe-inline`; fontes `self data:`; conexões só `'self'` (os arquivos de fonte do próprio app,
+  lidos para embutir no EPUB), `ipc:`, `http://ipc.localhost` e `https://www.googleapis.com`; `object-src`, `base-uri` e `form-action` `'none'`. Não há scripts
   remotos.
 - **Dados vindos de fora** (`livro.json` editado à mão ou recebido pelo Drive): `sanitizeDesign`
   confere tipo, faixa e lista de valores de cada campo (cores `#rrggbb`, imagens só

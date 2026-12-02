@@ -48,7 +48,15 @@ export function useInterior(session: Session, layout: LayoutDesign) {
               () => true,
               () => false,
             );
-            return ok ? { name: alt || "imagem", w: img.naturalWidth, h: img.naturalHeight } : null;
+            // O alt vem escapado do HTML do livro: volta ao texto (o React escapa de novo).
+            const name = (alt ?? "")
+              .replace(/&quot;/g, '"')
+              .replace(/&lt;/g, "<")
+              .replace(/&gt;/g, ">")
+              .replace(/&amp;/g, "&");
+            return ok
+              ? { name: name || "imagem", w: img.naturalWidth, h: img.naturalHeight }
+              : null;
           }),
         );
         if (!dead) setImages(sizes.filter((x): x is ImageSize => !!x));

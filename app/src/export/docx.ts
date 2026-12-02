@@ -24,6 +24,7 @@ const DOCX_ALIGN: Record<string, (typeof AlignmentType)[keyof typeof AlignmentTy
 };
 import type { PMNode } from "../markdown/types";
 import { chapterHeading, type Book, type BookImage, type ExportOptions } from "./book";
+import { romanNumeral } from "./roman";
 
 /*
  * Word (.docx). Estilo "livro": serifa, recuo na primeira linha, capítulos em
@@ -206,7 +207,30 @@ export async function docx(
   }
   book.chapters.forEach((c, ci) => {
     const h = chapterHeading(c, opts);
-    const breakBefore = ci > 0 || opts.titlePage || opts.toc;
+    // Parte do livro: uma página só com "PARTE I" e o título, antes do capítulo.
+    if (c.part) {
+      body.push(
+        new Paragraph({
+          pageBreakBefore: ci > 0 || opts.titlePage || opts.toc,
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 3600, after: 240 },
+          children: [
+            new TextRun({
+              text: `PARTE ${romanNumeral(c.part.number)}`,
+              size: manuscript ? 24 : 20,
+            }),
+          ],
+        }),
+      );
+      if (c.part.title)
+        body.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [new TextRun({ text: c.part.title, size: manuscript ? 24 : 36 })],
+          }),
+        );
+    }
+    const breakBefore = ci > 0 || opts.titlePage || opts.toc || !!c.part;
     if (h.label) {
       body.push(
         new Paragraph({

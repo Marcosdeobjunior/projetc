@@ -169,9 +169,10 @@ export function preflight(input: PreflightInput): Issue[] {
   if (isbn && !normalizeIsbn(isbn))
     problem("miolo", `O ISBN "${isbn}" não é válido (o dígito verificador não confere).`);
   else if (c.barcode && !isbn && !c.backArt)
-    problem(
+    // Dica, não problema: sem ISBN, o espaço reservado é o normal (a gráfica aplica o código).
+    tip(
       "quarta",
-      "O código de barras está ligado, mas falta o ISBN (em Miolo → Créditos): a quarta capa sai só com o espaço reservado.",
+      "Sem ISBN, a quarta capa sai só com o espaço do código de barras. Com o ISBN (em Miolo → Créditos e ISBN), o app gera o código; sem livro à venda em loja, desligue o código na Quarta capa.",
     );
 
   /* ---- Capa e quarta capa ---- */

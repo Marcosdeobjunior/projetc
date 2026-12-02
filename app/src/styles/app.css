@@ -2363,6 +2363,7 @@ p {
 }
 .design-preview-tabs button {
   width: auto;
+  white-space: nowrap;
   padding: 0 12px;
   font-size: 12px;
   font-weight: 600;
@@ -10814,6 +10815,8 @@ select option {
 .interior-stage {
   flex: 1;
   min-height: 0;
+  /* Livre das abas da prévia (Livro 3D / Capa aberta / Miolo paginado), no alto. */
+  margin-top: 44px;
   display: grid;
   place-items: center;
 }
