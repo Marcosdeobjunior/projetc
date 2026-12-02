@@ -24,10 +24,10 @@ export function MapLegend({ mode }: { mode: MapMode }) {
   const l = LEGENDS[mode];
   if (!l) return null;
   return (
-    <div className="wm-legend" aria-label={`Legenda: ${l.title}`}>
+    <div className="wm-datalegend" aria-label={`Legenda: ${l.title}`}>
       <b>{l.title}</b>
-      <span className="wm-legend-bar" style={{ background: l.bg }} />
-      <span className="wm-legend-ticks">
+      <span className="wm-datalegend-bar" style={{ background: l.bg }} />
+      <span className="wm-datalegend-ticks">
         {l.ticks.map((t) => (
           <span key={t}>{t}</span>
         ))}

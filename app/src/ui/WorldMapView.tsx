@@ -134,7 +134,7 @@ const LAYERS = [
   ["provincias", "Províncias"],
   ["cidades", "Cidades"],
   ["marcadores", "Marcadores"],
-  ["geografia", "Formações (baías, desertos…)"],
+  ["geografia", "Formações"],
   ["rotulos", "Nomes"],
 ] as const;
 type Layer = (typeof LAYERS)[number][0];
@@ -268,22 +268,24 @@ function GenerateForm({
           ))}
         </div>
       </div>
-      <label className="wm-row">
-        <span>Tipo de mundo</span>
-        <Select
-          value={o.template}
-          options={TEMPLATES.map((t) => ({ value: t.value, label: t.label }))}
-          onChange={(v) => v && setO({ ...o, template: v as Template })}
-        />
-      </label>
-      <label className="wm-row">
-        <span>Tamanho do planeta</span>
-        <Select
-          value={String(o.size ?? 1)}
-          options={PLANET_SIZES.map((p) => ({ value: String(p.value), label: p.label }))}
-          onChange={(v) => setO({ ...o, size: Math.max(1, Number(v) || 1) })}
-        />
-      </label>
+      <div className="wm-form-grid">
+        <label className="wm-row">
+          <span>Tipo de mundo</span>
+          <Select
+            value={o.template}
+            options={TEMPLATES.map((t) => ({ value: t.value, label: t.label }))}
+            onChange={(v) => v && setO({ ...o, template: v as Template })}
+          />
+        </label>
+        <label className="wm-row">
+          <span>Tamanho do planeta</span>
+          <Select
+            value={String(o.size ?? 1)}
+            options={PLANET_SIZES.map((p) => ({ value: String(p.value), label: p.label }))}
+            onChange={(v) => setO({ ...o, size: Math.max(1, Number(v) || 1) })}
+          />
+        </label>
+      </div>
       <p className="wm-hint">
         {(40075 * (o.size ?? 1)).toLocaleString("pt-BR")} km de volta no equador.
         {o.template === "terra" &&
@@ -389,8 +391,12 @@ function WorldEditor({
   const [brushKind, setBrushKind] = useState<BrushKind>("terra");
   const [strength, setStrength] = useState(2);
   // Ferramentas e painel de opções recolhíveis (lembrados neste computador).
-  const [toolsOpen, setToolsOpen] = useStoredFlag("talia.mapa.ferramentas", true);
-  const [panelOpen, setPanelOpen] = useStoredFlag("talia.mapa.opcoes", true);
+  const [toolsOpen, setToolsOpen] = useStoredFlag("talia.mapa.ferramentas2", false);
+  // Em tela estreita o painel começa fechado (abre por cima do mapa).
+  const [panelOpen, setPanelOpen] = useStoredFlag(
+    "talia.mapa.opcoes",
+    typeof window === "undefined" || window.innerWidth > 900,
+  );
   const [globe, setGlobe] = useStoredFlag("talia.mapa.globo", false);
   /** Vista dos polos (dois discos vistos de cima), por cima do plano. */
   const [poles, setPoles] = useState(false);
@@ -519,10 +525,12 @@ function WorldEditor({
       const w = el.clientWidth;
       const h = el.clientHeight;
       setSize({ w, h });
-      // Na primeira vez, mostra o mapa inteiro.
+      // Na primeira vez, o planeta ocupa a área (sem as faixas vazias acima e
+      // abaixo), aproximando no máximo 1,5× além da largura; o botão "mapa
+      // inteiro" volta a mostrar tudo.
       if (!fitted.current && w > 50) {
         fitted.current = true;
-        const s = Math.min(w / COLS, h / ROWS);
+        const s = Math.max(w / COLS, Math.min(h / ROWS, (w / COLS) * 1.5));
         setViewT({ s, x: (w - COLS * s) / 2, y: (h - ROWS * s) / 2 });
       }
     });
@@ -1529,28 +1537,31 @@ function WorldEditor({
             </button>
           </div>
         )}
-        <button
-          type="button"
-          className="wm-fullscreen"
-          aria-pressed={fullscreen}
-          title={fullscreen ? "Sair da tela cheia (Esc)" : "Tela cheia"}
-          onClick={() => {
-            if (document.fullscreenElement) void document.exitFullscreen();
-            else void root.current?.requestFullscreen?.().catch(() => undefined);
-          }}
-        >
-          <Icon name="expand" size={14} /> {fullscreen ? "Sair da tela cheia" : "Tela cheia"}
-        </button>
-        <button
-          type="button"
-          className="wm-panel-toggle"
-          aria-expanded={panelOpen}
-          title={panelOpen ? "Esconder as opções do mapa" : "Mostrar as opções do mapa"}
-          onClick={() => setPanelOpen((v) => !v)}
-        >
-          <Icon name={panelOpen ? "chevron" : "chevron-left"} size={14} />
-          {panelOpen ? "Esconder opções" : "Opções"}
-        </button>
+        <div className="wm-topright">
+          <button
+            type="button"
+            className="wm-chip"
+            aria-pressed={fullscreen}
+            aria-label={fullscreen ? "Sair da tela cheia" : "Tela cheia"}
+            title={fullscreen ? "Sair da tela cheia (Esc)" : "Tela cheia"}
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen();
+              else void root.current?.requestFullscreen?.().catch(() => undefined);
+            }}
+          >
+            <Icon name="expand" size={15} />
+          </button>
+          <button
+            type="button"
+            className={"wm-chip" + (panelOpen ? " on" : "")}
+            aria-expanded={panelOpen}
+            title={panelOpen ? "Esconder o painel do mapa" : "Mostrar o painel do mapa"}
+            onClick={() => setPanelOpen((v) => !v)}
+          >
+            <Icon name="sidebar" size={15} />
+            <span className="wm-chip-label">{panelOpen ? "Painel" : "Painel"}</span>
+          </button>
+        </div>
         {!globe && (
           <div className="wm-zoom">
             <span className="wm-zoom-level" title="100% = o planeta inteiro">
@@ -1986,47 +1997,64 @@ function WorldEditor({
                     ))}
                   </div>
                 </div>
-                <div className="wm-group">
+                <div className="wm-group" role="radiogroup" aria-label="Estilo do mapa">
                   <span className="wm-group-label">Estilo do mapa</span>
-                  <div className="wm-modes" role="radiogroup" aria-label="Estilo do mapa">
-                    {(
+                  {(
+                    [
                       [
-                        ["satelite", "Satélite"],
-                        ["biomas", "Padrão"],
-                        ["relevo", "Relevo"],
-                        ["altitude", "Altitude"],
-                        ["temperatura", "Temperatura"],
-                        ["chuva", "Chuva"],
-                        ["politico", "Político"],
-                        ["culturas", "Culturas"],
-                        ["religioes", "Religiões"],
-                        ["economia", "Economia"],
-                        ["riqueza", "Riqueza"],
-                      ] as const
-                    ).map(([v, l]) => (
-                      <button
-                        key={v}
-                        type="button"
-                        role="radio"
-                        aria-checked={mode === v}
-                        onClick={() => setMode(v)}
-                      >
-                        {l}
-                      </button>
-                    ))}
-                  </div>
+                        "Natureza",
+                        [
+                          ["satelite", "Satélite"],
+                          ["biomas", "Padrão"],
+                          ["relevo", "Relevo"],
+                          ["altitude", "Altitude"],
+                          ["temperatura", "Clima"],
+                          ["chuva", "Chuva"],
+                        ],
+                      ],
+                      [
+                        "Sociedade",
+                        [
+                          ["politico", "Político"],
+                          ["culturas", "Culturas"],
+                          ["religioes", "Religiões"],
+                          ["economia", "Economia"],
+                          ["riqueza", "Riqueza"],
+                        ],
+                      ],
+                    ] as const
+                  ).map(([group, items]) => (
+                    <div key={group} className="wm-modes-group">
+                      <span className="wm-modes-title">{group}</span>
+                      <div className="wm-modes">
+                        {items.map(([v, l]) => (
+                          <button
+                            key={v}
+                            type="button"
+                            role="radio"
+                            aria-checked={mode === v}
+                            title={v === "temperatura" ? "Temperatura média" : undefined}
+                            onClick={() => setMode(v)}
+                          >
+                            <span className={"wm-mode-dot mode-" + v} aria-hidden="true" />
+                            {l}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
                 <div className="wm-group">
                   <span className="wm-group-label">Camadas</span>
                   <div className="wm-layers">
                     {LAYERS.map(([k, l]) => (
-                      <label key={k} className="region-check">
+                      <label key={k} className="wm-switch">
                         <input
                           type="checkbox"
                           checked={layers[k]}
                           onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })}
                         />
-                        {l}
+                        <span>{l}</span>
                       </label>
                     ))}
                   </div>
@@ -2071,8 +2099,8 @@ function WorldEditor({
                 )}
               </section>
               {!burg && !state && (
-                <section className="profile-card wm-help">
-                  <h3>Como usar</h3>
+                <details className="profile-card wm-help">
+                  <summary>Como usar</summary>
                   <ul>
                     <li>Roda do mouse aproxima; arraste para mover.</li>
                     <li>Clique numa cidade ou num estado para editar nome, cor e capital.</li>
@@ -2085,7 +2113,7 @@ function WorldEditor({
                       para o outro. A ficha do lugar tem “Ver no mapa-múndi”.
                     </li>
                   </ul>
-                </section>
+                </details>
               )}
             </>
           )}

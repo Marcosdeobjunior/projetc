@@ -533,9 +533,9 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         const tw = ctx.measureText(text).width;
         placed.push([pt.x - tw / 2, pt.y - fs / 2, pt.x + tw / 2, pt.y + fs / 2]);
         ctx.lineWidth = 3;
-        ctx.strokeStyle = "rgba(245,238,220,0.75)";
+        ctx.strokeStyle = "rgba(8,12,20,0.72)";
         ctx.strokeText(text, pt.x, pt.y);
-        ctx.fillStyle = "#2e2222";
+        ctx.fillStyle = "#f4ecdc";
         ctx.fillText(text, pt.x, pt.y);
       });
       ctx.globalAlpha = 1;
@@ -567,9 +567,9 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
           placed.push([pt.x + 7, pt.y - 13, pt.x + 7 + tw, pt.y + 1]);
           ctx.textAlign = "left";
           ctx.lineWidth = 3;
-          ctx.strokeStyle = "rgba(255,250,235,0.85)";
+          ctx.strokeStyle = "rgba(8,12,20,0.72)";
           ctx.strokeText(b.name, pt.x + 7, pt.y - 6);
-          ctx.fillStyle = "#24201b";
+          ctx.fillStyle = "#ffffff";
           ctx.fillText(b.name, pt.x + 7, pt.y - 6);
         }
       }
@@ -591,9 +591,9 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
           if (free(pt.x - tw / 2, pt.y + r + 2, tw, 12)) {
             placed.push([pt.x - tw / 2, pt.y + r + 2, pt.x + tw / 2, pt.y + r + 14]);
             ctx.lineWidth = 3;
-            ctx.strokeStyle = "rgba(255,250,235,0.85)";
+            ctx.strokeStyle = "rgba(8,12,20,0.72)";
             ctx.strokeText(m.name, pt.x, pt.y + r + 8);
-            ctx.fillStyle = "#4a2f1a";
+            ctx.fillStyle = "#f1e3c8";
             ctx.fillText(m.name, pt.x, pt.y + r + 8);
           }
         }
@@ -633,9 +633,9 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         placed.push([pt.x - tw / 2, pt.y - fs / 2, pt.x + tw / 2, pt.y + fs / 2]);
         ctx.globalAlpha = Math.min(1, (pt.depth - 0.35) * 3);
         ctx.lineWidth = 3;
-        ctx.strokeStyle = "rgba(255,250,235,0.8)";
+        ctx.strokeStyle = "rgba(8,12,20,0.72)";
         ctx.strokeText(text, pt.x, pt.y);
-        ctx.fillStyle = l.water ? "#1f4c73" : "#4a2f1a";
+        ctx.fillStyle = l.water ? "#bfe0ff" : "#f1e3c8";
         ctx.fillText(text, pt.x, pt.y);
         ctx.globalAlpha = 1;
       }

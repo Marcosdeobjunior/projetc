@@ -12465,7 +12465,7 @@ tr:hover .lx-actions .icon-btn,
   font-size: 12px;
   line-height: 1.45;
 }
-.wm-legend {
+.wm-datalegend {
   position: absolute;
   left: 16px;
   bottom: 16px;
@@ -12482,11 +12482,11 @@ tr:hover .lx-actions .icon-btn,
   font-size: 12px;
   pointer-events: none;
 }
-.wm-legend-bar {
+.wm-datalegend-bar {
   height: 10px;
   border-radius: 5px;
 }
-.wm-legend-ticks {
+.wm-datalegend-ticks {
   display: flex;
   justify-content: space-between;
   color: var(--muted);
@@ -12593,4 +12593,526 @@ tr:hover .lx-actions .icon-btn,
   font-size: 12.5px;
   text-align: center;
   pointer-events: none;
+}
+
+/* =====================================================================
+   Mapa-múndi: redesenho da página (controles em vidro escuro sobre o mapa,
+   painel organizado em seções, folha inferior em telas estreitas).
+   ===================================================================== */
+.wm {
+  --chrome-bg: rgba(13, 17, 26, 0.72);
+  --chrome-bg-hi: rgba(26, 32, 46, 0.86);
+  --chrome-line: rgba(255, 255, 255, 0.1);
+  --chrome-fg: #eef2f7;
+  --chrome-muted: rgba(238, 242, 247, 0.62);
+  --chrome-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.25);
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+.wm-canvas {
+  background: #0d2036;
+}
+/* Ferramentas: trilho vertical só com ícones; nomes na dica ao passar o mouse. */
+.wm-tools {
+  top: 14px;
+  left: 14px;
+  z-index: 4;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 16px;
+  background: var(--chrome-bg);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+.wm-tools button {
+  position: relative;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--chrome-muted);
+  font: 600 12.5px/1 var(--font-ui);
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+.wm-tools button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--chrome-fg);
+}
+.wm-tools button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.wm-tools-sep {
+  margin: 4px 6px;
+  background: var(--chrome-line);
+}
+.wm-collapse {
+  color: rgba(238, 242, 247, 0.45) !important;
+}
+.wm-tools.compact button {
+  justify-content: center;
+  width: 38px;
+  padding: 0;
+}
+.wm-tools.compact button[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--chrome-bg-hi);
+  color: var(--chrome-fg);
+  font: 500 12px/1.35 var(--font-ui);
+  white-space: normal;
+  width: max-content;
+  box-shadow: var(--chrome-shadow);
+  pointer-events: none;
+}
+/* Vista (Plano, Globo, Polos) no alto, ao centro. */
+.wm-view-toggle {
+  top: 14px;
+  padding: 4px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 999px;
+  background: var(--chrome-bg);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.wm-view-toggle button {
+  min-height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--chrome-muted);
+}
+.wm-view-toggle button[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* Botões do canto direito (tela cheia, painel). */
+.wm-topright {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+}
+.wm-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 12px;
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  font: 600 12.5px/1 var(--font-ui);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+  cursor: pointer;
+}
+.wm-chip:hover {
+  background: var(--chrome-bg-hi);
+}
+.wm-chip.on {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+}
+.wm-fullscreen,
+.wm-panel-toggle {
+  display: none;
+}
+/* Zoom e estado embaixo. */
+.wm-zoom {
+  right: 14px;
+  bottom: 14px;
+  z-index: 4;
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 14px;
+  background: var(--chrome-bg);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+.wm-zoom button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--chrome-fg);
+}
+.wm-zoom button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.wm-zoom-level {
+  height: 22px;
+  background: none;
+  color: var(--chrome-muted);
+}
+.wm-status {
+  left: 14px;
+  bottom: 14px;
+  z-index: 4;
+  max-width: min(640px, calc(100% - 140px));
+  padding: 8px 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 12px;
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  font: 12.5px/1.4 var(--font-ui);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+.wm-datalegend {
+  left: 14px;
+  bottom: 64px;
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+.wm-datalegend-ticks {
+  color: var(--chrome-muted);
+}
+.wm-draft {
+  z-index: 4;
+}
+.globe-tools {
+  right: 14px;
+  bottom: 14px;
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 14px;
+  background: var(--chrome-bg);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+.globe-tools button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--chrome-fg);
+}
+.globe-tools button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.globe-search {
+  top: 62px;
+  right: 14px;
+}
+/* Painel de terreno ao lado do trilho, no mesmo vidro escuro. */
+.wm-terrain {
+  top: 14px;
+  left: 66px;
+  width: 268px;
+  max-height: calc(100% - 28px);
+  overflow-y: auto;
+  border: 1px solid var(--chrome-line);
+  border-radius: 16px;
+  background: var(--chrome-bg-hi);
+  color: var(--chrome-fg);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+.wm-tools:not(.compact) ~ .wm-terrain {
+  left: 156px;
+}
+.wm-terrain h3,
+.wm-terrain .wm-group-label {
+  color: var(--chrome-muted);
+}
+.wm-terrain-brushes button {
+  border-color: var(--chrome-line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--chrome-muted);
+}
+.wm-terrain-brushes button:hover {
+  color: var(--chrome-fg);
+  background: rgba(255, 255, 255, 0.08);
+}
+.wm-terrain-brushes button.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--chrome-fg);
+}
+.wm-terrain-range,
+.wm-terrain .field-hint {
+  color: var(--chrome-muted);
+}
+.wm-terrain-global {
+  border-top-color: var(--chrome-line);
+}
+.wm-terrain .btn.ghost {
+  border-color: var(--chrome-line);
+  color: var(--chrome-fg);
+}
+
+/* Painel lateral. */
+.wm-panel {
+  gap: 14px;
+  padding: 16px;
+  background: var(--bg);
+}
+.wm-tabs {
+  top: -16px;
+  margin: -16px -16px 0;
+  padding: 10px 10px 0;
+}
+.wm-tabs button {
+  border-radius: 8px 8px 0 0;
+  font-size: 12.5px;
+}
+.wm-panel .profile-card {
+  border-radius: 16px;
+}
+.wm-title {
+  font: 600 22px/1.3 var(--font-brand);
+}
+.wm-group {
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.wm-modes-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.wm-modes-title {
+  color: var(--muted);
+  font: 500 11.5px var(--font-ui);
+}
+.wm-modes {
+  gap: 5px;
+}
+.wm-modes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.wm-mode-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.wm-modes button[aria-checked="true"] .wm-mode-dot {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+.mode-satelite {
+  background: linear-gradient(135deg, #24502a, #1f5a7a);
+}
+.mode-biomas {
+  background: linear-gradient(135deg, #86ae58, #e2c88f);
+}
+.mode-relevo {
+  background: linear-gradient(135deg, #6aa25a, #a7744a);
+}
+.mode-altitude {
+  background: linear-gradient(135deg, #1d4f8f, #c99a5b);
+}
+.mode-temperatura {
+  background: linear-gradient(135deg, #3c4fb5, #f08a3c);
+}
+.mode-chuva {
+  background: linear-gradient(135deg, #e3c27a, #2f9a8a);
+}
+.mode-politico {
+  background: linear-gradient(135deg, #c96a6a, #6a8fc9);
+}
+.mode-culturas {
+  background: linear-gradient(135deg, #d98c6a, #7fb0d6);
+}
+.mode-religioes {
+  background: linear-gradient(135deg, #c9a227, #8e5ea2);
+}
+.mode-economia {
+  background: linear-gradient(135deg, #a7c46a, #3c8dbc);
+}
+.mode-riqueza {
+  background: linear-gradient(135deg, #f2c14e, #a8641f);
+}
+/* Camadas como interruptores. */
+.wm-layers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+.wm-switch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  color: var(--fg);
+  font-size: 13px;
+  cursor: pointer;
+}
+.wm-switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 30px;
+  height: 18px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.wm-switch input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+.wm-switch input:checked {
+  background: var(--accent);
+}
+.wm-switch input:checked::after {
+  transform: translateX(12px);
+}
+.wm-switch input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.wm-switch span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wm-actions {
+  grid-template-columns: 1fr 1fr;
+}
+.wm-actions .btn {
+  min-height: 36px;
+}
+.wm-help summary {
+  cursor: pointer;
+  color: var(--muted);
+  font: 600 11px var(--font-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.wm-help[open] summary {
+  margin-bottom: 8px;
+}
+/* Formulário de gerar: controles em largura inteira, alinhados à esquerda. */
+.wm-form .select,
+.wm-form .select-btn {
+  width: 100%;
+}
+.wm-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.wm-form .wm-hint {
+  text-align: left;
+}
+.wm-empty-card {
+  text-align: left;
+}
+.wm-empty-card > svg,
+.wm-empty-card h2 {
+  align-self: center;
+}
+.wm-empty-card > p {
+  text-align: center;
+}
+
+/* Tela estreita: o mapa ocupa tudo e o painel vira uma folha por baixo. */
+@media (max-width: 900px) {
+  .wm,
+  .wm.panel-closed {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .wm-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 8;
+    max-height: 62%;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -12px 40px -12px rgba(0, 0, 0, 0.6);
+  }
+  .wm-tabs {
+    border-radius: 18px 18px 0 0;
+  }
+  .wm-chip-label {
+    display: none;
+  }
+  .wm-view-toggle {
+    top: 62px;
+  }
+  .wm-view-toggle button {
+    padding: 0 12px;
+  }
+  .wm-status {
+    max-width: calc(100% - 80px);
+    font-size: 12px;
+  }
+  .wm-terrain {
+    left: 64px;
+    width: min(268px, calc(100% - 80px));
+  }
+  .wm-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.wm-view-toggle.segmented.wide {
+  display: inline-flex;
+  flex-wrap: nowrap;
+}
+.wm-switch span {
+  white-space: normal;
+  line-height: 1.25;
+}
+@media (max-width: 900px) {
+  .wm-view-toggle {
+    top: 14px;
+  }
+  .wm-view-toggle button {
+    padding: 0 10px;
+  }
+  .wm-terrain {
+    top: 62px;
+    max-height: calc(100% - 76px);
+  }
+  .wm-tools.compact button[title]:hover::after {
+    display: none;
+  }
 }

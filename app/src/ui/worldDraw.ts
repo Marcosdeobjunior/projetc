@@ -193,32 +193,40 @@ function scaleBar(
   const pow = 10 ** Math.floor(Math.log10(target));
   const nice = [1, 2, 5, 10].map((m) => m * pow).find((v) => v >= target * 0.6) ?? pow * 10;
   const len = nice / kmPerPx;
+  // Pílula escura no canto de baixo, à esquerda do zoom (mesmo estilo dos controles).
   ctx.save();
-  ctx.font = `600 11px ${SERIF}`;
   const label = `${nice.toLocaleString("pt-BR")} km`;
-  const half = ctx.measureText(label).width / 2;
-  const x = size.w - len - 72 - half;
-  const y = size.h - 70;
-  ctx.fillStyle = "rgba(245,238,220,0.85)";
-  ctx.fillRect(x - 12, y - 18, len + 24 + half, 40);
-  ctx.strokeStyle = "#2b2a26";
-  ctx.fillStyle = "#2b2a26";
-  ctx.lineWidth = 1.2;
+  const where = `a ${Math.abs(Math.round(lat))}° ${lat >= 0 ? "N" : "S"}`;
+  ctx.font = `600 11px ${SANS}`;
+  const lw = ctx.measureText(label).width;
+  ctx.font = `500 10.5px ${SANS}`;
+  const ww = ctx.measureText(where).width;
+  const boxW = len + Math.max(lw, ww) + 34;
+  const boxH = 38;
+  const right = size.w - 76;
+  const bx = right - boxW;
+  const by = size.h - 14 - boxH;
+  ctx.fillStyle = "rgba(13,17,26,0.72)";
+  ctx.strokeStyle = "rgba(255,255,255,0.1)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, boxW, boxH, 12);
+  ctx.fill();
+  ctx.stroke();
+  const x = bx + 12;
+  const y = by + boxH / 2;
   for (let i = 0; i < 4; i++) {
-    const a = x + (len / 4) * i;
-    ctx.fillStyle = i % 2 ? "#f5eedc" : "#2b2a26";
-    ctx.fillRect(a, y, len / 4, 4);
+    ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.35)" : "#eef2f7";
+    ctx.fillRect(x + (len / 4) * i, y - 2, len / 4, 4);
   }
-  ctx.strokeRect(x, y, len, 4);
-  ctx.fillStyle = "#2b2a26";
-  ctx.font = `600 11px ${SERIF}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
-  ctx.fillText("0", x, y - 3);
-  ctx.fillText(label, x + len, y - 3);
-  ctx.font = `italic 10px ${SERIF}`;
+  ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.fillText("no equador", x, y + 15);
+  ctx.fillStyle = "#eef2f7";
+  ctx.font = `600 11px ${SANS}`;
+  ctx.fillText(label, x + len + 10, y - 6);
+  ctx.fillStyle = "rgba(238,242,247,0.62)";
+  ctx.font = `500 10.5px ${SANS}`;
+  ctx.fillText(where, x + len + 10, y + 7);
   ctx.restore();
 }
 

@@ -1377,6 +1377,12 @@ inventados) e **estradas** entre elas.
 - **Cidades:** o tipo vem do lugar (Porto, Lacustre, Montanha, Fluvial, Nômade, Caça, Genérico) e
   os elementos vêm da população: cidades grandes quase sempre têm muralha e cidadela; templo e
   favela aparecem com o tamanho.
+- **Tela do mapa:** os controles ficam sobre o mapa, em vidro escuro: ferramentas num trilho à
+  esquerda (só ícones; o nome aparece ao passar o mouse, e **›** mostra os nomes), a vista
+  (Plano, Globo, Polos) no alto, tela cheia e **Painel** no canto direito, zoom e escala embaixo
+  à direita, e o que está sob o mouse embaixo à esquerda. O painel tem as abas Mundo, Rotas,
+  Lugares e Legendas; em Mundo, os estilos vêm em **Natureza** e **Sociedade** e as camadas são
+  interruptores. Em telas estreitas, o painel abre como uma folha por cima do mapa.
 - **Plano, Globo ou Polos:** o botão no alto do mapa alterna entre o mapa plano, o **globo** e os **Polos** (os dois polos vistos de cima, do polo até 30°, sem a deformação do plano, com paralelos, meridianos e o círculo polar; passe o mouse para ver a coordenada e clique para ir ao ponto no mapa plano). O globo é desenhado
   na placa de vídeo (gira sem atraso). Arraste para girar, a roda do mouse (ou **+**/**−**)
   aproxima e **⟳** faz o planeta girar sozinho; nomes de reinos e cidades aparecem no lado
