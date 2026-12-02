@@ -19,14 +19,13 @@ import {
 } from "../book/design";
 import { renderPart, renderSpread, toPng, type BookInfo } from "../book/cover";
 import { printImage } from "../book/print";
-import { interiorCss } from "../book/interior";
-import { bookImageUrl, buildBook, type Book, type ExportOptions } from "../export/book";
+import { buildBook, type ExportOptions } from "../export/book";
 import { printPdf } from "../export/pdf";
-import { chapterHtml } from "../export/html";
 import { attachmentKind, ATTACHMENTS_DIR } from "../editor/attachments";
 import { formatCount } from "../manuscript/wordCount";
 import { folderName } from "../vault/paths";
 import { Book3D } from "./Book3D";
+import { InteriorSpreads } from "./InteriorSpreads";
 import { Icon } from "./Icon";
 
 type Tab = "capa" | "quarta" | "lombada" | "miolo";
@@ -70,7 +69,6 @@ export function BookDesignView({ session }: { session: Session }) {
   const [preview, setPreview] = useState<Preview>("3d");
   const [faces, setFaces] = useState<{ front: string; back: string; spine: string } | null>(null);
   const [spread, setSpread] = useState<string | null>(null);
-  const [sample, setSample] = useState<Book | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [author, setAuthor] = useState(project.author ?? "");
 
@@ -151,18 +149,6 @@ export function BookDesignView({ session }: { session: Session }) {
       window.clearTimeout(t);
     };
   }, [design, info, pages, spine]);
-
-  // Primeiro capítulo, para a prévia da página do miolo.
-  useEffect(() => {
-    if (preview !== "pagina" || !project.chapters[0]) return;
-    let cancelled = false;
-    void buildBook(fs, project, interiorOptions(info, [project.chapters[0].id])).then(
-      (b) => !cancelled && setSample(b),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [preview, fs, project, info]);
 
   if (!design) return <div className="editor-state" aria-busy="true" />;
   const cover = design.cover;
@@ -546,20 +532,154 @@ export function BookDesignView({ session }: { session: Session }) {
                 </div>
               </Field>
               <Check
-                label="Capitular (primeira letra grande e primeira linha em versalete no começo do capítulo)"
-                checked={layout.dropCap}
-                onChange={(dropCap) => setLayout({ dropCap })}
-              />
-              <Check
-                label="Cabeço (título corrente): autor nas páginas pares, título nas ímpares"
-                checked={layout.runningHeads}
-                onChange={(runningHeads) => setLayout({ runningHeads })}
-              />
-              <Check
                 label="Capítulo sempre começa na página da direita"
                 checked={layout.chapterOnRight}
                 onChange={(chapterOnRight) => setLayout({ chapterOnRight })}
               />
+
+              <h4 className="design-sub">Texto</h4>
+              <Field label="Alinhamento" group>
+                <Seg
+                  value={layout.align}
+                  options={[
+                    ["justify", "Justificado"],
+                    ["left", "À esquerda"],
+                  ]}
+                  onChange={(align) => setLayout({ align })}
+                />
+              </Field>
+              <div className="design-row">
+                <Num
+                  label="Recuo do parágrafo (em)"
+                  value={layout.indent}
+                  step={0.1}
+                  onChange={(indent) => setLayout({ indent })}
+                />
+                <Num
+                  label="Espaço entre parágrafos (em)"
+                  value={layout.paraSpace}
+                  step={0.1}
+                  onChange={(paraSpace) => setLayout({ paraSpace })}
+                />
+                <Num
+                  label="Viúvas e órfãs (linhas)"
+                  value={layout.widows}
+                  onChange={(widows) => setLayout({ widows: Math.max(1, Math.min(5, widows)) })}
+                />
+                <Num
+                  label="Espaço do ornamento (em)"
+                  value={layout.sceneSpace}
+                  step={0.1}
+                  onChange={(sceneSpace) => setLayout({ sceneSpace })}
+                />
+              </div>
+              <Check
+                label="Divisão silábica no fim da linha (hifenização)"
+                checked={layout.hyphenate}
+                onChange={(hyphenate) => setLayout({ hyphenate })}
+              />
+
+              <h4 className="design-sub">Abertura de capítulo</h4>
+              <div className="design-row">
+                <Field label="Rótulo">
+                  <input
+                    className="text-input"
+                    value={layout.chapterLabel}
+                    placeholder="(sem rótulo)"
+                    maxLength={30}
+                    onChange={(e) => setLayout({ chapterLabel: e.target.value })}
+                  />
+                </Field>
+                <Field label="Número">
+                  <select
+                    className="tool-select"
+                    value={layout.chapterNumber}
+                    onChange={(e) =>
+                      setLayout({ chapterNumber: e.target.value as LayoutDesign["chapterNumber"] })
+                    }
+                  >
+                    <option value="arabic">1, 2, 3</option>
+                    <option value="roman">I, II, III</option>
+                    <option value="words">um, dois, três</option>
+                    <option value="none">sem número</option>
+                  </select>
+                </Field>
+              </div>
+              <div className="design-row">
+                <Num
+                  label="Afundamento (% da página)"
+                  value={layout.chapterSink}
+                  onChange={(chapterSink) => setLayout({ chapterSink: Math.min(60, chapterSink) })}
+                />
+                <Num
+                  label="Tamanho do título (× corpo)"
+                  value={layout.chapterTitleSize}
+                  step={0.05}
+                  onChange={(chapterTitleSize) => setLayout({ chapterTitleSize })}
+                />
+              </div>
+              <Field label="Título do capítulo" group>
+                <Seg
+                  value={layout.chapterTitleCase}
+                  options={[
+                    ["normal", "Normal"],
+                    ["upper", "CAIXA ALTA"],
+                    ["smallcaps", "Versalete"],
+                  ]}
+                  onChange={(chapterTitleCase) => setLayout({ chapterTitleCase })}
+                />
+              </Field>
+              <Field label="Capitular" group>
+                <Seg
+                  value={layout.dropCap ? String(layout.dropLines) : "0"}
+                  options={[
+                    ["0", "Sem"],
+                    ["2", "2 linhas"],
+                    ["3", "3 linhas"],
+                  ]}
+                  onChange={(v) =>
+                    setLayout(
+                      v === "0" ? { dropCap: false } : { dropCap: true, dropLines: Number(v) },
+                    )
+                  }
+                />
+              </Field>
+              <Check
+                label="Primeira linha do capítulo em versalete"
+                checked={layout.smallCapsLead}
+                onChange={(smallCapsLead) => setLayout({ smallCapsLead })}
+              />
+
+              <h4 className="design-sub">Página</h4>
+              <Field label="Número da página (fólio)">
+                <select
+                  className="tool-select"
+                  value={layout.folio}
+                  onChange={(e) => setLayout({ folio: e.target.value as LayoutDesign["folio"] })}
+                >
+                  <option value="outer-bottom">Embaixo, no canto de fora</option>
+                  <option value="center-bottom">Embaixo, no meio</option>
+                  <option value="outer-top">Em cima, no canto de fora</option>
+                  <option value="none">Sem número</option>
+                </select>
+              </Field>
+              <Field label="Cabeço (título corrente)">
+                <select
+                  className="tool-select"
+                  value={layout.runningHeads ? layout.heads : "none"}
+                  onChange={(e) =>
+                    setLayout(
+                      e.target.value === "none"
+                        ? { runningHeads: false }
+                        : { runningHeads: true, heads: e.target.value as LayoutDesign["heads"] },
+                    )
+                  }
+                >
+                  <option value="author-title">Autor nas pares, título nas ímpares</option>
+                  <option value="title-title">Título nas duas páginas</option>
+                  <option value="none">Sem cabeço</option>
+                </select>
+              </Field>
               <button
                 type="button"
                 className="link-btn"
@@ -606,7 +726,7 @@ export function BookDesignView({ session }: { session: Session }) {
             [
               ["3d", "Livro 3D"],
               ["aberta", "Capa aberta"],
-              ["pagina", "Página do miolo"],
+              ["pagina", "Miolo paginado"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -642,42 +762,10 @@ export function BookDesignView({ session }: { session: Session }) {
             </p>
           </div>
         )}
-        {preview === "pagina" && (
-          <iframe
-            className="design-page"
-            title="Página do miolo"
-            sandbox="allow-same-origin"
-            srcDoc={sample ? pageSample(sample, layout) : ""}
-          />
-        )}
+        {preview === "pagina" && <InteriorSpreads session={session} layout={layout} />}
       </section>
     </div>
   );
-}
-
-/** Prévia de páginas do miolo (na tela, sem paginação real). */
-function pageSample(book: Book, layout: LayoutDesign) {
-  const trim = TRIM[layout.trim];
-  const opts = interiorOptions(book, []);
-  const fonts = [...document.styleSheets]
-    .flatMap((s) => {
-      try {
-        return [...s.cssRules].filter((r) => r instanceof CSSFontFaceRule).map((r) => r.cssText);
-      } catch {
-        return [];
-      }
-    })
-    .join("\n");
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><style>${fonts}
-${interiorCss(book, layout)}
-html { background: #d9d9de; }
-body { width: ${trim.w}mm; min-height: ${trim.h}mm; box-sizing: border-box; margin: 24px auto;
-  padding: ${layout.marginTop}mm ${layout.marginOuter}mm ${layout.marginBottom}mm ${layout.marginInner}mm;
-  background: #fff; box-shadow: 0 10px 40px -20px #0006; }
-.title-page, .credits { display: none; }
-.chapter > header { margin-top: 10%; }
-figure img[src=""] { display: none; }
-</style></head><body>${book.chapters.map((c) => chapterHtml(c, opts, bookImageUrl(book))).join("")}</body></html>`;
 }
 
 /**
@@ -710,6 +798,33 @@ function Field({
       {children}
       {hint && <small className="hint">{hint}</small>}
     </label>
+  );
+}
+
+/** Botões de escolha única (segmentado). */
+function Seg<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange(v: T): void;
+}) {
+  return (
+    <div className="segmented wide" role="radiogroup">
+      {options.map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          onClick={() => onChange(v)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 

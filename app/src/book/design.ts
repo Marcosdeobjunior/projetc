@@ -97,6 +97,39 @@ export interface LayoutDesign {
   chapterOnRight: boolean;
   /** Páginas do miolo; 0 = estimar pelo número de palavras. */
   pages: number;
+  /* ---- Texto ---- */
+  /** Alinhamento do texto corrido. */
+  align: "justify" | "left";
+  /** Divisão silábica no fim da linha. */
+  hyphenate: boolean;
+  /** Recuo da primeira linha do parágrafo (em, 0 = sem recuo). */
+  indent: number;
+  /** Espaço entre parágrafos (em; 0 = livro de ficção, sem espaço). */
+  paraSpace: number;
+  /** Linhas mínimas de um parágrafo no pé e no alto da página (viúvas e órfãs). */
+  widows: number;
+  /** Espaço em volta do ornamento entre cenas (em). */
+  sceneSpace: number;
+  /* ---- Abertura de capítulo ---- */
+  /** Afundamento: espaço antes do título do capítulo (% da altura da mancha). */
+  chapterSink: number;
+  /** Rótulo antes do número ("Capítulo", "Parte"…; vazio = só o número). */
+  chapterLabel: string;
+  /** Como o número aparece. */
+  chapterNumber: "arabic" | "roman" | "words" | "none";
+  /** Tamanho do título do capítulo (× corpo). */
+  chapterTitleSize: number;
+  /** Caixa do título: normal, ALTA ou versalete. */
+  chapterTitleCase: "normal" | "upper" | "smallcaps";
+  /** Linhas da capitular (2 ou 3). */
+  dropLines: number;
+  /** Primeira linha do capítulo em versalete. */
+  smallCapsLead: boolean;
+  /* ---- Página ---- */
+  /** Onde fica o número da página (fólio). */
+  folio: "outer-bottom" | "center-bottom" | "outer-top" | "none";
+  /** O que vai no cabeço: autor/título, título nas duas ou só no lado de fora. */
+  heads: "author-title" | "title-title";
 }
 
 export interface BookDesign {
@@ -143,6 +176,21 @@ export const DEFAULT_DESIGN: BookDesign = {
     runningHeads: true,
     chapterOnRight: true,
     pages: 0,
+    align: "justify",
+    hyphenate: true,
+    indent: 1.4,
+    paraSpace: 0,
+    widows: 2,
+    sceneSpace: 1.1,
+    chapterSink: 22,
+    chapterLabel: "Capítulo",
+    chapterNumber: "arabic",
+    chapterTitleSize: 1.55,
+    chapterTitleCase: "normal",
+    dropLines: 2,
+    smallCapsLead: true,
+    folio: "outer-bottom",
+    heads: "author-title",
   },
 };
 
@@ -214,6 +262,20 @@ export function sanitizeDesign(raw: unknown): BookDesign {
       marginOuter: num(0, 60),
       ornament: text(12),
       pages: num(0, 5000),
+      align: (v) => v === "justify" || v === "left",
+      indent: num(0, 4),
+      paraSpace: num(0, 2),
+      widows: num(1, 5),
+      sceneSpace: num(0, 4),
+      chapterSink: num(0, 60),
+      chapterLabel: text(30),
+      chapterNumber: (v) => v === "arabic" || v === "roman" || v === "words" || v === "none",
+      chapterTitleSize: num(0.8, 4),
+      chapterTitleCase: (v) => v === "normal" || v === "upper" || v === "smallcaps",
+      dropLines: num(2, 4),
+      folio: (v) =>
+        v === "outer-bottom" || v === "center-bottom" || v === "outer-top" || v === "none",
+      heads: (v) => v === "author-title" || v === "title-title",
     }),
   };
 }

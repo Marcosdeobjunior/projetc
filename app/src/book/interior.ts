@@ -3,24 +3,147 @@ import { FONTS, TRIM, type LayoutDesign } from "./design";
 import { cssString } from "../export/cssString";
 
 /*
- * CSS da diagramação do miolo para impressão: margens espelhadas (medianiz
- * do lado da costura), cabeçalhos (título nas páginas pares, autor nas
- * ímpares), número de página no canto de fora, capitular e ornamento.
+ * CSS da diagramação do miolo. `typographyCss` é a parte do texto (parágrafos,
+ * aberturas de capítulo, capitular, ornamento, imagens) e vale igual para a
+ * impressão (PDF) e para as prévias na tela; `interiorCss` acrescenta as
+ * páginas de verdade (@page): margens espelhadas (medianiz do lado da
+ * costura), cabeços, fólio e quebras.
  */
 
 const q = cssString;
+
+/** Números por extenso para o rótulo do capítulo ("Capítulo um"). */
+const EXTENSO = (() => {
+  const u = ["um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+  const teens = [
+    "dez",
+    "onze",
+    "doze",
+    "treze",
+    "catorze",
+    "quinze",
+    "dezesseis",
+    "dezessete",
+    "dezoito",
+    "dezenove",
+  ];
+  const tens = [
+    "",
+    "",
+    "vinte",
+    "trinta",
+    "quarenta",
+    "cinquenta",
+    "sessenta",
+    "setenta",
+    "oitenta",
+    "noventa",
+  ];
+  const out: string[] = [];
+  for (let n = 1; n <= 99; n++) {
+    if (n < 10) out.push(u[n - 1]!);
+    else if (n < 20) out.push(teens[n - 10]!);
+    else out.push(tens[Math.floor(n / 10)]! + (n % 10 ? ` e ${u[(n % 10) - 1]}` : ""));
+  }
+  out.push("cem");
+  return out;
+})();
+
+/** Estilo de contador do número do capítulo. */
+function counterStyle(l: LayoutDesign): string {
+  return l.chapterNumber === "roman"
+    ? "upper-roman"
+    : l.chapterNumber === "words"
+      ? "talia-extenso"
+      : "decimal";
+}
+
+/** As regras do texto, com o prefixo `s` (vazio na impressão, ".mb-flow " na tela). */
+export function typographyCss(l: LayoutDesign, s = ""): string {
+  const font = FONTS[l.font].css;
+  const textH = TRIM[l.trim].h - l.marginTop - l.marginBottom;
+  const label = l.chapterLabel.trim();
+  const numbered = l.chapterNumber !== "none";
+  const labelContent = numbered
+    ? `${label ? q(label + " ") + " " : ""}counter(talia-ch, ${counterStyle(l)})`
+    : label
+      ? q(label)
+      : "none";
+  const titleCase =
+    l.chapterTitleCase === "upper"
+      ? "text-transform: uppercase; letter-spacing: .12em; font-size: .85em;"
+      : l.chapterTitleCase === "smallcaps"
+        ? "font-variant: small-caps; letter-spacing: .06em;"
+        : "";
+  const dropEm = l.leading * (l.dropLines + 0.15);
+  return `
+@counter-style talia-extenso { system: fixed; symbols: ${EXTENSO.map((w) => q(w)).join(" ")}; }
+${s}p { margin: 0; text-indent: ${l.indent}em; orphans: ${l.widows}; widows: ${l.widows}; ${l.paraSpace ? `margin-bottom: ${l.paraSpace}em;` : ""} }
+${s}p.first, ${s}p.sep, ${s}.title-page p, ${s}.credits p, ${s}.ch-label { text-indent: 0; }
+${s}p.sep { text-align: center; margin: ${l.sceneSpace}em 0; font-size: 0; }
+${s}p.sep::after { content: ${q(l.ornament || "* * *")}; font-size: ${l.size * 1.15}pt; letter-spacing: ${l.ornament.length > 2 ? ".4em" : "0"}; }
+${s}h2, ${s}h3, ${s}h4, ${s}h5 { font-family: ${font}; font-weight: 500; text-align: center; break-after: avoid; }
+${s}.chapter { counter-increment: talia-ch; }
+${s}.chapter > header { margin: 0 0 2.6em; padding-top: ${l.chapterSink}%; text-align: center; }
+${s}.chapter > header h2 { margin: 0; font-size: ${l.chapterTitleSize}em; font-weight: 500; line-height: 1.2; ${titleCase} }
+${s}.ch-label { margin: 0 0 .7em; font-size: 0; letter-spacing: .25em; text-transform: uppercase; }
+${s}.ch-label::before { content: ${labelContent}; font-size: ${l.size * 0.78}pt; }
+${numbered || label ? "" : `${s}.ch-label { display: none; }`}
+${
+  l.dropCap
+    ? `${s}.chapter > p.first:not(.dialogue):first-of-type::first-letter { float: left; font-size: ${dropEm}em; line-height: .82; padding: .06em .08em 0 0; font-weight: 500; }`
+    : ""
+}
+${
+  l.smallCapsLead
+    ? `${s}.chapter > p.first:not(.dialogue):first-of-type::first-line { font-variant: small-caps; letter-spacing: .04em; }`
+    : ""
+}
+${s}h3.scene { margin: 1.6em 0 .8em; font-size: 1.05em; }
+${s}h3, ${s}h4, ${s}h5 { font-size: 1em; margin: 1.2em 0 .6em; }
+${s}blockquote { margin: .8em 1.6em; font-style: italic; }
+${s}ul, ${s}ol { margin: .6em 0 .6em 1.5em; padding: 0; }
+${s}figure { margin: 1.2em 0; text-align: center; break-inside: avoid; }
+${s}figure img { max-width: 100%; max-height: ${Math.round(textH * 0.8)}mm; object-fit: contain; }
+`;
+}
+
+/** Corpo do texto: fonte, alinhamento e divisão silábica. */
+export function bodyCss(l: LayoutDesign): string {
+  const font = FONTS[l.font].css;
+  return `font: ${l.size}pt/${l.leading} ${font}; text-align: ${l.align}; hyphens: ${l.hyphenate ? "auto" : "manual"}; font-variant-numeric: oldstyle-nums;`;
+}
 
 export function interiorCss(book: Book, l: LayoutDesign): string {
   const trim = TRIM[l.trim];
   const font = FONTS[l.font].css;
   const small = `${Math.max(7, l.size - 2.5)}pt ${font}`;
   const heads = l.runningHeads
-    ? {
-        // Padrão editorial brasileiro: autor na página par (esquerda), título na ímpar (direita).
-        left: `@top-center { content: ${q(book.author || book.title)}; font: italic ${small}; }`,
-        right: `@top-center { content: ${q(book.title)}; font: italic ${small}; }`,
-      }
+    ? l.heads === "title-title"
+      ? {
+          left: `@top-center { content: ${q(book.title)}; font: italic ${small}; }`,
+          right: `@top-center { content: ${q(book.title)}; font: italic ${small}; }`,
+        }
+      : {
+          // Padrão editorial brasileiro: autor na página par (esquerda), título na ímpar (direita).
+          left: `@top-center { content: ${q(book.author || book.title)}; font: italic ${small}; }`,
+          right: `@top-center { content: ${q(book.title)}; font: italic ${small}; }`,
+        }
     : { left: "", right: "" };
+  const folio = (side: "left" | "right") => {
+    const c = `content: counter(page); font: ${small};`;
+    switch (l.folio) {
+      case "none":
+        return "";
+      case "center-bottom":
+        return `@bottom-center { ${c} }`;
+      case "outer-top":
+        return `@top-${side} { ${c} }`;
+      default:
+        return `@bottom-${side} { ${c} }`;
+    }
+  };
+  const none = "content: none;";
   return `
 @page {
   size: ${trim.w}mm ${trim.h}mm;
@@ -29,23 +152,18 @@ export function interiorCss(book: Book, l: LayoutDesign): string {
 @page :left {
   margin-left: ${l.marginOuter}mm; margin-right: ${l.marginInner}mm;
   ${heads.left}
-  @bottom-left { content: counter(page); font: ${small}; }
+  ${folio("left")}
 }
 @page :right {
   margin-left: ${l.marginInner}mm; margin-right: ${l.marginOuter}mm;
   ${heads.right}
-  @bottom-right { content: counter(page); font: ${small}; }
+  ${folio("right")}
 }
-/* Páginas iniciais e aberturas de capítulo: sem cabeçalho nem número. */
-@page front { @top-center { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
-@page opener:first { @top-center { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+/* Páginas iniciais e aberturas de capítulo: sem cabeço nem número. */
+@page front { @top-center { ${none} } @top-left { ${none} } @top-right { ${none} } @bottom-left { ${none} } @bottom-right { ${none} } @bottom-center { ${none} } }
+@page opener:first { @top-center { ${none} } @top-left { ${none} } @top-right { ${none} } @bottom-left { ${none} } @bottom-right { ${none} } @bottom-center { ${none} } }
 html { color: #111; background: #fff; }
-body { margin: 0; font: ${l.size}pt/${l.leading} ${font}; text-align: justify; hyphens: auto; font-variant-numeric: oldstyle-nums; }
-p { margin: 0; text-indent: 1.4em; orphans: 2; widows: 2; }
-p.first, p.sep, .title-page p, .credits p, .ch-label { text-indent: 0; }
-p.sep { text-align: center; margin: 1.1em 0; font-size: 0; }
-p.sep::after { content: ${q(l.ornament || "* * *")}; font-size: ${l.size * 1.15}pt; letter-spacing: ${l.ornament.length > 2 ? ".4em" : "0"}; }
-h2, h3, h4, h5 { font-family: ${font}; font-weight: 500; text-align: center; break-after: avoid; }
+body { margin: 0; ${bodyCss(l)} }
 .title-page, .credits, .toc { page: front; }
 .title-page { break-after: page; text-align: center; padding-top: 28%; }
 .title-page h1 { font-size: 2.1em; font-weight: 500; margin: 0 0 1.2em; letter-spacing: .02em; }
@@ -60,20 +178,6 @@ h2, h3, h4, h5 { font-family: ${font}; font-weight: 500; text-align: center; bre
 .toc li { margin: .45em 0; }
 .toc a { color: inherit; text-decoration: none; }
 .chapter { page: opener; break-before: ${l.chapterOnRight ? "right" : "page"}; }
-.chapter > header { margin: 22% 0 2.6em; text-align: center; }
-.chapter > header h2 { margin: 0; font-size: 1.55em; font-weight: 500; }
-.ch-label { margin: 0 0 .7em; font-size: .78em; letter-spacing: .25em; text-transform: uppercase; }
-${
-  l.dropCap
-    ? `.chapter > p.first:not(.dialogue):first-of-type::first-letter { float: left; font-size: ${l.leading * 2.15}em; line-height: .82; padding: .06em .08em 0 0; font-weight: 500; }
-.chapter > p.first:not(.dialogue):first-of-type::first-line { font-variant: small-caps; letter-spacing: .04em; }`
-    : ""
-}
-h3.scene { margin: 1.6em 0 .8em; font-size: 1.05em; }
-h3, h4, h5 { font-size: 1em; margin: 1.2em 0 .6em; }
-blockquote { margin: .8em 1.6em; font-style: italic; }
-ul, ol { margin: .6em 0 .6em 1.5em; padding: 0; }
-figure { margin: 1.2em 0; text-align: center; break-inside: avoid; }
-figure img { max-width: 100%; max-height: ${Math.round((trim.h - l.marginTop - l.marginBottom) * 0.8)}mm; }
+${typographyCss(l)}
 `;
 }

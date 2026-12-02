@@ -894,6 +894,16 @@ flowchart LR
   lateral, carregado sob demanda com `lazy`), não mais uma aba das Configurações. `cssString` mora em
   `export/cssString.ts` para não haver ciclo de importação entre `export/html.ts` e
   `book/interior.ts`.
+- **`book/interior.ts`**: `typographyCss(layout, prefixo)` é o CSS do texto (parágrafos, recuo,
+  espaço, viúvas/órfãs, ornamento, abertura de capítulo com contador `talia-ch` e
+  `@counter-style talia-extenso`, capitular, versalete, imagens), igual para a impressão
+  (`interiorCss`, que soma `@page`, cabeços e fólio pela posição escolhida) e para a tela (`miniCss`,
+  com o prefixo `.mb-flow `). Os campos novos do `LayoutDesign` (`align`, `hyphenate`, `indent`,
+  `paraSpace`, `widows`, `sceneSpace`, `chapterSink`, `chapterLabel`, `chapterNumber`,
+  `chapterTitleSize`, `chapterTitleCase`, `dropLines`, `smallCapsLead`, `folio`, `heads`) são
+  conferidos em `sanitizeDesign`. A prévia "Miolo paginado" (`ui/InteriorSpreads.tsx`) lê o texto
+  uma vez e só troca o CSS a cada ajuste (`withLayout`), paginando com `paginate`/`PageView`; cada
+  capítulo vem num `div` com `counter-reset` para o número sair certo mesmo desenhado sozinho.
 - **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte). Leva as
   imagens (endereços `blob:` de `bookImageUrl`, em `export/book.ts`, os mesmos das prévias de
   Diagramação e Exportação) e as pré-carrega antes de paginar.

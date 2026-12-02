@@ -898,9 +898,12 @@ No alto da prévia:
   viram o livro para aquele lado; **Girar** faz ele rodar sozinho;
 - **Capa aberta** — a capa inteira como vai para a gráfica: (orelha), quarta capa, lombada,
   capa, (orelha), com a borda de sangria de 3 mm e marquinhas das dobras;
-- **Página do miolo** — o primeiro capítulo com a diagramação escolhida (sem a paginação real),
-  já com as imagens anexadas no lugar delas no texto. As imagens também entram no livro 3D da tela
-  inicial, na prévia da Exportação e nos arquivos exportados.
+- **Miolo paginado** — o livro inteiro paginado de verdade, em páginas duplas (verso à esquerda,
+  frente à direita): folha de rosto, créditos, sumário, aberturas de capítulo, cabeços, números de
+  página e imagens anexadas, com o projeto gráfico atual. Use as setas, a barra ou **Ir para o
+  capítulo…**; o contador mostra as páginas à vista e o total. Cada ajuste no Miolo refaz a
+  paginação na hora. As imagens também entram no livro 3D da tela inicial, na prévia da Exportação
+  e nos arquivos exportados.
 
 #### Aba Capa
 
@@ -950,15 +953,35 @@ O texto da lombada é impresso de cima para baixo, com o nome do autor antes do 
 - margens, em milímetros: **de cima**, **de baixo**, **medianiz** (a margem do lado da costura)
   e **de fora**. As margens são espelhadas entre as páginas da esquerda e da direita;
 - **Ornamento entre cenas** — ❦, ✦, ⁂, \* \* \*, ~ ou ◆ no lugar do separador de cena;
-- **Capitular** — a primeira letra do capítulo grande, ocupando várias linhas (e a primeira linha
-  em versalete);
-- **Cabeçalho** — título do livro no alto das páginas pares (esquerda) e autor nas ímpares
-  (direita), em itálico;
-- **Capítulo sempre começa na página da direita**;
-- **Voltar ao padrão** — restaura os valores do miolo.
+- **Capítulo sempre começa na página da direita**.
 
-Os números de página ficam no canto de fora, embaixo. Folha de rosto, créditos, sumário e páginas
-de abertura de capítulo ficam sem cabeçalho.
+**Texto** (os controles que as editoras usam na composição):
+
+- **Alinhamento** — justificado (o padrão dos livros) ou à esquerda;
+- **Recuo do parágrafo** (em "em", a largura da letra M; 0 = sem recuo) e **Espaço entre
+  parágrafos** (0 no romance; use um pouco em livros técnicos e de não ficção);
+- **Viúvas e órfãs** — quantas linhas de um parágrafo, no mínimo, ficam sozinhas no pé ou no alto
+  da página;
+- **Espaço do ornamento** — o respiro antes e depois do separador de cena;
+- **Divisão silábica** — hifenização no fim da linha (deixa o justificado mais uniforme).
+
+**Abertura de capítulo:**
+
+- **Rótulo** ("Capítulo", "Parte", ou vazio) e **Número**: 1, 2, 3 — I, II, III — um, dois, três —
+  ou sem número;
+- **Afundamento** — o espaço em branco antes do título, em % da altura da página;
+- **Tamanho do título** e **Título do capítulo** em caixa normal, CAIXA ALTA ou versalete;
+- **Capitular** — sem, de 2 ou de 3 linhas; **Primeira linha em versalete**.
+
+**Página:**
+
+- **Número da página (fólio)** — embaixo no canto de fora (padrão), embaixo no meio, em cima no
+  canto de fora, ou sem número;
+- **Cabeço (título corrente)** — autor nas páginas pares e título nas ímpares (padrão editorial
+  brasileiro), título nas duas, ou sem cabeço.
+
+**Voltar ao padrão** restaura todos os valores do miolo. Folha de rosto, créditos, sumário e
+páginas de abertura de capítulo ficam sem cabeço nem número.
 
 #### Arquivos para a gráfica e as lojas
 
