@@ -31,11 +31,11 @@ import { Icon } from "./Icon";
 type Tab = "capa" | "quarta" | "lombada" | "miolo";
 type Preview = "3d" | "aberta" | "pagina";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "capa", label: "Capa" },
-  { id: "quarta", label: "Quarta capa" },
-  { id: "lombada", label: "Lombada e orelhas" },
-  { id: "miolo", label: "Miolo" },
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: "capa", label: "Capa", icon: "image" },
+  { id: "quarta", label: "Quarta capa", icon: "file" },
+  { id: "lombada", label: "Lombada e orelhas", icon: "book" },
+  { id: "miolo", label: "Miolo", icon: "type" },
 ];
 
 const ORNAMENTS = ["❦", "✦", "⁂", "* * *", "~", "◆"];
@@ -220,7 +220,8 @@ export function BookDesignView({ session }: { session: Session }) {
                 else if (preview === "pagina") setPreview("3d");
               }}
             >
-              {t.label}
+              <Icon name={t.icon} size={16} />
+              <span>{t.label}</span>
             </button>
           ))}
         </div>
@@ -228,22 +229,24 @@ export function BookDesignView({ session }: { session: Session }) {
         <div className="design-fields">
           {tab === "capa" && (
             <>
-              <Field label="Título" hint="Vem do nome do projeto.">
-                <input value={project.title} readOnly />
-              </Field>
-              <Field label="Subtítulo">
-                <input
-                  value={cover.subtitle}
-                  onChange={(e) => setCover({ subtitle: e.target.value })}
-                />
-              </Field>
-              <Field label="Autor">
-                <input
-                  value={author}
-                  placeholder="Seu nome ou pseudônimo"
-                  onChange={(e) => setAuthor(e.target.value)}
-                />
-              </Field>
+              <Group title="Título e autor" hint="O que aparece escrito na capa">
+                <Field label="Título" hint="Vem do nome do projeto.">
+                  <input value={project.title} readOnly />
+                </Field>
+                <Field label="Subtítulo">
+                  <input
+                    value={cover.subtitle}
+                    onChange={(e) => setCover({ subtitle: e.target.value })}
+                  />
+                </Field>
+                <Field label="Autor">
+                  <input
+                    value={author}
+                    placeholder="Seu nome ou pseudônimo"
+                    onChange={(e) => setAuthor(e.target.value)}
+                  />
+                </Field>
+              </Group>
               <details
                 className="design-art"
                 open={!!(cover.frontArt || cover.backArt || cover.spineArt)}
@@ -277,412 +280,432 @@ export function BookDesignView({ session }: { session: Session }) {
                   />
                 ))}
               </details>
-              <ImagePicker
-                trim={layout.trim}
-                label="Imagem da capa"
-                value={cover.image}
-                images={imageFiles}
-                onChange={(image) => setCover({ image })}
-                onUpload={async (file) => {
-                  const [added] = await addAttachments([file]);
-                  if (added) setCover({ image: added.src });
-                }}
-              />
-              {cover.image && (
-                <Field label={`Escurecer a imagem: ${Math.round(cover.shade * 100)}%`}>
-                  <input
-                    type="range"
-                    min={0}
-                    max={0.8}
-                    step={0.05}
-                    value={cover.shade}
-                    onChange={(e) => setCover({ shade: Number(e.target.value) })}
+              <Group title="Imagem" hint="Foto ou ilustração da capa">
+                <ImagePicker
+                  trim={layout.trim}
+                  label="Imagem da capa"
+                  value={cover.image}
+                  images={imageFiles}
+                  onChange={(image) => setCover({ image })}
+                  onUpload={async (file) => {
+                    const [added] = await addAttachments([file]);
+                    if (added) setCover({ image: added.src });
+                  }}
+                />
+                {cover.image && (
+                  <Field label={`Escurecer a imagem: ${Math.round(cover.shade * 100)}%`}>
+                    <input
+                      type="range"
+                      min={0}
+                      max={0.8}
+                      step={0.05}
+                      value={cover.shade}
+                      onChange={(e) => setCover({ shade: Number(e.target.value) })}
+                    />
+                  </Field>
+                )}
+              </Group>
+              <Group title="Cores e tipografia" hint="Fundo, texto, destaque, fonte e posição">
+                <div className="design-row two">
+                  <Color
+                    label="Fundo"
+                    value={cover.background}
+                    onChange={(background) => setCover({ background })}
+                  />
+                  <Color
+                    label="Degradê"
+                    value={cover.background2}
+                    optional
+                    onChange={(background2) => setCover({ background2 })}
+                  />
+                  <Color
+                    label="Texto"
+                    value={cover.textColor}
+                    onChange={(textColor) => setCover({ textColor })}
+                  />
+                  <Color
+                    label="Cor de destaque"
+                    value={cover.accent}
+                    onChange={(accent) => setCover({ accent })}
+                  />
+                </div>
+                <Field label="Fonte do título">
+                  <FontSelect
+                    value={cover.titleFont}
+                    onChange={(titleFont) => setCover({ titleFont })}
                   />
                 </Field>
-              )}
-              <div className="design-row">
-                <Color
-                  label="Fundo"
-                  value={cover.background}
-                  onChange={(background) => setCover({ background })}
-                />
-                <Color
-                  label="Degradê"
-                  value={cover.background2}
-                  optional
-                  onChange={(background2) => setCover({ background2 })}
-                />
-                <Color
-                  label="Texto"
-                  value={cover.textColor}
-                  onChange={(textColor) => setCover({ textColor })}
-                />
-                <Color
-                  label="Cor de destaque"
-                  value={cover.accent}
-                  onChange={(accent) => setCover({ accent })}
-                />
-              </div>
-              <Field label="Fonte do título">
-                <FontSelect
-                  value={cover.titleFont}
-                  onChange={(titleFont) => setCover({ titleFont })}
-                />
-              </Field>
-              <Field label="Posição do título" group>
-                <div className="segmented wide" role="radiogroup">
-                  {(
-                    [
-                      ["top", "Em cima"],
-                      ["center", "No meio"],
-                      ["bottom", "Embaixo"],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={cover.placement === id}
-                      onClick={() => setCover({ placement: id })}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </Field>
+                <Field label="Posição do título" group>
+                  <div className="segmented wide" role="radiogroup">
+                    {(
+                      [
+                        ["top", "Em cima"],
+                        ["center", "No meio"],
+                        ["bottom", "Embaixo"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={cover.placement === id}
+                        onClick={() => setCover({ placement: id })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+              </Group>
             </>
           )}
 
           {tab === "quarta" && (
             <>
-              <Field
-                label="Frase de destaque"
-                hint="Uma linha que chama a atenção, no alto da quarta capa."
-              >
-                <input
-                  value={cover.tagline}
-                  onChange={(e) => setCover({ tagline: e.target.value })}
+              <Group title="Textos" hint="Frase de destaque, sinopse e sobre o autor">
+                <Field
+                  label="Frase de destaque"
+                  hint="Uma linha que chama a atenção, no alto da quarta capa."
+                >
+                  <input
+                    value={cover.tagline}
+                    onChange={(e) => setCover({ tagline: e.target.value })}
+                  />
+                </Field>
+                <Field
+                  label="Sinopse"
+                  hint="Entre 100 e 200 palavras costuma caber bem. Com orelhas, ela vai também na orelha da frente."
+                >
+                  <textarea
+                    rows={9}
+                    value={cover.synopsis}
+                    onChange={(e) => setCover({ synopsis: e.target.value })}
+                  />
+                </Field>
+                <Field
+                  label="Sobre o autor"
+                  hint={cover.flaps ? "Vai na orelha de trás." : "Vai embaixo da sinopse."}
+                >
+                  <textarea
+                    rows={4}
+                    value={cover.authorBio}
+                    onChange={(e) => setCover({ authorBio: e.target.value })}
+                  />
+                </Field>
+              </Group>
+              <Group title="Imagem e código de barras">
+                <ImagePicker
+                  trim={layout.trim}
+                  label="Imagem de fundo da quarta capa"
+                  value={cover.backImage}
+                  images={imageFiles}
+                  onChange={(backImage) => setCover({ backImage })}
+                  onUpload={async (file) => {
+                    const [added] = await addAttachments([file]);
+                    if (added) setCover({ backImage: added.src });
+                  }}
                 />
-              </Field>
-              <Field
-                label="Sinopse"
-                hint="Entre 100 e 200 palavras costuma caber bem. Com orelhas, ela vai também na orelha da frente."
-              >
-                <textarea
-                  rows={9}
-                  value={cover.synopsis}
-                  onChange={(e) => setCover({ synopsis: e.target.value })}
+                <Check
+                  label="Reservar espaço para o código de barras (ISBN)"
+                  checked={cover.barcode}
+                  onChange={(barcode) => setCover({ barcode })}
                 />
-              </Field>
-              <Field
-                label="Sobre o autor"
-                hint={cover.flaps ? "Vai na orelha de trás." : "Vai embaixo da sinopse."}
-              >
-                <textarea
-                  rows={4}
-                  value={cover.authorBio}
-                  onChange={(e) => setCover({ authorBio: e.target.value })}
-                />
-              </Field>
-              <ImagePicker
-                trim={layout.trim}
-                label="Imagem de fundo da quarta capa"
-                value={cover.backImage}
-                images={imageFiles}
-                onChange={(backImage) => setCover({ backImage })}
-                onUpload={async (file) => {
-                  const [added] = await addAttachments([file]);
-                  if (added) setCover({ backImage: added.src });
-                }}
-              />
-              <Check
-                label="Reservar espaço para o código de barras (ISBN)"
-                checked={cover.barcode}
-                onChange={(barcode) => setCover({ barcode })}
-              />
+              </Group>
             </>
           )}
 
           {tab === "lombada" && (
             <>
-              <Field label="Papel do miolo">
-                <select
-                  className="tool-select"
-                  value={layout.paper}
-                  onChange={(e) => setLayout({ paper: e.target.value as LayoutDesign["paper"] })}
+              <Group title="Lombada e orelhas" hint="Papel, número de páginas e orelhas">
+                <Field label="Papel do miolo">
+                  <select
+                    className="tool-select"
+                    value={layout.paper}
+                    onChange={(e) => setLayout({ paper: e.target.value as LayoutDesign["paper"] })}
+                  >
+                    {Object.entries(PAPER).map(([id, p]) => (
+                      <option key={id} value={id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field
+                  label="Número de páginas"
+                  hint={`Estimativa pelo texto (${formatCount(words)} palavras): ${estimatePages(layout, words, project.chapters.length)} páginas. Depois de gerar o PDF do miolo, coloque aqui o número real.`}
                 >
-                  {Object.entries(PAPER).map(([id, p]) => (
-                    <option key={id} value={id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field
-                label="Número de páginas"
-                hint={`Estimativa pelo texto (${formatCount(words)} palavras): ${estimatePages(layout, words, project.chapters.length)} páginas. Depois de gerar o PDF do miolo, coloque aqui o número real.`}
-              >
-                <input
-                  type="number"
-                  min={0}
-                  step={2}
-                  value={layout.pages || ""}
-                  placeholder={`${estimatePages(layout, words, project.chapters.length)} (estimado)`}
-                  onChange={(e) => setLayout({ pages: Number(e.target.value) || 0 })}
-                />
-              </Field>
-              <p className="design-measure">
-                Lombada: <b>{spine.toLocaleString("pt-BR")} mm</b>
-                {spine < 6 && " — fina demais para ter texto"}
-                <br />
-                Capa aberta (com 3 mm de sangria):{" "}
-                <b>
-                  {coverSpread(design, pages).width.toLocaleString("pt-BR", {
-                    maximumFractionDigits: 1,
-                  })}{" "}
-                  × {coverSpread(design, pages).height} mm
-                </b>
-              </p>
-              <Check
-                label="Orelhas"
-                checked={cover.flaps}
-                onChange={(flaps) => setCover({ flaps })}
-              />
-              {cover.flaps && (
-                <Field label="Largura de cada orelha (mm)">
                   <input
                     type="number"
-                    min={40}
-                    max={120}
-                    value={cover.flapWidth}
-                    onChange={(e) => setCover({ flapWidth: Number(e.target.value) || 80 })}
+                    min={0}
+                    step={2}
+                    value={layout.pages || ""}
+                    placeholder={`${estimatePages(layout, words, project.chapters.length)} (estimado)`}
+                    onChange={(e) => setLayout({ pages: Number(e.target.value) || 0 })}
                   />
                 </Field>
-              )}
+                <p className="design-measure">
+                  Lombada: <b>{spine.toLocaleString("pt-BR")} mm</b>
+                  {spine < 6 && " — fina demais para ter texto"}
+                  <br />
+                  Capa aberta (com 3 mm de sangria):{" "}
+                  <b>
+                    {coverSpread(design, pages).width.toLocaleString("pt-BR", {
+                      maximumFractionDigits: 1,
+                    })}{" "}
+                    × {coverSpread(design, pages).height} mm
+                  </b>
+                </p>
+                <Check
+                  label="Orelhas"
+                  checked={cover.flaps}
+                  onChange={(flaps) => setCover({ flaps })}
+                />
+                {cover.flaps && (
+                  <Field label="Largura de cada orelha (mm)">
+                    <input
+                      type="number"
+                      min={40}
+                      max={120}
+                      value={cover.flapWidth}
+                      onChange={(e) => setCover({ flapWidth: Number(e.target.value) || 80 })}
+                    />
+                  </Field>
+                )}
+              </Group>
             </>
           )}
 
           {tab === "miolo" && (
             <>
-              <Field label="Tamanho do livro">
-                <select
-                  className="tool-select"
-                  value={layout.trim}
-                  onChange={(e) => setLayout({ trim: e.target.value as LayoutDesign["trim"] })}
-                >
-                  {Object.entries(TRIM).map(([id, t]) => (
-                    <option key={id} value={id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Fonte do texto">
-                <FontSelect value={layout.font} onChange={(font) => setLayout({ font })} />
-              </Field>
-              <div className="design-row">
-                <Num
-                  label="Corpo (pt)"
-                  value={layout.size}
-                  step={0.5}
-                  onChange={(size) => setLayout({ size })}
-                />
-                <Num
-                  label="Entrelinha (× corpo)"
-                  value={layout.leading}
-                  step={0.05}
-                  onChange={(leading) => setLayout({ leading })}
-                />
-              </div>
-              <div className="design-row">
-                <Num
-                  label="Margem superior"
-                  value={layout.marginTop}
-                  onChange={(marginTop) => setLayout({ marginTop })}
-                />
-                <Num
-                  label="Margem inferior"
-                  value={layout.marginBottom}
-                  onChange={(marginBottom) => setLayout({ marginBottom })}
-                />
-                <Num
-                  label="Medianiz (margem interna)"
-                  value={layout.marginInner}
-                  onChange={(marginInner) => setLayout({ marginInner })}
-                />
-                <Num
-                  label="Margem externa"
-                  value={layout.marginOuter}
-                  onChange={(marginOuter) => setLayout({ marginOuter })}
-                />
-              </div>
-              <Field label="Ornamento entre cenas" group>
-                <div className="segmented wide ornaments" role="radiogroup">
-                  {ORNAMENTS.map((o) => (
-                    <button
-                      key={o}
-                      type="button"
-                      role="radio"
-                      aria-checked={layout.ornament === o}
-                      onClick={() => setLayout({ ornament: o })}
-                    >
-                      {o}
-                    </button>
-                  ))}
-                </div>
-              </Field>
-              <Check
-                label="Capítulo sempre começa na página da direita"
-                checked={layout.chapterOnRight}
-                onChange={(chapterOnRight) => setLayout({ chapterOnRight })}
-              />
-
-              <h4 className="design-sub">Texto</h4>
-              <Field label="Alinhamento" group>
-                <Seg
-                  value={layout.align}
-                  options={[
-                    ["justify", "Justificado"],
-                    ["left", "À esquerda"],
-                  ]}
-                  onChange={(align) => setLayout({ align })}
-                />
-              </Field>
-              <div className="design-row">
-                <Num
-                  label="Recuo do parágrafo (em)"
-                  value={layout.indent}
-                  step={0.1}
-                  onChange={(indent) => setLayout({ indent })}
-                />
-                <Num
-                  label="Espaço entre parágrafos (em)"
-                  value={layout.paraSpace}
-                  step={0.1}
-                  onChange={(paraSpace) => setLayout({ paraSpace })}
-                />
-                <Num
-                  label="Viúvas e órfãs (linhas)"
-                  value={layout.widows}
-                  onChange={(widows) => setLayout({ widows: Math.max(1, Math.min(5, widows)) })}
-                />
-                <Num
-                  label="Espaço do ornamento (em)"
-                  value={layout.sceneSpace}
-                  step={0.1}
-                  onChange={(sceneSpace) => setLayout({ sceneSpace })}
-                />
-              </div>
-              <Check
-                label="Divisão silábica no fim da linha (hifenização)"
-                checked={layout.hyphenate}
-                onChange={(hyphenate) => setLayout({ hyphenate })}
-              />
-
-              <h4 className="design-sub">Abertura de capítulo</h4>
-              <div className="design-row">
-                <Field label="Rótulo">
-                  <input
-                    className="text-input"
-                    value={layout.chapterLabel}
-                    placeholder="(sem rótulo)"
-                    maxLength={30}
-                    onChange={(e) => setLayout({ chapterLabel: e.target.value })}
-                  />
-                </Field>
-                <Field label="Número">
+              <Group title="Formato e fonte" hint="Tamanho do livro, fonte, corpo e entrelinha">
+                <Field label="Tamanho do livro">
                   <select
                     className="tool-select"
-                    value={layout.chapterNumber}
-                    onChange={(e) =>
-                      setLayout({ chapterNumber: e.target.value as LayoutDesign["chapterNumber"] })
-                    }
+                    value={layout.trim}
+                    onChange={(e) => setLayout({ trim: e.target.value as LayoutDesign["trim"] })}
                   >
-                    <option value="arabic">1, 2, 3</option>
-                    <option value="roman">I, II, III</option>
-                    <option value="words">um, dois, três</option>
-                    <option value="none">sem número</option>
+                    {Object.entries(TRIM).map(([id, t]) => (
+                      <option key={id} value={id}>
+                        {t.label}
+                      </option>
+                    ))}
                   </select>
                 </Field>
-              </div>
-              <div className="design-row">
-                <Num
-                  label="Afundamento (% da página)"
-                  value={layout.chapterSink}
-                  onChange={(chapterSink) => setLayout({ chapterSink: Math.min(60, chapterSink) })}
+                <Field label="Fonte do texto">
+                  <FontSelect value={layout.font} onChange={(font) => setLayout({ font })} />
+                </Field>
+                <div className="design-row">
+                  <Num
+                    label="Corpo (pt)"
+                    value={layout.size}
+                    step={0.5}
+                    onChange={(size) => setLayout({ size })}
+                  />
+                  <Num
+                    label="Entrelinha (× corpo)"
+                    value={layout.leading}
+                    step={0.05}
+                    onChange={(leading) => setLayout({ leading })}
+                  />
+                </div>
+              </Group>
+              <Group title="Margens" hint="Espelhadas: a medianiz fica do lado da costura">
+                <div className="design-row two">
+                  <Num
+                    label="Superior"
+                    value={layout.marginTop}
+                    onChange={(marginTop) => setLayout({ marginTop })}
+                  />
+                  <Num
+                    label="Inferior"
+                    value={layout.marginBottom}
+                    onChange={(marginBottom) => setLayout({ marginBottom })}
+                  />
+                  <Num
+                    label="Medianiz"
+                    value={layout.marginInner}
+                    onChange={(marginInner) => setLayout({ marginInner })}
+                  />
+                  <Num
+                    label="Externa"
+                    value={layout.marginOuter}
+                    onChange={(marginOuter) => setLayout({ marginOuter })}
+                  />
+                </div>
+              </Group>
+              <Group title="Cenas e capítulos" hint="Ornamento e página de abertura">
+                <Field label="Ornamento entre cenas" group>
+                  <div className="segmented wide ornaments" role="radiogroup">
+                    {ORNAMENTS.map((o) => (
+                      <button
+                        key={o}
+                        type="button"
+                        role="radio"
+                        aria-checked={layout.ornament === o}
+                        onClick={() => setLayout({ ornament: o })}
+                      >
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+                <Check
+                  label="Capítulo sempre começa na página da direita"
+                  checked={layout.chapterOnRight}
+                  onChange={(chapterOnRight) => setLayout({ chapterOnRight })}
                 />
-                <Num
-                  label="Tamanho do título (× corpo)"
-                  value={layout.chapterTitleSize}
-                  step={0.05}
-                  onChange={(chapterTitleSize) => setLayout({ chapterTitleSize })}
+              </Group>
+              <Group title="Texto" hint="Alinhamento, recuo, espaços e hifenização">
+                <Field label="Alinhamento" group>
+                  <Seg
+                    value={layout.align}
+                    options={[
+                      ["justify", "Justificado"],
+                      ["left", "À esquerda"],
+                    ]}
+                    onChange={(align) => setLayout({ align })}
+                  />
+                </Field>
+                <div className="design-row">
+                  <Num
+                    label="Recuo do parágrafo (em)"
+                    value={layout.indent}
+                    step={0.1}
+                    onChange={(indent) => setLayout({ indent })}
+                  />
+                  <Num
+                    label="Espaço entre parágrafos (em)"
+                    value={layout.paraSpace}
+                    step={0.1}
+                    onChange={(paraSpace) => setLayout({ paraSpace })}
+                  />
+                  <Num
+                    label="Viúvas e órfãs (linhas)"
+                    value={layout.widows}
+                    onChange={(widows) => setLayout({ widows: Math.max(1, Math.min(5, widows)) })}
+                  />
+                  <Num
+                    label="Espaço do ornamento (em)"
+                    value={layout.sceneSpace}
+                    step={0.1}
+                    onChange={(sceneSpace) => setLayout({ sceneSpace })}
+                  />
+                </div>
+                <Check
+                  label="Divisão silábica no fim da linha (hifenização)"
+                  checked={layout.hyphenate}
+                  onChange={(hyphenate) => setLayout({ hyphenate })}
                 />
-              </div>
-              <Field label="Título do capítulo" group>
-                <Seg
-                  value={layout.chapterTitleCase}
-                  options={[
-                    ["normal", "Normal"],
-                    ["upper", "CAIXA ALTA"],
-                    ["smallcaps", "Versalete"],
-                  ]}
-                  onChange={(chapterTitleCase) => setLayout({ chapterTitleCase })}
+              </Group>
+              <Group title="Abertura de capítulo" hint="Rótulo, número, título e capitular">
+                <div className="design-row">
+                  <Field label="Rótulo">
+                    <input
+                      className="text-input"
+                      value={layout.chapterLabel}
+                      placeholder="(sem rótulo)"
+                      maxLength={30}
+                      onChange={(e) => setLayout({ chapterLabel: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Número">
+                    <select
+                      className="tool-select"
+                      value={layout.chapterNumber}
+                      onChange={(e) =>
+                        setLayout({
+                          chapterNumber: e.target.value as LayoutDesign["chapterNumber"],
+                        })
+                      }
+                    >
+                      <option value="arabic">1, 2, 3</option>
+                      <option value="roman">I, II, III</option>
+                      <option value="words">um, dois, três</option>
+                      <option value="none">sem número</option>
+                    </select>
+                  </Field>
+                </div>
+                <div className="design-row">
+                  <Num
+                    label="Afundamento (% da página)"
+                    value={layout.chapterSink}
+                    onChange={(chapterSink) =>
+                      setLayout({ chapterSink: Math.min(60, chapterSink) })
+                    }
+                  />
+                  <Num
+                    label="Tamanho do título (× corpo)"
+                    value={layout.chapterTitleSize}
+                    step={0.05}
+                    onChange={(chapterTitleSize) => setLayout({ chapterTitleSize })}
+                  />
+                </div>
+                <Field label="Título do capítulo" group>
+                  <Seg
+                    value={layout.chapterTitleCase}
+                    options={[
+                      ["normal", "Normal"],
+                      ["upper", "CAIXA ALTA"],
+                      ["smallcaps", "Versalete"],
+                    ]}
+                    onChange={(chapterTitleCase) => setLayout({ chapterTitleCase })}
+                  />
+                </Field>
+                <Field label="Capitular" group>
+                  <Seg
+                    value={layout.dropCap ? String(layout.dropLines) : "0"}
+                    options={[
+                      ["0", "Sem"],
+                      ["2", "2 linhas"],
+                      ["3", "3 linhas"],
+                    ]}
+                    onChange={(v) =>
+                      setLayout(
+                        v === "0" ? { dropCap: false } : { dropCap: true, dropLines: Number(v) },
+                      )
+                    }
+                  />
+                </Field>
+                <Check
+                  label="Primeira linha do capítulo em versalete"
+                  checked={layout.smallCapsLead}
+                  onChange={(smallCapsLead) => setLayout({ smallCapsLead })}
                 />
-              </Field>
-              <Field label="Capitular" group>
-                <Seg
-                  value={layout.dropCap ? String(layout.dropLines) : "0"}
-                  options={[
-                    ["0", "Sem"],
-                    ["2", "2 linhas"],
-                    ["3", "3 linhas"],
-                  ]}
-                  onChange={(v) =>
-                    setLayout(
-                      v === "0" ? { dropCap: false } : { dropCap: true, dropLines: Number(v) },
-                    )
-                  }
-                />
-              </Field>
-              <Check
-                label="Primeira linha do capítulo em versalete"
-                checked={layout.smallCapsLead}
-                onChange={(smallCapsLead) => setLayout({ smallCapsLead })}
-              />
-
-              <h4 className="design-sub">Página</h4>
-              <Field label="Número da página (fólio)">
-                <select
-                  className="tool-select"
-                  value={layout.folio}
-                  onChange={(e) => setLayout({ folio: e.target.value as LayoutDesign["folio"] })}
-                >
-                  <option value="outer-bottom">Embaixo, no canto de fora</option>
-                  <option value="center-bottom">Embaixo, no meio</option>
-                  <option value="outer-top">Em cima, no canto de fora</option>
-                  <option value="none">Sem número</option>
-                </select>
-              </Field>
-              <Field label="Cabeço (título corrente)">
-                <select
-                  className="tool-select"
-                  value={layout.runningHeads ? layout.heads : "none"}
-                  onChange={(e) =>
-                    setLayout(
-                      e.target.value === "none"
-                        ? { runningHeads: false }
-                        : { runningHeads: true, heads: e.target.value as LayoutDesign["heads"] },
-                    )
-                  }
-                >
-                  <option value="author-title">Autor nas pares, título nas ímpares</option>
-                  <option value="title-title">Título nas duas páginas</option>
-                  <option value="none">Sem cabeço</option>
-                </select>
-              </Field>
+              </Group>
+              <Group title="Página" hint="Número da página e cabeço">
+                <Field label="Número da página (fólio)">
+                  <select
+                    className="tool-select"
+                    value={layout.folio}
+                    onChange={(e) => setLayout({ folio: e.target.value as LayoutDesign["folio"] })}
+                  >
+                    <option value="outer-bottom">Embaixo, no canto de fora</option>
+                    <option value="center-bottom">Embaixo, no meio</option>
+                    <option value="outer-top">Em cima, no canto de fora</option>
+                    <option value="none">Sem número</option>
+                  </select>
+                </Field>
+                <Field label="Cabeço (título corrente)">
+                  <select
+                    className="tool-select"
+                    value={layout.runningHeads ? layout.heads : "none"}
+                    onChange={(e) =>
+                      setLayout(
+                        e.target.value === "none"
+                          ? { runningHeads: false }
+                          : { runningHeads: true, heads: e.target.value as LayoutDesign["heads"] },
+                      )
+                    }
+                  >
+                    <option value="author-title">Autor nas pares, título nas ímpares</option>
+                    <option value="title-title">Título nas duas páginas</option>
+                    <option value="none">Sem cabeço</option>
+                  </select>
+                </Field>
+              </Group>
               <button
                 type="button"
-                className="link-btn"
+                className="link-btn design-reset"
                 onClick={() => setDesign((d) => d && { ...d, layout: DEFAULT_DESIGN.layout })}
               >
                 Voltar ao padrão
@@ -845,6 +868,10 @@ function Check({
   );
 }
 
+/**
+ * Número com − e + dos lados e a unidade ao lado (tirada do fim do rótulo,
+ * entre parênteses: "Corpo (pt)" mostra "pt").
+ */
 function Num({
   label,
   value,
@@ -856,19 +883,54 @@ function Num({
   step?: number;
   onChange(v: number): void;
 }) {
+  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(label);
+  const name = m ? m[1]! : label;
+  const unit = m ? m[2]! : "mm";
+  const digits = String(step).split(".")[1]?.length ?? 0;
+  const bump = (d: number) => onChange(Math.max(0, +(value + d * step).toFixed(digits)));
   return (
-    <label className="design-field">
-      <span>{label}</span>
-      <input
-        type="number"
-        step={step}
-        value={value}
-        onChange={(e) => {
-          const v = Number(e.target.value);
-          if (e.target.value !== "" && v >= 0) onChange(v);
-        }}
-      />
-    </label>
+    <div className="design-field design-num">
+      <span>{name}</span>
+      <div className="num-box">
+        <button
+          type="button"
+          aria-label={`Diminuir ${name.toLowerCase()}`}
+          onClick={() => bump(-1)}
+        >
+          −
+        </button>
+        <input
+          type="number"
+          step={step}
+          value={value}
+          aria-label={name}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            if (e.target.value !== "" && v >= 0) onChange(v);
+          }}
+        />
+        <small aria-hidden="true">{unit.replace("× corpo", "×").replace("% da página", "%")}</small>
+        <button type="button" aria-label={`Aumentar ${name.toLowerCase()}`} onClick={() => bump(1)}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Seção recolhível do formulário (um cartão com título e descrição curta). */
+function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <details className="design-group" open>
+      <summary>
+        <span>
+          <b>{title}</b>
+          {hint && <small>{hint}</small>}
+        </span>
+        <Icon name="down" size={14} />
+      </summary>
+      <div className="design-group-body">{children}</div>
+    </details>
   );
 }
 

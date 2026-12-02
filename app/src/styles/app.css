@@ -1723,27 +1723,45 @@ p {
   border-right: 1px solid var(--line);
   background: var(--panel);
 }
+/* Abas da Diagramação: blocos com ícone e nome, lado a lado. */
 .design-tabs {
-  display: flex;
-  gap: 2px;
-  padding: 10px 10px 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 12px;
   border-bottom: 1px solid var(--line);
-  overflow-x: auto;
 }
 .design-tabs button {
-  flex: none;
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 62px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
+  font: 600 11.5px/1.15 var(--font-ui);
+  text-align: center;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+.design-tabs button:hover {
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 .design-tabs button[aria-selected="true"] {
   color: var(--fg);
-  border-bottom-color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel-2));
+}
+.design-tabs button[aria-selected="true"] svg {
+  color: var(--accent);
 }
 .design-fields {
   flex: 1;
@@ -1762,7 +1780,13 @@ p {
   color: var(--muted);
 }
 .design-field > span {
-  font-weight: 600;
+  font: 600 12px/1.25 var(--font-ui);
+  color: var(--muted);
+}
+.design-field select,
+.design-field .tool-select {
+  height: 36px;
+  border-radius: 10px;
 }
 .design-field input:not([type="range"]):not([type="checkbox"]),
 .design-field textarea {
@@ -1792,8 +1816,107 @@ p {
 }
 .design-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.design-row.two {
+  grid-template-columns: 1fr 1fr;
+}
+/* Seções do Miolo: cartões recolhíveis. */
+.design-group {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel-2) 55%, var(--panel));
+}
+.design-group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  padding: 12px 14px;
+  list-style: none;
+  cursor: pointer;
+}
+.design-group > summary::-webkit-details-marker {
+  display: none;
+}
+.design-group > summary span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.design-group > summary b {
+  font: 600 13.5px/1.2 var(--font-ui);
+  color: var(--fg);
+}
+.design-group > summary small {
+  font: 11.5px/1.3 var(--font-ui);
+  color: var(--muted);
+}
+.design-group > summary svg {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.design-group:not([open]) > summary svg {
+  transform: rotate(-90deg);
+}
+.design-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 14px 16px;
+}
+.design-reset {
+  align-self: center;
+}
+/* Número com − e + e a unidade. */
+.num-box {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  overflow: hidden;
+}
+.num-box:focus-within {
+  border-color: var(--accent);
+}
+.num-box button {
+  flex: none;
+  width: 30px;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.num-box button:hover {
+  color: var(--fg);
+  background: var(--panel-2);
+}
+.design-field .num-box input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0 2px !important;
+  border: 0 !important;
+  background: none !important;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+.num-box input::-webkit-outer-spin-button,
+.num-box input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.num-box small {
+  flex: none;
+  padding: 0 4px 0 3px;
+  font: 12px/1 var(--font-ui);
+  color: var(--muted);
 }
 .design-color {
   display: flex;
@@ -5885,9 +6008,10 @@ div.row-title {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px 12px;
-  border: 1px dashed var(--line);
-  border-radius: 10px;
+  padding: 12px 14px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 .design-art[open] {
   gap: 12px;

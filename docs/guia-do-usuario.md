@@ -945,6 +945,11 @@ No alto da prévia:
 
 O texto da lombada é impresso de cima para baixo, com o nome do autor antes do título, como pede a norma ABNT NBR 12225. Textos longos diminuem até caber.
 
+No alto do painel ficam as quatro abas (**Capa**, **Quarta capa**, **Lombada e orelhas**,
+**Miolo**), em blocos com ícone. Em cada aba, os ajustes vêm em cartões com título e uma descrição
+curta; clique no título do cartão para recolher ou abrir. Os números têm − e + dos lados e a
+unidade ao lado (mm, pt, em, %…); dá para digitar o valor também.
+
 #### Aba Miolo
 
 - **Tamanho do livro:** 14 × 21 cm (o mais comum), 16 × 23 cm, A5 (14,8 × 21 cm) ou A4;
