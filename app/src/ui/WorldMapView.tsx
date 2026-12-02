@@ -858,13 +858,28 @@ function WorldEditor({
       furniture: true,
     });
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
-    if (!blob) return;
-    const data = new Uint8Array(await blob.arrayBuffer());
-    await platform.saveFile(`${map.name || "Mapa"}.png`, data, {
-      name: "Imagem PNG",
-      extensions: ["png"],
-    });
+    if (blob) await savePng(blob, `${map.name || "Mapa"}.png`);
   };
+  async function savePng(blob: Blob, name: string) {
+    const platform = useApp.getState().platform;
+    if (!platform) return;
+    const data = new Uint8Array(await blob.arrayBuffer());
+    await platform.saveFile(name, data, { name: "Imagem PNG", extensions: ["png"] });
+  }
+  /** Lugares para a busca do globo: cidades, reinos, formações, lagos e marcadores. */
+  const globePlaces = useMemo(() => {
+    const out: { label: string; kind: string; x: number; y: number }[] = [];
+    for (const b of map.burgs) out.push({ label: b.name, kind: "Cidade", x: b.x, y: b.y });
+    map.states.forEach((st, k) => {
+      const l = vectors.labels[k];
+      if (l) out.push({ label: st.name, kind: "Reino", x: l.x, y: l.y });
+    });
+    for (const f of society.geography.features)
+      out.push({ label: f.name, kind: "Formação", x: f.x, y: f.y });
+    for (const l of vectors.lakeLabels) out.push({ label: l.name, kind: "Lago", x: l.x, y: l.y });
+    for (const m of society.markers) out.push({ label: m.name, kind: "Marcador", x: m.x, y: m.y });
+    return out;
+  }, [map.burgs, map.states, vectors, society]);
 
   /* ----- Edição ----- */
 
@@ -959,7 +974,10 @@ function WorldEditor({
     const c = map.cultures?.[derived.culture[cell]!];
     return c ? makeMarkovNamer(c.base, Date.now() & 0xffffff)() : makeNamer(Date.now())();
   };
+  /** Ponto vindo do globo (editar no 3D): substitui a posição do mouse no plano. */
+  const globePt = useRef<[number, number] | null>(null);
   const toMap = (e: { clientX: number; clientY: number }) => {
+    if (globePt.current) return globePt.current;
     const r = canvas.current!.getBoundingClientRect();
     // A longitude dá a volta: o x volta para dentro do planeta (0 a COLS).
     const x = (e.clientX - r.left - view.x) / view.s;
@@ -996,7 +1014,11 @@ function WorldEditor({
   const painting = useRef<{ h: Uint8Array; last: number; level: number } | null>(null);
 
   const onDown = (e: PointerEvent) => {
-    canvas.current!.setPointerCapture(e.pointerId);
+    try {
+      canvas.current!.setPointerCapture(e.pointerId);
+    } catch {
+      // (vindo do globo: o canvas plano está escondido)
+    }
     const [x, y] = toMap(e);
     if (tool === "mover") {
       const m = markerAt(x, y);
@@ -1287,6 +1309,21 @@ function WorldEditor({
             bakeRegion={bakeDetail}
             markers={society.markers}
             style={mode}
+            features={society.geography.features}
+            places={globePlaces}
+            editTool={tool === "mover" || tool === "rota" ? null : tool}
+            brush={painterTool ? brush : undefined}
+            onEdit={(phase, x, y, e) => {
+              globePt.current = [x, y];
+              try {
+                if (phase === "down") onDown(e);
+                else if (phase === "move") onMove(e);
+                else onUp(e);
+              } finally {
+                globePt.current = null;
+              }
+            }}
+            onExport={(png) => void savePng(png, `${map.name || "Mapa"} (globo).png`)}
             onHover={(x, y) => setHover(hoverText(x, y))}
             onPick={(x, y) => {
               const b = map.burgs.find((q) => q.x === x && q.y === y);
@@ -1358,7 +1395,7 @@ function WorldEditor({
           onPointerLeave={() => setHover("")}
           onWheel={onWheel}
         />
-        {!globe && tool === "terreno" && (
+        {!poles && tool === "terreno" && (
           <div className="wm-terrain" role="toolbar" aria-label="Editar terreno">
             <h3>Editar terreno</h3>
             <div className="wm-terrain-brushes" role="radiogroup" aria-label="Pincel">
@@ -1442,7 +1479,7 @@ function WorldEditor({
             </p>
           </div>
         )}
-        {!globe && (
+        {!poles && (
           <div
             className={"wm-tools" + (toolsOpen ? "" : " compact")}
             role="toolbar"

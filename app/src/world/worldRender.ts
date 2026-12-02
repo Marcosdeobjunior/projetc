@@ -860,6 +860,69 @@ export function cellsPath(
  * com meandros onde o terreno é plano. Nasce fino (ou na margem de um lago) e
  * termina na margem, sem entrar na água.
  */
+/**
+ * Campo de meandros: um desvio suave que depende só da posição. Todos os rios
+ * usam o mesmo campo, então um afluente continua encostado no rio principal
+ * na confluência. Mais forte na planície (onde os rios serpenteiam) e fraco
+ * nas serras (onde descem encaixados).
+ */
+function meanderAt(x: number, y: number, flat: number): [number, number] {
+  const amp = 0.3 + 0.5 * flat;
+  const dx =
+    (vnoise(x * 0.62 + 11.3, y * 0.62 + 3.1) - 0.5) * 1.5 +
+    (vnoise(x * 1.9 + 4.7, y * 1.9 + 17.2) - 0.5) * 0.55;
+  const dy =
+    (vnoise(x * 0.62 + 27.9, y * 0.62 + 8.4) - 0.5) * 1.5 +
+    (vnoise(x * 1.9 + 31.4, y * 1.9 + 9.6) - 0.5) * 0.55;
+  return [dx * amp, dy * amp];
+}
+
+/**
+ * O mesmo desvio do campo de meandros para qualquer ponto (rios, estradas que
+ * os cruzam e pontes): quem passa pelo mesmo lugar é deslocado igual, então as
+ * pontes continuam sobre o rio e as estradas sobre as pontes. Não leva o ponto
+ * para o mar.
+ */
+export function warpPoint(x: number, y: number, d: Derived, k = 1): [number, number] {
+  if (k <= 0) return [x, y];
+  const cx = Math.floor(x);
+  const cy = Math.max(0, Math.min(ROWS - 1, Math.floor(y)));
+  const c = cy * COLS + (((cx % COLS) + COLS) % COLS);
+  const flat = Math.max(0, 1 - Math.abs(d.eff[c]! - SEA) / 36);
+  let [mx, my] = meanderAt(x, y, flat);
+  for (let tries = 0; tries < 3; tries++) {
+    const qx = Math.floor(x + mx * k);
+    const qy = Math.max(0, Math.min(ROWS - 1, Math.floor(y + my * k)));
+    if (d.land[qy * COLS + (((qx % COLS) + COLS) % COLS)]) break;
+    mx *= 0.4;
+    my *= 0.4;
+  }
+  return [x + mx * k, y + my * k];
+}
+
+/** Curva de Catmull-Rom pelos pontos, com `n` pontos por trecho. */
+function catmull(pts: [number, number][], n: number): [number, number][] {
+  if (pts.length < 3) return pts;
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]!;
+    const p1 = pts[i]!;
+    const p2 = pts[i + 1]!;
+    const p3 = pts[Math.min(pts.length - 1, i + 2)]!;
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const f = (a: number, b: number, c: number, e: number) =>
+        0.5 *
+        (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - e) * t2 + (-a + 3 * b - 3 * c + e) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(pts[pts.length - 1]!);
+  return out;
+}
+
 function riverPieces(r: Derived["rivers"][number], d: Derived) {
   const raw = unwrap([
     ...(r.source ? [[r.source[0], r.source[1]] as [number, number]] : []),
@@ -872,26 +935,34 @@ function riverPieces(r: Derived["rivers"][number], d: Derived) {
     const c = r.cells[Math.max(0, Math.min(r.cells.length - 1, k - off))]!;
     return d.flux[c]!;
   });
-  // Meandros: desvio lateral suave nos pontos do meio, maior na planície.
-  const pts = raw.map((p, k) => {
-    if (k === 0 || k === raw.length - 1) return p;
-    const [ax, ay] = raw[k - 1]!;
-    const [bx, by] = raw[k + 1]!;
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    const c = r.cells[Math.max(0, Math.min(r.cells.length - 1, k - off))]!;
-    const flat = Math.max(0, 1 - Math.abs(d.eff[c]! - SEA) / 40);
-    const m = Math.sin(c * 1.618 + k * 2.1) * 0.22 * flat;
-    return [p[0] - ((by - ay) / len) * m, p[1] + ((bx - ax) / len) * m] as [number, number];
+  // Curva suave pelos centros das células (nada de degraus de 45°) e, por cima,
+  // o campo de meandros. As pontas que tocam a água (nascente no lago, foz)
+  // ficam fixas, e o desvio diminui perto delas.
+  const SUB = 4;
+  const curve = catmull(raw, SUB);
+  const n = curve.length;
+  const fixedStart = r.source ? SUB * 1.5 : 0;
+  const fixedEnd = r.mouth ? SUB * 2 : 0;
+  const pts = curve.map((p, k) => {
+    const taper = Math.min(
+      1,
+      fixedStart ? k / fixedStart : 1,
+      fixedEnd ? (n - 1 - k) / fixedEnd : 1,
+    );
+    return warpPoint(p[0], p[1], d, taper);
   });
-  const smooth = chaikin(pts, 2);
+  const smooth = chaikin(pts, 1);
+  const perRaw = smooth.length / raw.length;
   const widthAt = (k: number) => {
-    const f = flow[Math.min(flow.length - 1, Math.round(k / 4))]!;
+    const f = flow[Math.min(flow.length - 1, Math.round(k / perRaw))]!;
     return Math.min(3.2, 0.25 + Math.sqrt(f / Math.max(1, d.riverMin)) * 0.75);
   };
-  // Trechos de ~8 pontos, que se encostam (o último ponto de um é o primeiro do outro).
+  // Trechos que se encostam (o último ponto de um é o primeiro do outro); a
+  // largura muda aos poucos de um trecho para o outro.
+  const STEP = 10;
   const pieces: { path: Path2D; width: number; butt: boolean }[] = [];
-  for (let s = 0; s < smooth.length - 1; s += 8) {
-    const e = Math.min(smooth.length - 1, s + 8);
+  for (let s = 0; s < smooth.length - 1; s += STEP) {
+    const e = Math.min(smooth.length - 1, s + STEP);
     const path = new Path2D();
     path.moveTo(smooth[s]![0], smooth[s]![1]);
     for (let k = s + 1; k <= e; k++) path.lineTo(smooth[k]![0], smooth[k]![1]);
@@ -899,7 +970,7 @@ function riverPieces(r: Derived["rivers"][number], d: Derived) {
     const butt = (e === smooth.length - 1 && !!r.mouth) || (s === 0 && !!r.source);
     pieces.push({ path, width: widthAt((s + e) / 2), butt });
   }
-  return { pieces, width: r.width };
+  return { pieces, width: r.width, points: smooth };
 }
 
 /** Só a linha da costa (rápida, para a prévia enquanto pinta). */
@@ -941,14 +1012,32 @@ export function buildVectors(map: WorldMap, d: Derived) {
     trilha: new Path2D(),
     maritima: new Path2D(),
   };
-  for (const r of d.roads) cellsPath(r.cells, roads[r.type]);
+  // Estradas seguem o mesmo campo dos rios (curvas naturais e pontes no lugar);
+  // as pontas (nas cidades) ficam onde estão.
+  for (const r of d.roads) {
+    const pts = catmull(
+      unwrap(
+        r.cells.map((c) => [(c % COLS) + 0.5, Math.floor(c / COLS) + 0.5] as [number, number]),
+      ),
+      3,
+    );
+    const n = pts.length;
+    const warped = pts.map((p, k) => warpPoint(p[0], p[1], d, Math.min(1, k / 4, (n - 1 - k) / 4)));
+    const path = roads[r.type];
+    path.moveTo(warped[0]![0], warped[0]![1]);
+    for (let k = 1; k < warped.length; k++) path.lineTo(warped[k]![0], warped[k]![1]);
+  }
   // Estradas geradas com nome e trajeto (para selecionar e escrever o nome).
   const namedRoads = d.roads
     .filter((r) => r.type !== "trilha")
     .map((r) => ({
       name: r.name,
       type: r.type,
-      points: unwrap(r.cells.map((c) => [(c % COLS) + 0.5, Math.floor(c / COLS) + 0.5])),
+      points: unwrap(
+        r.cells.map((c) => [(c % COLS) + 0.5, Math.floor(c / COLS) + 0.5] as [number, number]),
+      ).map((p, k, all) =>
+        warpPoint(p[0], p[1], d, Math.min(1, (k * 3) / 4, ((all.length - 1 - k) * 3) / 4)),
+      ),
     }));
   // Rotas desenhadas: caminho suave e o ponto do meio (para o nome).
   const routes = (map.routes ?? []).map((r, k) => {
@@ -1020,7 +1109,10 @@ export function buildVectors(map: WorldMap, d: Derived) {
     lakeLabels,
     roads,
     namedRoads,
-    bridges: d.bridges,
+    bridges: d.bridges.map((b) => {
+      const [x, y] = warpPoint(b.x, b.y, d);
+      return { ...b, x, y };
+    }),
     routes,
     labels,
   };

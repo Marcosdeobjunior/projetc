@@ -517,6 +517,18 @@ direções e bustrofédon).
   (`drawMarkerGlyph`, o mesmo do plano) e recebe o `style`. Terreno: pincéis `vulcao`, `ilha`,
   `rugosidade` e `erosao` (`erode`: deslizamento + escoamento que cava pela vazão) e
   `applyGlobal` (mar sobe/desce, erosão, mais detalhe, suavizar) em `world/terrain.ts`.
+- Globo (`ui/GlobeView.tsx`): o shader recebe uma terceira textura (`htex`, 2 px por grau: altura
+  interpolada, terra e luzes das cidades por população) e calcula normais pelo gradiente da
+  altura (Lambert, com limite para as encostas não ficarem pretas), reflexo do sol no mar,
+  nuvens por fBm 3D animadas (`time`, somem com o zoom por `cloudFade`), atmosfera e o modo dia e
+  noite (`night`, `sun` parado no planeta; luzes no lado escuro, crepúsculo). A camada 2D desenha
+  linhas de referência, nomes de estados, cidades, marcadores (com nome de perto), lagos e
+  formações com controle de sobreposição, e o pincel. Busca (`places`) com `flyTo` animado,
+  clique duplo para aproximar, exportação (`onExport`) e edição (`onEdit` chama os mesmos
+  `onDown/onMove/onUp` do plano, com `globePt` no lugar do mouse). O detalhe de perto é assado do
+  centro para fora e enviado à placa a cada 6 blocos. Rios (`riverPieces`): Catmull-Rom pelos
+  centros das células e o campo de meandros `warpPoint`/`meanderAt` (só da posição, então
+  afluentes, estradas e pontes, que usam o mesmo campo, continuam encostados).
 - Estilos de dados em `bakeBase`: `satelite` (cores naturais por bioma, rocha, neve e frio),
   `altitude` (faixas de altitude e batimetria), `temperatura` (`tempC`) e `chuva` (`moist`), sem a
   cor dos estados por cima; gelo marinho abaixo de −2 °C em satélite, biomas e relevo. Legenda em

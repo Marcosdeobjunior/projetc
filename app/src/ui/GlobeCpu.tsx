@@ -1,4 +1,5 @@
 import type { Marker } from "../world/society";
+import type { GeoFeature } from "../world/geography";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { COLS, ROWS, type Derived, type WorldMap } from "../world/worldgen";
 import type { buildVectors } from "../world/worldRender";
@@ -31,6 +32,17 @@ export interface GlobeProps {
   markers?: Marker[];
   /** Estilo do fundo (no satélite, costa e rios mais naturais). */
   style?: string;
+  /** Formações geográficas (nomes no globo). */
+  features?: GeoFeature[];
+  /** Lugares para a busca: nome, tipo e posição (células). */
+  places?: { label: string; kind: string; x: number; y: number }[];
+  /** Ferramenta de edição ativa (terreno, cidade, marcador, rota) e o raio do pincel. */
+  editTool?: string | null;
+  brush?: number;
+  /** Clique ou arraste com uma ferramenta de edição, num ponto do planeta (células). */
+  onEdit?(phase: "down" | "move" | "up", x: number, y: number, e: PointerEvent): void;
+  /** Imagem do globo pronta para salvar (PNG). */
+  onExport?(png: Blob): void;
   /** Clique num ponto do planeta (em células) ou numa cidade. */
   onPick(x: number, y: number): void;
   onHover(x: number | null, y: number | null): void;

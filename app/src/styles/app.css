@@ -12551,3 +12551,46 @@ tr:hover .lx-actions .icon-btn,
   flex-wrap: wrap;
   gap: 4px;
 }
+/* Globo: busca e aviso de edição */
+.globe-search {
+  position: absolute;
+  top: 60px;
+  right: 16px;
+  z-index: 3;
+  width: min(300px, calc(100% - 32px));
+}
+.globe-search input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(10, 16, 28, 0.72);
+  color: #eef3f8;
+  font: 13.5px var(--font-ui);
+  backdrop-filter: blur(6px);
+}
+.globe-search input::placeholder {
+  color: rgba(238, 243, 248, 0.55);
+}
+.globe-search input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.globe-edit-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  z-index: 3;
+  transform: translateX(-50%);
+  max-width: calc(100% - 140px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(10, 16, 28, 0.78);
+  color: #eef3f8;
+  font-size: 12.5px;
+  text-align: center;
+  pointer-events: none;
+}

@@ -1382,6 +1382,14 @@ inventados) e **estradas** entre elas.
   aproxima e **⟳** faz o planeta girar sozinho; nomes de reinos e cidades aparecem no lado
   visível, com luz, atmosfera e as linhas de latitude e longitude. Clicar numa cidade abre o
   **Editar povoado**; num reino, seleciona o reino. As ferramentas de edição ficam no modo Plano.
+- **No globo:** o relevo é iluminado de verdade, o mar brilha com o sol, há **nuvens** (☁, andam
+  devagar e somem ao aproximar) e atmosfera; **☾ Dia e noite** deixa o sol parado no planeta, com o
+  lado escuro e as **luzes das cidades** acesas (mais fortes nas maiores); **◎** mostra o equador,
+  os trópicos e os círculos polares com nome. Aparecem também os ícones dos marcadores (com nome de
+  perto), as formações e os lagos. **Ir até…** procura cidade, reino, formação, lago ou marcador e
+  gira o globo até lá; clique duplo aproxima no ponto; **⤓** exporta a imagem do globo. Dá para
+  **editar no globo**: com Terreno, Cidade ou Marcador ativos, clique e arraste para usar a
+  ferramenta (Shift + arrastar ou o botão direito giram o planeta).
 - **Navegar:** roda do mouse aproxima (no ponto do mouse), arrastar move; **+**, **−** e o botão
   de mapa inteiro ficam no canto. Embaixo à esquerda aparece o bioma, o estado e a altitude do
   ponto sob o mouse.
