@@ -494,6 +494,17 @@ direções e bustrofédon).
   continente gelado no sul e só uma ilha grande e ilhotas no norte. `options.size` (≥ 1) é o
   tamanho do planeta: `kmPerCell(map)` (111,32 km × tamanho) vale para a escala, as rotas e a área
   dos estados; a escala do mapa plano usa a latitude do meio da tela.
+- Formações geográficas (`world/geography.ts`, `deriveGeography`, chamado por `deriveSociety` e
+  guardado em cache por `Derived`, com nomes de um gerador próprio para não mexer nos nomes dos
+  marcadores): cordilheiras (componentes de altitude ≥ 0,42, nome inclinado pelo eixo principal),
+  planaltos e mesetas (topo plano; a meseta é pequena e de encostas a pique), geleiras e mantos de
+  gelo, desertos (biomas 1 e 2) com a causa (polar, costeiro de costa oeste fria, sombra de chuva
+  pelo vento predominante da faixa de latitude, subtropical, continental), ilhas, arquipélagos (3+
+  ilhas a menos de 10 células), penínsulas, cabos, falésias e istmos; baías, golfos, fiordes e
+  estreitos medidos por raios (quanto da volta encontra terra) e deltas nas fozes grandes em terra
+  plana. Vulcões (marcadores) só em arcos (pico de serra costeira com mar fundo perto) e pontos
+  quentes (ilhas pequenas longe dos continentes). `featureAt` dá a formação de cada célula (texto ao
+  passar o mouse); os nomes são desenhados por `drawWorld` na camada "geografia".
 - Estilos de dados em `bakeBase`: `satelite` (cores naturais por bioma, rocha, neve e frio),
   `altitude` (faixas de altitude e batimetria), `temperatura` (`tempC`) e `chuva` (`moist`), sem a
   cor dos estados por cima; gelo marinho abaixo de −2 °C em satélite, biomas e relevo. Legenda em

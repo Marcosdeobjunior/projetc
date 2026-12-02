@@ -8,6 +8,7 @@ import {
   type WorldMap,
   kmPerCell,
 } from "../world/worldgen";
+import { FEATURE_KINDS } from "../world/geography";
 import type { buildProvinceVectors, buildVectors } from "../world/worldRender";
 import { markerIcon, type Society } from "../world/society";
 
@@ -36,7 +37,7 @@ export interface DrawOptions {
   view: View;
   size: { w: number; h: number };
   layers: Record<"rios" | "estradas" | "fronteiras" | "estados" | "cidades" | "rotulos", boolean> &
-    Partial<Record<"provincias" | "marcadores", boolean>>;
+    Partial<Record<"provincias" | "marcadores" | "geografia", boolean>>;
   /** Províncias e marcadores (derivados do mapa). */
   society?: Society | null;
   provinceVectors?: ReturnType<typeof buildProvinceVectors> | null;
@@ -657,6 +658,61 @@ function drawCopy(
       ctx.fillStyle = T.state;
       ctx.fillText(text, sx, sy);
     });
+  }
+  if (layers.rotulos && layers.geografia !== false && o.society) {
+    // Formações geográficas: água em azul, terra em marrom; as grandes primeiro.
+    const feats = [...o.society.geography.features].sort((a, b) => b.size - a.size);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const f of feats) {
+      const span = Math.sqrt(f.size) * view.s;
+      const small =
+        f.kind === "cabo" ||
+        f.kind === "falesia" ||
+        f.kind === "istmo" ||
+        f.kind === "delta" ||
+        f.kind === "estreito" ||
+        f.kind === "baia" ||
+        f.kind === "fiorde";
+      if (small ? view.s < 5.5 || span < 10 : span < 26) continue;
+      const water = FEATURE_KINDS[f.kind].water;
+      const big =
+        f.kind === "cordilheira" ||
+        f.kind === "deserto" ||
+        f.kind === "golfo" ||
+        f.kind === "planalto";
+      const fs = big ? Math.max(10, Math.min(17, span * 0.12)) : 10.5;
+      const text =
+        big && f.kind !== "golfo" ? f.name.toUpperCase().split("").join("\u2009") : f.name;
+      ctx.font = `italic ${big ? 600 : 500} ${fs}px ${T.font}`;
+      const tw = ctx.measureText(text).width;
+      const [sx, sy] = toS(f.x, f.y);
+      if (f.angle) {
+        // Inclinado ao longo da cordilheira: confere a área pelo retângulo que o contém.
+        const c = Math.abs(Math.cos(f.angle));
+        const si = Math.abs(Math.sin(f.angle));
+        const bw = tw * c + fs * si;
+        const bh = tw * si + fs * c;
+        if (!free(sx - bw / 2, sy - bh / 2, bw, bh)) continue;
+        placed.push([sx - bw / 2, sy - bh / 2, sx + bw / 2, sy + bh / 2]);
+      } else {
+        if (!free(sx - tw / 2, sy - fs / 2, tw, fs)) continue;
+        placed.push([sx - tw / 2, sy - fs / 2, sx + tw / 2, sy + fs / 2]);
+      }
+      ctx.save();
+      ctx.translate(sx, sy);
+      // Texto sempre de pé (nunca de cabeça para baixo).
+      let a = f.angle;
+      if (a > Math.PI / 2) a -= Math.PI;
+      if (a < -Math.PI / 2) a += Math.PI;
+      if (a) ctx.rotate(a);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = T.halo;
+      ctx.strokeText(text, 0, 0);
+      ctx.fillStyle = water ? T.lake : f.kind === "deserto" ? "#8a5a1e" : T.text2;
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
   }
   if (layers.cidades) {
     // Rótulos que não se sobrepõem: capitais primeiro, depois as maiores.

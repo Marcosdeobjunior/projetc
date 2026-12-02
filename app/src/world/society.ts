@@ -1,5 +1,6 @@
 import { hashSeed, rng } from "./geom";
 import { makeMarkovNamer, NAME_BASES } from "./names";
+import { deriveGeography, type Geography } from "./geography";
 import {
   cellOf,
   COLS,
@@ -83,6 +84,8 @@ export interface Marker {
 }
 
 export interface Society {
+  /** Formações geográficas (cordilheiras, desertos, baías…) e vulcões. */
+  geography: Geography;
   province: Int16Array;
   provinces: Province[];
   religion: Int16Array;
@@ -193,6 +196,8 @@ const ERA_MARKERS: Record<"atual", Partial<Record<MarkerType, EraMarker>>> = {
   },
 };
 
+const geoCache = new WeakMap<Derived, Geography>();
+
 export function deriveSociety(map: WorldMap, d: Derived): Society {
   const era = eraOf(map);
   const n = COLS * ROWS;
@@ -211,6 +216,25 @@ export function deriveSociety(map: WorldMap, d: Derived): Society {
     }
     return f();
   };
+  // As formações só dependem do relevo e do clima: calculadas uma vez por mapa
+  // derivado (renomear estados ou mexer em cidades não refaz).
+  let geography = geoCache.get(d);
+  if (!geography) {
+    // Namer próprio: os nomes dos marcadores não mudam por causa das formações.
+    const gUsed = new Set<string>();
+    const gNamers = new Map<string, () => string>();
+    geography = deriveGeography(map, d, (cell, salt) => {
+      const base =
+        cults[d.culture[cell]!]?.base ?? NAME_BASES[(cell + salt) % NAME_BASES.length]!.id;
+      let f = gNamers.get(base);
+      if (!f) {
+        f = makeMarkovNamer(base, seed + hashSeed(base) + 0x9e3, gUsed);
+        gNamers.set(base, f);
+      }
+      return f();
+    });
+    geoCache.set(d, geography);
+  }
   const terrain = (j: number) => {
     const e = Math.max(0, (h[j]! - SEA) / 127);
     return 1 + (e > 0.45 ? 3 : e > 0.25 ? 1 : 0) + (d.flux[j]! >= d.riverMin ? 1.5 : 0);
@@ -398,22 +422,23 @@ export function deriveSociety(map: WorldMap, d: Derived): Society {
         (b) => Math.hypot(dCol(b % COLS, c % COLS), ((b / COLS) | 0) - ((c / COLS) | 0)) < r,
       );
 
-    // Vulcões: picos altos (o ponto mais alto da vizinhança).
-    const peaks = landCells
-      .filter((c) => e(c) > 0.62 && neighbours(c).every(([j]) => h[j]! <= h[c]!))
-      .sort(() => mr() - 0.5);
+    // Vulcões onde a geologia os põe: arcos junto a fossas e pontos quentes.
     const volcanoes: number[] = [];
-    for (const c of peaks) {
-      if (volcanoes.length >= quota(5) || !freeAt(c, 6)) continue;
+    for (const v of [...geography.volcanoes].sort(() => mr() - 0.5)) {
+      const c = v.cell;
+      if (volcanoes.length >= quota(9) || !freeAt(c, 6)) continue;
       volcanoes.push(c);
-      const active = mr() < 0.4;
+      const active = mr() < 0.45;
       add(
         "vulcao",
         c,
         `Monte ${nameAt(c, 1)}`,
-        active
-          ? `Vulcão ativo: a fumaça sobe do cume e a terra treme em volta; ninguém mora na encosta leste.`
-          : `Vulcão adormecido há séculos; a cratera guarda um lago verde e cinzas antigas.`,
+        (v.kind === "arco"
+          ? "Vulcão de arco: nasce onde a placa do fundo do mar mergulha sob o continente e derrete. "
+          : "Vulcão de ponto quente: uma pluma de magma do fundo da Terra furou o oceano e ergueu a ilha. ") +
+          (active
+            ? "Está ativo: a fumaça sobe do cume e a terra treme em volta."
+            : "Dorme há séculos; a cratera guarda um lago e cinzas antigas."),
       );
     }
     // Fontes termais perto dos vulcões.
@@ -637,7 +662,7 @@ export function deriveSociety(map: WorldMap, d: Derived): Society {
       legend: u.legend,
     });
 
-  return { province, provinces, religion, religions, markers: finalMarkers };
+  return { geography, province, provinces, religion, religions, markers: finalMarkers };
 }
 
 /** Ícone de um marcador (o próprio, ou o do tipo). */

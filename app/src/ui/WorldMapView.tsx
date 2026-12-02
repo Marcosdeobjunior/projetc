@@ -125,6 +125,7 @@ const LAYERS = [
   ["provincias", "Províncias"],
   ["cidades", "Cidades"],
   ["marcadores", "Marcadores"],
+  ["geografia", "Formações (baías, desertos…)"],
   ["rotulos", "Nomes"],
 ] as const;
 type Layer = (typeof LAYERS)[number][0];
@@ -373,6 +374,7 @@ function WorldEditor({
     rotulos: true,
     provincias: true,
     marcadores: true,
+    geografia: true,
   });
   const [brush, setBrush] = useState(8);
   const [brushKind, setBrushKind] = useState<BrushKind>("terra");
@@ -1048,6 +1050,11 @@ function WorldEditor({
       const m = society.markers.find((m) => Math.hypot(m.x - x, m.y - y) < r);
       if (m) return `${MARKER_TYPES[m.type].label}: ${m.name} — ${m.legend}`;
     }
+    // Formação geográfica sob o mouse: nome, tipo e como surgiu.
+    const gf = layers.geografia
+      ? society.geography.features[society.geography.featureAt[c]!]
+      : undefined;
+    if (gf) return `${gf.name} — ${gf.legend}`;
     const prov = society.provinces[society.province[c]!]?.name;
     const rel = society.religions[society.religion[c]!]?.name;
     const lake = derived.lake[c]! >= 0 ? derived.lakes[derived.lake[c]!] : undefined;
