@@ -12100,9 +12100,6 @@ tr:hover .lx-actions .icon-btn,
   border-color: var(--line);
   color: var(--accent);
 }
-.lx-start-sheet {
-  margin-top: 8px;
-}
 .lx-overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;

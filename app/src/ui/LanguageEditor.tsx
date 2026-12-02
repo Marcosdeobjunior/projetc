@@ -193,20 +193,6 @@ export function LanguageEditor({
           )}
         </header>
         <PresetPicker onPick={start} />
-        {!restart && (
-          <section className="lx-panel lx-start-sheet" aria-label="Ficha do idioma">
-            <header className="lx-panel-head">
-              <span className="lx-panel-icon" aria-hidden>
-                <Icon name="language" size={18} />
-              </span>
-              <div>
-                <h3>Ficha do idioma</h3>
-                <p>Dá para preencher a ficha antes de montar o idioma, ou só ela.</p>
-              </div>
-            </header>
-            {overview}
-          </section>
-        )}
       </section>
     );
   }
