@@ -1412,14 +1412,14 @@ inventados) e **estradas** entre elas.
   viagem** (a pé, a cavalo, de carroça e navio a vela; na época atual, a pé, de carro, de navio e de
   avião). Backspace desfaz o último ponto e Esc limpa.
 - **Cartografia de atlas:** nomes de reinos seguem a forma do território em arco; os maiores rios
-  têm nome escrito ao longo do curso (de perto) e se abrem em **deltas** na foz; no Padrão e no
-  Relevo, as serras ganham **pictogramas de montanha** (com neve nas mais altas) e o mar mostra
+  têm nome escrito ao longo do curso (de perto) e se abrem em **deltas** na foz; no Relevo, as
+  serras ganham **pictogramas de montanha** (com neve nas mais altas) e o mar mostra
   **isóbatas** (linhas de profundidade). De perto aparecem dunas nos desertos, fendas nas geleiras,
   copas na floresta e espuma na costa. A camada **Grade** mostra latitude e longitude com números
   nas bordas.
 - Depois de editar o terreno ou gerar, clima, rios e fronteiras se refazem **em segundo plano**
   (aviso "Refazendo…" no alto); o mapa continua respondendo enquanto isso.
-- **Estilo:** **Satélite** (o padrão: cores naturais, como uma foto do espaço, com neve, gelo marinho nos polos e sombra das serras), **Padrão** (biomas), **Relevo**, **Altitude** (terra em faixas de altitude e mar em azuis pela profundidade), **Temperatura** (média em °C, do roxo gelado ao vermelho) e **Chuva** (do seco ao muito úmido), com legenda no canto; e **Político** (estados em cores
+- **Estilo:** **Satélite** (o padrão: cores naturais, como uma foto do espaço, com neve, gelo marinho nos polos e sombra das serras), **Relevo**, **Altitude** (terra em faixas de altitude e mar em azuis pela profundidade), **Temperatura** (média em °C, do roxo gelado ao vermelho) e **Chuva** (do seco ao muito úmido), com legenda no canto; e **Político** (estados em cores
   chapadas, como num atlas), **Culturas**, **Religiões**, **Economia** ou **Riqueza**. **Formações geográficas:** o mapa acha e batiza, no idioma do povo do lugar, cordilheiras,
   planaltos, mesetas, geleiras, desertos (dizendo a causa: subtropical, sombra de chuva, costeiro,
   continental ou polar), ilhas, arquipélagos, penínsulas, cabos, falésias, istmos, baías, golfos,

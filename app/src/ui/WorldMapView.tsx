@@ -2346,7 +2346,6 @@ function WorldEditor({
                         "Natureza",
                         [
                           ["satelite", "Satélite"],
-                          ["biomas", "Padrão"],
                           ["relevo", "Relevo"],
                           ["altitude", "Altitude"],
                           ["temperatura", "Clima"],
