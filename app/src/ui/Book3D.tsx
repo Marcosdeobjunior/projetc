@@ -12,7 +12,7 @@ interface Props {
 
 const VIEWS = {
   front: { y: -28, x: 8 },
-  spine: { y: 62, x: 6 },
+  spine: { y: 82, x: 6 },
   back: { y: 152, x: 8 },
 };
 
@@ -48,7 +48,11 @@ export function Book3D({ front, back, spine, widthMm, heightMm, spineMm }: Props
 
   const w = widthMm * scale;
   const h = heightMm * scale;
-  const t = Math.max(3, spineMm * scale);
+  // Livros curtos têm lombada de 1 ou 2 mm, que some no 3D: a prévia mostra
+  // pelo menos 7 mm (ou 4% da largura), e o aviso abaixo dá a medida real.
+  const minMm = Math.max(7, widthMm * 0.04);
+  const shown = Math.max(spineMm, minMm);
+  const t = shown * scale;
   const face = (style: CSSProperties, src?: string, cls = "") => (
     <div className={"b3d-face " + cls} style={style}>
       {src && <img src={src} alt="" draggable={false} />}
@@ -94,7 +98,7 @@ export function Book3D({ front, back, spine, widthMm, heightMm, spineMm }: Props
               transform: `rotateY(-90deg) translateZ(${w / 2}px)`,
             },
             spine,
-            "spine",
+            "b3d-spine",
           )}
           {face(
             {
@@ -158,7 +162,11 @@ export function Book3D({ front, back, spine, widthMm, heightMm, spineMm }: Props
           Girar
         </button>
       </div>
-      <p className="b3d-hint">Arraste para girar o livro</p>
+      <p className="b3d-hint">
+        Arraste para girar o livro
+        {spineMm < minMm &&
+          ` · lombada real: ${spineMm.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mm (mostrada mais grossa)`}
+      </p>
     </div>
   );
 }
