@@ -285,6 +285,37 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
   liga a nota àquela cena no [grafo](#7-grafo-e-minimapa).
 - A [busca](#6-busca-no-projeto) também encontra as notas.
 
+#### Idiomas: criador de idiomas
+
+Na ficha de um idioma, embaixo, fica o **Criador de idioma**. Comece por um **modelo** (Suave e
+fluido, Duro como pedra, Do norte gelado, Das areias, Melodia das ilhas, Império antigo,
+Sibilante, Tábuas de barro): cada um já traz sons, gramática, uma escrita, quatro afixos e um
+vocabulário básico. Tudo muda depois, em cinco passos:
+
+1. **Sons:** ligue ou desligue consoantes e vogais (passe o mouse para ver como soam), crie
+   outras, escolha as formas de sílaba (CV, CVC…) e quantas sílabas cada palavra tem. Os sons que
+   vêm primeiro aparecem mais; clique num deles em “Mais comuns primeiro” para trazê-lo para a
+   frente. **Como soa** mostra palavras de amostra.
+2. **Dicionário:** escreva o significado e deixe a palavra em branco para o app criar uma com os
+   sons do idioma (ou escreva a sua). **Vocabulário básico** acrescenta pronomes, números,
+   natureza, família e verbos comuns. Em cada palavra, ↻ cria outra; a lixeira tira. Embaixo,
+   **Nomes para personagens e lugares** (clique para copiar).
+3. **Gramática:** a ordem da frase (SVO como o português, SOV, VSO…), o adjetivo antes ou depois
+   e os **afixos** (prefixos e sufixos). Os de plural, passado, futuro e negação são usados pelo
+   tradutor; crie outros à vontade.
+4. **Escritas:** um idioma pode ter várias. Escolha o **tipo** (alfabeto, abjad só com
+   consoantes, abugida com marquinhas de vogal, silabário, logográfico com um símbolo por
+   palavra), o **estilo** do traço (rúnico, cursivo, geométrico, cuneiforme, pictográfico) e a
+   **direção** (esquerda→direita, direita→esquerda, colunas ou bustrofédon). O app desenha os
+   símbolos; clique num símbolo da tabela para sortear outro, ou **Sortear todos os símbolos**.
+   **Teste** mostra qualquer texto na escrita.
+5. **Tradutor:** escreva em português e veja a frase no idioma, palavra por palavra e na escrita.
+   As palavras que faltam aparecem listadas; **Criar essas palavras** acrescenta todas ao
+   dicionário. É um rascunho para ajustar, não um tradutor perfeito.
+
+**Outro modelo** recomeça o idioma do zero. O idioma fica em `.talia/idiomas/` e vai junto na
+sincronização.
+
 #### Calendários: linha do tempo e calendários do mundo
 
 A aba **Calendários** do Mundo tem duas partes, nas abas do alto: **Linha do tempo** (quando cada

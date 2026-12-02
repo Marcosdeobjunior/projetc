@@ -30,6 +30,8 @@ A Casa das Marés/                       ← raiz do projeto (nome legível, com
     comentarios/
       sc_3f9a1c2b7d4e.json              ← comentários de uma cena/nota (só se houver)
     linha-do-tempo.json                 ← dias da história das cenas e acontecimentos
+    idiomas/
+      nt_8c2d0e1f9a3b.json              ← idioma inventado de uma nota de idioma (só se houver)
     escrita.json                        ← palavras escritas por dia e meta diária
     versoes/
       indice.json                       ← índice do histórico (só neste computador)
@@ -103,7 +105,7 @@ A estrutura do projeto. É o arquivo que identifica a pasta como projeto da Tál
 | `chapters[].title`  | string  | Título do capítulo                                                                                                                                                                                                     |
 | `chapters[].dir`    | string  | Nome da pasta em `manuscrito/`                                                                                                                                                                                         |
 | `chapters[].scenes` | array   | Cenas, **na ordem**                                                                                                                                                                                                    |
-| `chapters[].part`   | string  | Opcional. Uma parte do livro começa neste capítulo; o valor é o título da parte (vazio = só "Parte N"). Ausente = o capítulo segue na parte anterior |
+| `chapters[].part`   | string  | Opcional. Uma parte do livro começa neste capítulo; o valor é o título da parte (vazio = só "Parte N"). Ausente = o capítulo segue na parte anterior                                                                   |
 | `…scenes[].id`      | string  | `sc_` + 12 hex                                                                                                                                                                                                         |
 | `…scenes[].title`   | string  | Título da cena                                                                                                                                                                                                         |
 | `…scenes[].file`    | string  | Nome do `.md` dentro da pasta do capítulo                                                                                                                                                                              |
@@ -314,6 +316,70 @@ bissextos. Valores fora da faixa voltam ao padrão.
   lixeira).
 
 ---
+
+## `.talia/idiomas/<id>.json`
+
+O idioma inventado de uma nota de idioma (`<id>` é o id da nota). Só existe depois de escolher um
+modelo no criador de idioma da ficha. Lido com `sanitizeLanguage` (`conlang/language.ts`): o que
+não confere é descartado ou volta ao padrão.
+
+```json
+{
+  "format": 1,
+  "consonants": ["k", "d", "r", "kh"],
+  "vowels": ["a", "u", "o", "i"],
+  "patterns": ["CVC", "CV"],
+  "codas": ["k", "r"],
+  "minSyllables": 1,
+  "maxSyllables": 3,
+  "seed": 912345,
+  "order": "SOV",
+  "adjective": "antes",
+  "affixes": [
+    {
+      "id": "…",
+      "meaning": "plural",
+      "role": "plural",
+      "kind": "sufixo",
+      "form": "ko"
+    }
+  ],
+  "words": [
+    {
+      "id": "…",
+      "word": "drak",
+      "meaning": "rei, rainha",
+      "cls": "substantivo"
+    }
+  ],
+  "scripts": [
+    {
+      "id": "…",
+      "name": "Runas",
+      "kind": "alfabeto",
+      "style": "runico",
+      "direction": "ltr",
+      "seed": 912345,
+      "variants": { "k": 2 }
+    }
+  ]
+}
+```
+
+| Campo                          | Descrição                                                                                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consonants`, `vowels`         | Sons na grafia latina (até 4 letras cada); os primeiros aparecem mais nas palavras geradas                                                                                                                                                                                            |
+| `patterns`                     | Formas de sílaba com `C` e `V` (`CV`, `CVC`…), também por frequência                                                                                                                                                                                                                  |
+| `codas`                        | Consoantes que podem fechar sílaba (vazio = todas)                                                                                                                                                                                                                                    |
+| `minSyllables`, `maxSyllables` | Sílabas por palavra gerada (1 a 6)                                                                                                                                                                                                                                                    |
+| `seed`                         | Semente das palavras geradas                                                                                                                                                                                                                                                          |
+| `order`                        | `SVO`, `SOV`, `VSO`, `VOS`, `OVS` ou `OSV`                                                                                                                                                                                                                                            |
+| `adjective`                    | `antes` ou `depois` do substantivo                                                                                                                                                                                                                                                    |
+| `affixes[]`                    | `meaning` (texto), `role` (`plural`, `passado`, `futuro`, `negacao` ou vazio), `kind` (`prefixo`/`sufixo`), `form`                                                                                                                                                                    |
+| `words[]`                      | `word` (no idioma), `meaning` (significados separados por vírgula), `cls` (classe gramatical)                                                                                                                                                                                         |
+| `scripts[]`                    | Escritas: `kind` (`alfabeto`, `abjad`, `abugida`, `silabario`, `logografico`), `style` (`runico`, `cursivo`, `geometrico`, `cuneiforme`, `pictografico`), `direction` (`ltr`, `rtl`, `ttb`, `boustrofedon`), `seed` dos símbolos e `variants` (símbolos sorteados de novo, por chave) |
+
+Os símbolos não são gravados: são desenhados de novo a partir da semente e das variações.
 
 ## `.talia/escrita.json`
 
@@ -580,22 +646,22 @@ Mapa-múndi do projeto (opcional; só existe depois de gerado). Guarda só o que
 biomas, rios, fronteiras e estradas são recalculados ao abrir (`world/worldgen.ts`,
 `deriveWorld`).
 
-| Campo      | Tipo   | Descrição                                                                                                                                                                                                                                                                            |
-| ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `format`   | número | Sempre `1`                                                                                                                                                                                                                                                                           |
-| `name`     | string | Nome do mundo                                                                                                                                                                                                                                                                        |
-| `cols`     | número | Colunas da grade (360: 1° de longitude cada)                                                                                                                                                                                                                                         |
-| `rows`     | número | Linhas da grade (180: 1° de latitude cada, do polo norte ao sul)                                                                                                                                                                                                                     |
-| `options`  | objeto | Opções usadas para gerar: `seed`, `template` (`continentes`/`ilhas`/`pangeia`), `land` (0,15 a 0,6), `states`, `burgs`, `polar` (terras nos polos), `era`                                                                                                                                                               |
-| `heights`  | string | Altura de cada célula (0 a 255; 128 ou mais é terra), linha por linha, em base64                                                                                                                                                                                                     |
-| `burgs`    | array  | Cidades: `id`, `name`, `x`, `y` (em células) e, opcional, `noteId` (o lugar do Mundo ligado)                                                                                                                                                                                         |
-| `states`   | array  | Estados: `id`, `name`, `color` (`#rrggbb`), `capital` (o `id` da cidade capital; o território é calculado a partir dela), `noteId` (o lugar do Mundo que é este estado) e `form` (forma de governo)                                                                                  |
-| `routes`   | array  | Rotas desenhadas: `id`, `name`, `type` (`principal`/`estrada`/`trilha`/`maritima`) e `points` (pontos de passagem `[x, y]`, em células). O caminho entre os pontos é recalculado ao abrir. As estradas geradas não ficam aqui                                                        |
-| `cultures` | array  | Povos: `id`, `name`, `base` (base de nomes: `lusitana`, `nordica`, `elfica`, `desertica`, `eslava`, `latina`, `celta`), `type` (`navegante`, `montanhes`, `ribeirinho`, `lacustre`, `nomade`, `cacador`, `generico`), `color` e o centro `x`, `y`. O território é calculado ao abrir |
-| `options.era` | texto | Opcional: `atual` (mundo real, "Real" na tela); sem ele, fantasia. Muda estilo, clima, nomes de estradas, população e marcadores |
-| `markers` | array | Opcional. Marcadores do autor: `id`, `type` (vulcao, ruinas, mina…), `icon` opcional (emoji), `name`, `legend`, `x`, `y` (células) |
-| `hiddenMarkers` | array | Opcional. Chaves (`g:tipo:nome`) dos marcadores gerados que o autor tirou ou trocou por um seu |
-| `climate` | objeto | Opcional ("Configurar mundo"): `equator`, `northPole`, `southPole` (°C ao nível do mar), `precipitation` (% da chuva da Terra) e `winds` (6 direções em graus da bússola, para onde sopra o vento em cada faixa de 30°, de 90°N a 90°S). Sem ele, vale o clima da Terra |
+| Campo           | Tipo   | Descrição                                                                                                                                                                                                                                                                            |
+| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `format`        | número | Sempre `1`                                                                                                                                                                                                                                                                           |
+| `name`          | string | Nome do mundo                                                                                                                                                                                                                                                                        |
+| `cols`          | número | Colunas da grade (360: 1° de longitude cada)                                                                                                                                                                                                                                         |
+| `rows`          | número | Linhas da grade (180: 1° de latitude cada, do polo norte ao sul)                                                                                                                                                                                                                     |
+| `options`       | objeto | Opções usadas para gerar: `seed`, `template` (`continentes`/`ilhas`/`pangeia`), `land` (0,15 a 0,6), `states`, `burgs`, `polar` (terras nos polos), `era`                                                                                                                            |
+| `heights`       | string | Altura de cada célula (0 a 255; 128 ou mais é terra), linha por linha, em base64                                                                                                                                                                                                     |
+| `burgs`         | array  | Cidades: `id`, `name`, `x`, `y` (em células) e, opcional, `noteId` (o lugar do Mundo ligado)                                                                                                                                                                                         |
+| `states`        | array  | Estados: `id`, `name`, `color` (`#rrggbb`), `capital` (o `id` da cidade capital; o território é calculado a partir dela), `noteId` (o lugar do Mundo que é este estado) e `form` (forma de governo)                                                                                  |
+| `routes`        | array  | Rotas desenhadas: `id`, `name`, `type` (`principal`/`estrada`/`trilha`/`maritima`) e `points` (pontos de passagem `[x, y]`, em células). O caminho entre os pontos é recalculado ao abrir. As estradas geradas não ficam aqui                                                        |
+| `cultures`      | array  | Povos: `id`, `name`, `base` (base de nomes: `lusitana`, `nordica`, `elfica`, `desertica`, `eslava`, `latina`, `celta`), `type` (`navegante`, `montanhes`, `ribeirinho`, `lacustre`, `nomade`, `cacador`, `generico`), `color` e o centro `x`, `y`. O território é calculado ao abrir |
+| `options.era`   | texto  | Opcional: `atual` (mundo real, "Real" na tela); sem ele, fantasia. Muda estilo, clima, nomes de estradas, população e marcadores                                                                                                                                                     |
+| `markers`       | array  | Opcional. Marcadores do autor: `id`, `type` (vulcao, ruinas, mina…), `icon` opcional (emoji), `name`, `legend`, `x`, `y` (células)                                                                                                                                                   |
+| `hiddenMarkers` | array  | Opcional. Chaves (`g:tipo:nome`) dos marcadores gerados que o autor tirou ou trocou por um seu                                                                                                                                                                                       |
+| `climate`       | objeto | Opcional ("Configurar mundo"): `equator`, `northPole`, `southPole` (°C ao nível do mar), `precipitation` (% da chuva da Terra) e `winds` (6 direções em graus da bússola, para onde sopra o vento em cada faixa de 30°, de 90°N a 90°S). Sem ele, vale o clima da Terra              |
 
 Ao abrir, um arquivo da grade antiga (320×200, só uma região) é convertido para o planeta (as alturas são reamostradas e as posições, escaladas); outro tamanho ou formato é ignorado (como se não houvesse mapa); cidades
 fora da grade e estados cuja capital não existe são descartados. No sync, segue a regra dos outros

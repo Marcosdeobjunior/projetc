@@ -12,6 +12,7 @@ import { DOC_ICON, KIND_LABEL } from "../links/context";
 import { attachmentUrl } from "../editor/attachments";
 import { Icon } from "./Icon";
 import { CalendarEditor } from "./CalendarEditor";
+import { LanguageEditor } from "./LanguageEditor";
 import { EmblemPanel, PlaceRegion } from "./PlaceRegion";
 import { CharacterPanel, FieldSectionNav, NoteFields } from "./NoteFields";
 import { BirthEditor, TravelEditor, useYearLength } from "./ContinuityEditors";
@@ -310,6 +311,7 @@ export function NoteProfile({
           </section>
         </aside>
       </div>
+      {note.kind === "idiomas" && <LanguageEditor noteId={note.id} />}
     </div>
   );
 }

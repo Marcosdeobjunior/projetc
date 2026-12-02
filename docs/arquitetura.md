@@ -408,6 +408,25 @@ Calendário de escrita: `writing/writing.ts` (`streak`, `lastDays`, `heatmap`) e
 cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de teste em
 `timeline/example.ts` (também usadas em `vault/sample.ts`).
 
+### 6.0.1 Idiomas inventados
+
+`conlang/` (funções puras, testadas em `conlang.test.ts`): `language.ts` define o `Language`
+(sons, formas de sílaba, consoantes de fim de sílaba, ordem da frase, posição do adjetivo,
+afixos, dicionário e escritas), os catálogos com dicas em português (`CONSONANTS`, `VOWELS`,
+`PATTERNS`, `WORD_ORDERS`, `SCRIPT_KINDS`, `GLYPH_STYLES`), os modelos `LANGUAGE_PRESETS` e
+`sanitizeLanguage`. `words.ts`: `tokenize` (o som mais longo primeiro), `generateWord` (estável
+por significado e semente, com peso maior para os primeiros sons e formas; recusa palavras que
+não se leem de volta som a som ou com mais de duas consoantes seguidas), `generateNames`,
+afixos e `BASIC_VOCABULARY`. `script.ts`: `writeText` transforma o texto em símbolos conforme o
+tipo (alfabeto, abjad, abugida com marcas de vogal e virama, silabário, logográfico com sílabas
+para o que não está no dicionário); `drawGlyph`/`drawMark` desenham cada símbolo com a semente
+(`world/geom.ts` `rng`/`hashSeed`) no estilo escolhido, e `buildGlyphs` evita dois iguais.
+`translate.ts`: tradutor de rascunho (dicionário, plural, formas comuns de verbo, irregulares,
+negação, artigos descartados, reordenação SVO/adjetivo). Arquivo em `.talia/idiomas/<id>.json`
+(`conlang/io.ts`), estado em `state/languages.ts` (fila `serial`), tela em
+`ui/LanguageEditor.tsx` (embaixo da ficha de idioma) e `ui/ScriptText.tsx` (SVG dos símbolos,
+direções e bustrofédon).
+
 ### 6.1 Comentários
 
 - Dados em `.talia/comentarios/<id>.json` (`comments/comments.ts`: `readComments`,
@@ -932,7 +951,7 @@ flowchart LR
 - **Pré e pós-texto**: os textos ficam no `LayoutDesign` (`dedication`, `epigraph`,
   `epigraphSource`, `acknowledgments`, `colophon`, `publisher`, `edition`, `isbn`, `catalog`,
   conferidos em `sanitizeDesign`). `export/html.ts` monta o HTML: `titlePageHtml(book, credits,
-  layout)` faz folha de rosto, créditos completos (com a ficha CIP num `<pre>` escapado),
+layout)` faz folha de rosto, créditos completos (com a ficha CIP num `<pre>` escapado),
   dedicatória e epígrafe; `backMatterHtml` faz agradecimentos e colofão (`colophonText`, em
   `book/design.ts`); `frontPages` conta o pré-texto para a página em branco antes do 1º capítulo
   (`export/pdf.ts`). O CSS (`matterCss`, em `book/interior.ts`) é o mesmo na impressão e na tela
