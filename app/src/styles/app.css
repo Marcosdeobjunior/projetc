@@ -12233,3 +12233,228 @@ tr:hover .lx-actions .icon-btn,
 .world-card-confirm .confirm-actions .btn.ghost {
   border-color: var(--line);
 }
+/* Campo de várias referências (membros) */
+.mem-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.mem-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.mem-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mem-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--page);
+}
+.mem-item:hover,
+.mem-item:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.mem-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 3px 6px 3px 4px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: 500 13.5px var(--font-ui);
+  cursor: pointer;
+}
+.mem-remove {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.mem-remove:hover {
+  background: var(--panel);
+  color: var(--danger);
+}
+.mem-avatar {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.mem-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mem-avatar.sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.mem-avatar.lg {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+}
+.mem-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  width: 300px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition:
+    opacity 0.14s,
+    transform 0.14s,
+    visibility 0.14s;
+  pointer-events: none;
+}
+.mem-item:hover .mem-pop,
+.mem-name:focus-visible ~ .mem-pop {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.mem-pop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.mem-pop-text b {
+  font: 600 16px var(--font-text);
+}
+.mem-pop-text dl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.mem-pop-text dt {
+  color: var(--muted);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mem-pop-text dd {
+  margin: 0;
+  font-size: 13px;
+}
+.mem-pop-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mem-pop-hint {
+  margin-top: auto;
+}
+.mem-carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-sizing: border-box;
+}
+.mem-carousel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.mem-carousel-nav {
+  display: flex;
+  gap: 4px;
+}
+.mem-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 132px;
+  gap: 10px;
+  margin: 0;
+  padding: 2px 2px 8px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+}
+.mem-track li {
+  scroll-snap-align: start;
+}
+.mem-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
+  color: var(--fg);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.mem-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.mem-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.mem-card b {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mem-card small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.mem-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}

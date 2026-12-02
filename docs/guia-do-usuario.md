@@ -245,7 +245,11 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
       um teste embaixo do campo. Fichas antigas com personalidade, medos e conflitos ou background
       preenchidos mostram esses campos no fim, em **Outros**;
     - **lugar:** tipo, onde fica, quem governa, população, clima, descrição, história;
-    - **organização:** tipo, líder, sede, objetivo, membros, história;
+    - **organização:** tipo, líder, sede, objetivo, membros, história. **Membros** é uma lista de
+      personagens: passe o mouse sobre um nome para ver um cartão com imagem, papel, idade, onde vive
+      e ocupação; clique no nome para abrir a ficha e no × para tirar. **Adicionar** abre um
+      carrossel com todos os personagens: clique para marcar ou desmarcar. (Se você já tinha escrito
+      membros como texto, ele continua à vista como "Membros (anotação antiga)".)
     - **idioma:** falado por, onde se fala, escrita, palavras e frases, regras;
     - **ideia:** tipo e situação.
 

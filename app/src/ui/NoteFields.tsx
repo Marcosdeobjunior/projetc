@@ -7,6 +7,7 @@ import { useTimeline } from "../state/timeline";
 import { KIND_LABEL } from "../links/context";
 import { useYearLength } from "./ContinuityEditors";
 import { Select } from "./Select";
+import { MembersField } from "./MembersField";
 import { Icon } from "./Icon";
 import { characterTips } from "../manuscript/characterCheck";
 import { useWorldMap } from "../state/worldMap";
@@ -90,7 +91,20 @@ export function NoteFields({
       );
     }
     let input;
-    if (d.type === "ref") {
+    if (d.type === "refs" && d.ref) {
+      input = (
+        <MembersField
+          id={id}
+          label={d.label}
+          kind={d.ref}
+          value={v}
+          project={project}
+          self={note.id}
+          onChange={(nv) => save(d.key, nv)}
+          onOpenNote={onOpenNote}
+        />
+      );
+    } else if (d.type === "ref") {
       const options = project.notes
         .filter((n) => n.kind === d.ref && n.id !== note.id)
         .sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
@@ -162,7 +176,10 @@ export function NoteFields({
         ? `Pela linha do tempo: ${Math.floor((1 - birth) / yearLen)} anos no dia 1`
         : d.hint;
     return (
-      <div key={d.key} className={"field" + (d.type === "long" ? " wide" : "")}>
+      <div
+        key={d.key}
+        className={"field" + (d.type === "long" || d.type === "refs" ? " wide" : "")}
+      >
         <label htmlFor={id}>{d.label}</label>
         {input}
         {hint && <small className="field-hint">{hint}</small>}
