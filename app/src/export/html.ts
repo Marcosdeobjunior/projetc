@@ -2,6 +2,7 @@ import type { PMNode } from "../markdown/types";
 import { chapterHeading, type Book, type BookChapter, type ExportOptions } from "./book";
 import type { LayoutDesign } from "../book/design";
 import { interiorCss } from "../book/interior";
+import { cssString } from "./cssString";
 
 /*
  * O livro em (X)HTML. O mesmo texto serve para o PDF (impressão com CSS de
@@ -19,14 +20,7 @@ export const esc = (s: string) =>
     .replace(/"/g, "&quot;");
 
 /** Texto dentro de uma string CSS ("..."), sem como fechar a string nem a tag <style>. */
-export const cssString = (s: string) =>
-  `"${s
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/</g, "\\3C ")
-    .replace(/>/g, "\\3E ")
-    // eslint-disable-next-line no-control-regex -- quebras e caracteres de controle viram espaço
-    .replace(/[\u0000-\u001f\u007f]/g, " ")}"`;
+export { cssString };
 
 function inline(nodes: PMNode[] = []): string {
   return nodes

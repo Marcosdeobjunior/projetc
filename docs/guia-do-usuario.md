@@ -121,7 +121,7 @@ conta Google conectada, os projetos que estão no Drive. Os outros projetos fica
 barra lateral.
 
 A capa e a quarta capa do livro 3D vêm do projeto gráfico de cada livro: se você enviou a **capa
-pronta** (Configurações → Diagramação → Capa → _Já tenho a capa pronta_), aparece a arte enviada;
+pronta** (**Diagramação**, na barra lateral → Capa → _Já tenho a capa pronta_), aparece a arte enviada;
 senão, o desenho padrão da Tália. O planeta no alto, à direita, abre o **Elo** do projeto ativo.
 
 A tela de projetos usa um **fundo liso**, na cor da paleta. Em **Configurações → Geral → Tela de
@@ -729,8 +729,9 @@ gerenciador de arquivos (no Windows, ative "Itens ocultos" para ver `.talia`). V
 
 ## 10. Configurações
 
-Abra pelo rodapé da barra lateral (ou pela engrenagem da tela inicial). As abas **Diagramação** e
-**Exportação** só aparecem com um projeto aberto. O app volta na última aba usada.
+Abra pelo rodapé da barra lateral (ou pela engrenagem da tela inicial). A aba **Exportação** só
+aparece com um projeto aberto. O app volta na última aba usada. A Diagramação não fica aqui: tem
+item próprio na barra lateral, abaixo de **Mapa**.
 
 ### 10.1 Geral
 
@@ -787,7 +788,7 @@ o arquivo (exceto no PDF, que abre a janela de impressão).
 O que muda na exportação: os `[[links]]` viram texto comum, o **destaque (marca-texto) sai**, e
 anexos que não são imagem ficam de fora. As escolhas desta aba ficam guardadas por projeto.
 
-**Com o projeto gráfico feito** (aba Diagramação): o **PDF** no estilo Livro usa a diagramação do
+**Com o projeto gráfico feito** (na Diagramação): o **PDF** no estilo Livro usa a diagramação do
 miolo (tamanho, fonte, margens, cabeçalhos, capitular, ornamento) em vez do tamanho escolhido
 aqui, ganha a página de créditos depois da folha de rosto, e o **EPUB** ganha a capa. A prévia
 desta aba não mostra a diagramação — para vê-la, use "Página do miolo" na Diagramação.
@@ -884,7 +885,7 @@ O histórico de versões também é sincronizado. A Lixeira e o estado da sincro
 
 ### 10.4 Diagramação
 
-A aba Diagramação faz o **projeto gráfico** do livro impresso: capa, quarta capa, lombada,
+A **Diagramação** (na barra lateral, abaixo de Mapa) faz o **projeto gráfico** do livro impresso: capa, quarta capa, lombada,
 orelhas e miolo, com uma prévia ao vivo. Tudo é gravado sozinho em `.talia/livro.json`
 (sincronizado com o Drive); as imagens ficam em `anexos/`. Se não entender algum termo, veja o
 [glossário](#glossário-de-termos-editoriais) no fim desta seção.

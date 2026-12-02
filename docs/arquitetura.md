@@ -890,6 +890,10 @@ flowchart LR
   animadas só na opacidade. Tudo pela Web Animations API (`transform`/`opacity`, na GPU), sem
   renderizar o React por quadro; o React só troca quais páginas estão em cada lugar no começo e
   no fim da virada. Cliques rápidos entram numa fila e aceleram a virada atual.
+- A Diagramação (`ui/BookDesignView.tsx`) é a vista `design` da área de trabalho (item da barra
+  lateral, carregado sob demanda com `lazy`), não mais uma aba das Configurações. `cssString` mora em
+  `export/cssString.ts` para não haver ciclo de importação entre `export/html.ts` e
+  `book/interior.ts`.
 - **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte). Leva as
   imagens (endereços `blob:` de `bookImageUrl`, em `export/book.ts`, os mesmos das prévias de
   Diagramação e Exportação) e as pré-carrega antes de paginar.

@@ -1,6 +1,6 @@
 import type { Book } from "../export/book";
 import { FONTS, TRIM, type LayoutDesign } from "./design";
-import { cssString } from "../export/html";
+import { cssString } from "../export/cssString";
 
 /*
  * CSS da diagramação do miolo para impressão: margens espelhadas (medianiz
