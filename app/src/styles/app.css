@@ -12208,3 +12208,17 @@ tr:hover .lx-actions .icon-btn,
 .lx-confirm .confirm-row {
   margin: 0;
 }
+.world-card-confirm .confirm-row {
+  padding: 10px;
+}
+.world-card-confirm .confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.world-card-confirm .confirm-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  padding-inline: 8px;
+}
