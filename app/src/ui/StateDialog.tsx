@@ -10,7 +10,8 @@ import {
   type WorldState,
   kmPerCell,
 } from "../world/worldgen";
-import { markerIcon, type Society } from "../world/society";
+import { MARKER_TYPES, type Society } from "../world/society";
+import { MarkerGlyph } from "./mapIcons";
 import { bigNumber, cellPopulation, metres } from "../world/settlement";
 import { type BurgMeta } from "./worldDraw";
 import { PlaceFlag } from "./PlaceFlag";
@@ -397,7 +398,14 @@ export function StateDialog({
                     ))}
                     {info.markers.map((m) => (
                       <li key={m.name} title={m.legend}>
-                        <span>{markerIcon(m)}</span> {m.name}
+                        <span>
+                          {m.icon && m.icon !== MARKER_TYPES[m.type].icon ? (
+                            m.icon
+                          ) : (
+                            <MarkerGlyph type={m.type} size={16} />
+                          )}
+                        </span>{" "}
+                        {m.name}
                       </li>
                     ))}
                   </ul>

@@ -1385,14 +1385,14 @@ inventados) e **estradas** entre elas.
 - **Navegar:** roda do mouse aproxima (no ponto do mouse), arrastar move; **+**, **−** e o botão
   de mapa inteiro ficam no canto. Embaixo à esquerda aparece o bioma, o estado e a altitude do
   ponto sob o mouse.
-- **Estilo:** **Satélite** (cores naturais, como uma foto do espaço, com neve, gelo marinho nos polos e sombra das serras), **Padrão** (biomas), **Relevo**, **Altitude** (terra em faixas de altitude e mar em azuis pela profundidade), **Temperatura** (média em °C, do roxo gelado ao vermelho) e **Chuva** (do seco ao muito úmido), com legenda no canto; e **Político** (estados em cores
+- **Estilo:** **Satélite** (o padrão: cores naturais, como uma foto do espaço, com neve, gelo marinho nos polos e sombra das serras), **Padrão** (biomas), **Relevo**, **Altitude** (terra em faixas de altitude e mar em azuis pela profundidade), **Temperatura** (média em °C, do roxo gelado ao vermelho) e **Chuva** (do seco ao muito úmido), com legenda no canto; e **Político** (estados em cores
   chapadas, como num atlas), **Culturas**, **Religiões**, **Economia** ou **Riqueza**. **Formações geográficas:** o mapa acha e batiza, no idioma do povo do lugar, cordilheiras,
   planaltos, mesetas, geleiras, desertos (dizendo a causa: subtropical, sombra de chuva, costeiro,
   continental ou polar), ilhas, arquipélagos, penínsulas, cabos, falésias, istmos, baías, golfos,
   estreitos, fiordes e deltas; os nomes aparecem conforme o zoom e, ao passar o mouse, aparece
   como a formação surgiu. Os vulcões ficam onde a geologia os põe: em serras junto à costa com mar
   fundo ao lado (arcos, como os Andes) ou em ilhas isoladas no oceano (pontos quentes, como o
-  Havaí). **Camadas** liga e desliga rios,
+  Havaí). Os marcadores usam ícones simples em traço branco sobre um disco na cor da categoria (natureza, história, economia); um ícone escolhido à mão continua como emoji. Os rios têm margem, água e brilho no meio dos maiores. **Camadas** liga e desliga rios,
   estradas, fronteiras, a cor dos estados, províncias, cidades, marcadores, formações e nomes.
 - **Ferramentas** (à esquerda): **Mover** (arrasta o mapa; clique numa cidade, num estado ou num
   marcador para editar; arraste uma cidade ou um marcador para mudá-lo de lugar), **Terreno**,

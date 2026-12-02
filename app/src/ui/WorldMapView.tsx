@@ -76,6 +76,7 @@ import { deriveSociety, MARKER_TYPES, MARKER_TYPES_BY_ERA, type Marker } from ".
 import { bigNumber, ruralPopulation, settlementInfo } from "../world/settlement";
 import { drawWorld, stateMask, type BurgMeta } from "./worldDraw";
 import { PolarView } from "./PolarView";
+import { MarkerGlyph } from "./mapIcons";
 import { MapLegend } from "./MapLegend";
 import { Icon } from "./Icon";
 import { Select } from "./Select";
@@ -364,7 +365,7 @@ function WorldEditor({
   const setMap = useWorldMap((s) => s.set);
   const setView = useApp((s) => s.setView);
   const [tool, setTool] = useState<Tool>("mover");
-  const [mode, setMode] = useState<MapMode>("biomas");
+  const [mode, setMode] = useState<MapMode>("satelite");
   const [layers, setLayers] = useState<Record<Layer, boolean>>({
     rios: true,
     estradas: true,
@@ -786,8 +787,10 @@ function WorldEditor({
       furniture: true,
       single: true,
       detail: detailShown,
+      style: mode,
     });
   }, [
+    mode,
     detailShown,
     detailTick,
     base,
@@ -833,6 +836,7 @@ function WorldEditor({
       provinceVectors,
       capitals,
       meta,
+      style: mode,
       furniture: true,
     });
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
@@ -2126,7 +2130,9 @@ function WorldEditor({
                       .filter((k) => society.markers.some((m) => m.type === k))
                       .map((k) => (
                         <li key={k}>
-                          <span className="wm-marker-icon">{MARKER_TYPES[k].icon}</span>
+                          <span className="wm-marker-icon">
+                            <MarkerGlyph type={k} size={18} />
+                          </span>
                           {MARKER_TYPES[k].label}
                         </li>
                       ))}

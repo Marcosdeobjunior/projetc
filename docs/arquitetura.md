@@ -505,6 +505,11 @@ direções e bustrofédon).
   plana. Vulcões (marcadores) só em arcos (pico de serra costeira com mar fundo perto) e pontos
   quentes (ilhas pequenas longe dos continentes). `featureAt` dá a formação de cada célula (texto ao
   passar o mouse); os nomes são desenhados por `drawWorld` na camada "geografia".
+- Visual do mapa: o estilo padrão é `satelite`; nos estilos naturais o sombreamento é por luz de
+  Lambert (sol baixo no noroeste + luz do céu) sobre o gradiente do relevo. `drawWorld` recebe
+  `style`: no satélite a costa é uma linha clara fina; os rios são desenhados em três passadas
+  (margem, água, brilho nos largos). Ícones dos marcadores em `ui/mapIcons.tsx` (caminhos SVG 24×24
+  usados como `Path2D` no canvas e como `<svg>` na interface, com a cor da categoria).
 - Estilos de dados em `bakeBase`: `satelite` (cores naturais por bioma, rocha, neve e frio),
   `altitude` (faixas de altitude e batimetria), `temperatura` (`tempC`) e `chuva` (`moist`), sem a
   cor dos estados por cima; gelo marinho abaixo de −2 °C em satélite, biomas e relevo. Legenda em

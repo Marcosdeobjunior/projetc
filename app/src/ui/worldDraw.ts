@@ -10,7 +10,8 @@ import {
 } from "../world/worldgen";
 import { FEATURE_KINDS } from "../world/geography";
 import type { buildProvinceVectors, buildVectors } from "../world/worldRender";
-import { markerIcon, type Society } from "../world/society";
+import { MARKER_TYPES, type Society } from "../world/society";
+import { MARKER_GLYPHS, glyphPath } from "./mapIcons";
 
 /*
  * Desenho do mapa-múndi num canvas (tela ou exportação): fundo assado,
@@ -57,6 +58,8 @@ export interface DrawOptions {
   brush?: { x: number; y: number; r: number } | null;
   /** Escala e rosa dos ventos. */
   furniture?: boolean;
+  /** Estilo do fundo: no satélite, costa e rios ficam mais naturais. */
+  style?: string;
   /** Um planeta só (sem repetir na horizontal), recortado nas bordas. */
   single?: boolean;
   /**
@@ -344,11 +347,12 @@ function drawCopy(
   const px = 1 / view.s; // um pixel de tela, em unidades do mapa
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  ctx.strokeStyle = T.coastHalo;
-  ctx.lineWidth = px * 4;
+  const sat = o.style === "satelite";
+  ctx.strokeStyle = sat ? "rgba(170,215,235,0.22)" : T.coastHalo;
+  ctx.lineWidth = px * (sat ? 3 : 4);
   ctx.stroke(vectors.coast);
-  ctx.strokeStyle = T.coast;
-  ctx.lineWidth = px * 1.2;
+  ctx.strokeStyle = sat ? "rgba(225,240,245,0.55)" : T.coast;
+  ctx.lineWidth = px * (sat ? 0.7 : 1.2);
   if (T.glow) {
     ctx.shadowColor = T.glow;
     ctx.shadowBlur = 6;
@@ -356,17 +360,26 @@ function drawCopy(
   ctx.stroke(vectors.coast);
   ctx.shadowBlur = 0;
   if (layers.rios) {
-    ctx.strokeStyle = T.river;
-    // O rio engrossa rio abaixo; ponta reta na foz (termina na margem, sem
-    // avançar sobre o mar ou o lago) e emendas redondas entre os trechos.
+    // Rio em três passadas: margem escura e larga, a água e um brilho fino no
+    // meio dos rios grandes. Engrossa rio abaixo; ponta reta na foz (termina na
+    // margem, sem avançar sobre o mar ou o lago) e emendas redondas.
     ctx.lineJoin = "round";
-    const zoom = Math.min(2, Math.sqrt(view.s / 3));
-    for (const r of vectors.rivers)
-      for (const p of r.pieces) {
-        ctx.lineCap = p.butt ? "butt" : "round";
-        ctx.lineWidth = px * (0.45 + p.width * 0.75) * zoom;
-        ctx.stroke(p.path);
-      }
+    const zoom = Math.min(2.4, Math.sqrt(view.s / 3));
+    const water = sat ? "#2f73a3" : T.river;
+    const bank = sat ? "rgba(18,40,28,0.45)" : "rgba(30,60,90,0.28)";
+    const shine = sat ? "rgba(170,215,240,0.55)" : "rgba(220,240,255,0.55)";
+    const widthOf = (w: number) => px * (0.4 + w * 0.8) * zoom;
+    for (const pass of [0, 1, 2] as const) {
+      ctx.strokeStyle = pass === 0 ? bank : pass === 1 ? water : shine;
+      for (const r of vectors.rivers)
+        for (const p of r.pieces) {
+          const w = widthOf(p.width);
+          if (pass === 2 && w < px * 2.2) continue;
+          ctx.lineCap = p.butt ? "butt" : "round";
+          ctx.lineWidth = pass === 0 ? w + px * 1.6 : pass === 1 ? w : w * 0.28;
+          ctx.stroke(p.path);
+        }
+    }
     ctx.lineCap = "round";
   }
   if (layers.estradas) {
@@ -556,24 +569,44 @@ function drawCopy(
     }
   }
   if (layers.marcadores && o.society) {
-    // Marcadores: ícone num disco claro, de tamanho fixo na tela.
-    // De longe, ícones menores; os nomes só bem de perto e onde couberem.
+    // Marcadores: disco na cor da categoria com o ícone em traço branco, de
+    // tamanho fixo na tela (de longe, menores). Ícone próprio do autor: emoji.
     const r = view.s > 6 ? 9 : view.s > 4 ? 7.5 : 6;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `${r * 1.25}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
     for (const m of o.society.markers) {
       const [sx, sy] = toS(m.x, m.y);
       if (sx < -20 || sy < -20 || sx > size.w + 20 || sy > size.h + 20) continue;
+      const g = MARKER_GLYPHS[m.type];
+      const custom = m.icon && m.icon !== MARKER_TYPES[m.type].icon;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fillStyle = T.markerBg;
+      ctx.fillStyle = custom ? T.markerBg : g.color;
       ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = T.markerStroke;
+      ctx.restore();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(255,255,255,0.95)";
       ctx.stroke();
-      ctx.fillStyle = "#2b2a26";
-      ctx.fillText(markerIcon(m), sx, sy + 0.5);
+      if (custom) {
+        ctx.font = `${r * 1.25}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+        ctx.fillStyle = "#2b2a26";
+        ctx.fillText(m.icon!, sx, sy + 0.5);
+      } else {
+        const k = (r * 1.25) / 24;
+        ctx.save();
+        ctx.translate(sx - 12 * k, sy - 12 * k);
+        ctx.scale(k, k);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2.3;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke(glyphPath(m.type));
+        ctx.restore();
+      }
       if (o.selectedMarker === m.key) {
         ctx.beginPath();
         ctx.arc(sx, sy, r + 4, 0, Math.PI * 2);
@@ -674,7 +707,11 @@ function drawCopy(
         f.kind === "estreito" ||
         f.kind === "baia" ||
         f.kind === "fiorde";
-      if (small ? view.s < 5.5 || span < 10 : span < 26) continue;
+      // Menos nomes de uma vez: os detalhes do litoral só bem de perto; ilhas e
+      // penínsulas a meia distância; serras, desertos e golfos sempre que couberem.
+      const medium = f.kind === "peninsula" || f.kind === "ilha" || f.kind === "planalto";
+      if (small ? view.s < 8 || span < 12 : medium ? view.s < 4.5 || span < 30 : span < 30)
+        continue;
       const water = FEATURE_KINDS[f.kind].water;
       const big =
         f.kind === "cordilheira" ||

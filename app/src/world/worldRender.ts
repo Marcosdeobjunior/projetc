@@ -569,8 +569,21 @@ export function bakeBase(
         // Junto da água (mar e lagos) a encosta some aos poucos: o degrau entre o
         // nível do lago e a terra não pode virar uma faixa de sombra ou de brilho.
         const nearWater = Math.max(0, Math.min(1, (v - SEA) / 10));
-        const shade =
-          1 + (Math.max(0.5, Math.min(1.28, 1.02 - (gx + gy) * strength)) - 1) * nearWater;
+        let lit: number;
+        if (mode === "satelite" || mode === "relevo" || mode === "altitude" || mode === "biomas") {
+          // Luz de verdade sobre a superfície (Lambert): sol baixo no noroeste e um
+          // pouco de luz do céu; as encostas viradas para longe escurecem e os
+          // vales fundos ganham sombra de ambiente. Mais relevo que o degrau antigo.
+          const k = mode === "satelite" ? 0.075 + e * 0.05 : 0.06 + e * 0.04;
+          const nx = -gx * k;
+          const ny = -gy * k;
+          const len = Math.hypot(nx, ny, 1);
+          const dot = (nx * -0.55 + ny * -0.55 + 0.63) / len; // luz ≈ (−0,55, −0,55, 0,63)
+          const sky = 1 / len; // quanto do céu a encosta vê
+          const raw = 0.32 + (dot / 0.63) * 0.58 + sky * 0.12;
+          lit = Math.max(0.42, Math.min(1.32, raw));
+        } else lit = Math.max(0.5, Math.min(1.28, 1.02 - (gx + gy) * strength));
+        const shade = 1 + (lit - 1) * nearWater;
         rgb = [rgb[0] * shade, rgb[1] * shade, rgb[2] * shade];
         const o = d.owner[cl]!;
         const cu = d.culture[cl]!;
