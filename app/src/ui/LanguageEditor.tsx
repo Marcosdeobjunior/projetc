@@ -42,6 +42,7 @@ import { useLanguages } from "../state/languages";
 import { Icon } from "./Icon";
 import { Glyph, ScriptText, useGlyphTable } from "./ScriptText";
 import { InlineEdit } from "./InlineEdit";
+import { ConfirmRow } from "./ManuscriptTree";
 import { Select } from "./Select";
 
 /** Texto que só grava ao sair do campo (ou Enter). */
@@ -129,6 +130,7 @@ export function LanguageEditor({
   noteId,
   title,
   onRename,
+  onDelete,
   cover,
   overview,
 }: {
@@ -136,6 +138,8 @@ export function LanguageEditor({
   title: string;
   /** Renomeia a nota do idioma (o arquivo e os links junto). */
   onRename(title: string): void;
+  /** Manda o idioma para a lixeira. */
+  onDelete(): void;
   /** Imagem principal da ficha (URL), mostrada no topo. */
   cover?: string | null;
   /** A ficha da nota (campos, anotações, imagens), no passo "Visão geral". */
@@ -180,10 +184,12 @@ export function LanguageEditor({
                 : "Escolha um ponto de partida. Cada modelo já vem com sons, gramática, uma escrita e um vocabulário básico, e tudo muda depois em cinco passos."}
             </p>
           </div>
-          {restart && (
+          {restart ? (
             <button type="button" className="btn ghost sm" onClick={() => setRestart(false)}>
               Cancelar
             </button>
+          ) : (
+            <DeleteLanguage title={title} onDelete={onDelete} />
           )}
         </header>
         <PresetPicker onPick={start} />
@@ -233,6 +239,7 @@ export function LanguageEditor({
         lang={lang}
         title={title}
         onRename={onRename}
+        onDelete={onDelete}
         cover={cover}
         onRestart={() => setRestart(true)}
       />
@@ -345,16 +352,39 @@ function NameEdit({ title, onRename }: { title: string; onRename(title: string):
   );
 }
 
+/** Botão de excluir, com confirmação no lugar. */
+function DeleteLanguage({ title, onDelete }: { title: string; onDelete(): void }) {
+  const [asking, setAsking] = useState(false);
+  if (asking)
+    return (
+      <div className="lx-confirm">
+        <ConfirmRow
+          text={`Excluir o idioma “${title}”?`}
+          detail="Vai para a Lixeira com o dicionário, a gramática e as escritas. Dá para restaurar."
+          onYes={onDelete}
+          onNo={() => setAsking(false)}
+        />
+      </div>
+    );
+  return (
+    <button type="button" className="btn ghost sm lx-delete" onClick={() => setAsking(true)}>
+      <Icon name="trash" size={13} /> Excluir idioma
+    </button>
+  );
+}
+
 function Hero({
   lang,
   title,
   onRename,
+  onDelete,
   cover,
   onRestart,
 }: {
   lang: Language;
   title: string;
   onRename(title: string): void;
+  onDelete(): void;
   cover?: string | null;
   onRestart(): void;
 }) {
@@ -397,9 +427,12 @@ function Hero({
             </div>
           ))}
         </dl>
-        <button type="button" className="btn ghost sm" onClick={onRestart}>
-          <Icon name="refresh" size={13} /> Outro modelo
-        </button>
+        <div className="lx-hero-actions">
+          <button type="button" className="btn ghost sm" onClick={onRestart}>
+            <Icon name="refresh" size={13} /> Outro modelo
+          </button>
+          <DeleteLanguage title={title} onDelete={onDelete} />
+        </div>
       </div>
     </header>
   );

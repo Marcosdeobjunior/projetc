@@ -316,7 +316,7 @@ depois, em cinco passos (a lista à esquerda mostra o resumo e marca os prontos;
    As palavras que faltam aparecem listadas; **Criar essas palavras** acrescenta todas ao
    dicionário. É um rascunho para ajustar, não um tradutor perfeito.
 
-**Outro modelo** recomeça o idioma do zero. O idioma fica em `.talia/idiomas/` e vai junto na
+**Outro modelo** recomeça o idioma do zero. **Excluir idioma** (no topo da página, ou a lixeira que aparece no cartão ao passar o mouse na aba Idiomas) manda o idioma para a Lixeira, de onde dá para restaurá-lo com tudo. O idioma fica em `.talia/idiomas/` e vai junto na
 sincronização.
 
 #### Calendários: linha do tempo e calendários do mundo

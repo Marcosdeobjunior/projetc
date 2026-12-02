@@ -4,6 +4,7 @@ import {
   addNoteImages,
   findDoc,
   noteImages,
+  removeNote,
   removeNoteImage,
   renameNote,
   setMainNoteImage,
@@ -290,6 +291,12 @@ export function NoteProfile({
           noteId={note.id}
           title={note.title}
           onRename={(t) => void renameDocAndLinks((p) => renameNote(p, note.id, t), note.id)}
+          onDelete={() =>
+            void change(
+              (p) => removeNote(p, note.id),
+              async () => onBack(),
+            )
+          }
           cover={image}
           overview={
             <div className="lx-overview">

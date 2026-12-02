@@ -12159,3 +12159,55 @@ tr:hover .lx-actions .icon-btn,
 .lx-start .lx-name h2 {
   font: 600 28px/1.15 var(--font-brand);
 }
+/* Excluir idioma */
+.world-cards li:has(.world-card-delete),
+.world-cards li:has(.world-card-confirm) {
+  position: relative;
+}
+.world-card-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--panel);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.world-cards li:hover .world-card-delete,
+.world-card-delete:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .world-card-delete {
+    opacity: 1;
+  }
+}
+.world-card-confirm {
+  position: absolute;
+  inset: auto 6px 6px;
+  z-index: 2;
+}
+.world-card-confirm .confirm-row {
+  margin: 0;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.lx-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.lx-hero-actions .lx-confirm {
+  flex-basis: 100%;
+  margin-left: auto;
+}
+.lx-delete:hover {
+  color: var(--danger);
+}
+.lx-confirm {
+  max-width: 320px;
+}
+.lx-confirm .confirm-row {
+  margin: 0;
+}

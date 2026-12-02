@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp, type Session } from "../state/store";
-import { addNote } from "../manuscript/tree";
+import { addNote, removeNote } from "../manuscript/tree";
+import { ConfirmRow } from "./ManuscriptTree";
 import { NOTE_KINDS, type NoteKind } from "../manuscript/types";
 import { buildGraph } from "../links/links";
 import { DOC_ICON, KIND_LABEL } from "../links/context";
@@ -107,6 +108,9 @@ export function WorldView({ session }: { session: Session }) {
   const opened = openId ? project.notes.find((n) => n.id === openId) : undefined;
   // Saindo do Mundo, a próxima visita começa pela lista.
   useEffect(() => () => setOpenId(null), [setOpenId]);
+
+  /** Idioma com a confirmação de exclusão aberta no cartão. */
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   const create = (kind: NoteKind) => {
     let id: string | null = null;
@@ -264,6 +268,30 @@ export function WorldView({ session }: { session: Session }) {
                         )}
                         <b>{n.title}</b>
                       </button>
+                      {n.kind === "idiomas" &&
+                        (deleting === n.id ? (
+                          <div className="world-card-confirm">
+                            <ConfirmRow
+                              text={`Excluir “${n.title}”?`}
+                              detail="Vai para a Lixeira com o idioma inteiro. Dá para restaurar."
+                              onYes={() => {
+                                setDeleting(null);
+                                void change((p) => removeNote(p, n.id));
+                              }}
+                              onNo={() => setDeleting(null)}
+                            />
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="icon-btn world-card-delete"
+                            title={`Excluir ${n.title}`}
+                            aria-label={`Excluir ${n.title}`}
+                            onClick={() => setDeleting(n.id)}
+                          >
+                            <Icon name="trash" size={15} />
+                          </button>
+                        ))}
                     </li>
                   );
                 })}
