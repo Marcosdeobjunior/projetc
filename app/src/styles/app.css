@@ -7314,6 +7314,18 @@ div.row-title {
   background: var(--panel);
   display: grid;
   place-items: center;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.profile-image:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.profile-image:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.profile-image.busy {
+  cursor: progress;
 }
 .profile-image img {
   width: 100%;

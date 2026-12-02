@@ -124,7 +124,22 @@ export function NoteProfile({
       <div className="profile-layout">
         <div className="profile-photo">
           <div
-            className={"profile-image" + (image ? "" : " empty")}
+            className={"profile-image" + (image ? "" : " empty") + (busy ? " busy" : "")}
+            role="button"
+            tabIndex={0}
+            aria-label={gallery.length ? "Adicionar imagens à ficha" : "Escolher imagens da ficha"}
+            title={
+              gallery.length ? "Clique para adicionar imagens" : "Clique para escolher imagens"
+            }
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) input.current?.click();
+            }}
+            onKeyDown={(e) => {
+              if (busy || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              input.current?.click();
+            }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -141,7 +156,7 @@ export function NoteProfile({
                 <small>
                   {missing
                     ? "A imagem não está mais em anexos/."
-                    : "Sem imagem. Escolha uma ou mais, ou arraste para cá."}
+                    : "Sem imagem. Clique para escolher uma ou mais, ou arraste para cá."}
                 </small>
               </span>
             )}
@@ -160,27 +175,18 @@ export function NoteProfile({
               ))}
             </ul>
           )}
-          <div className="profile-photo-actions">
-            <button
-              type="button"
-              className="btn ghost sm"
-              disabled={busy}
-              onClick={() => input.current?.click()}
-            >
-              <Icon name="image" size={14} />{" "}
-              {gallery.length ? "Adicionar imagens" : "Escolher imagens"}
-            </button>
-            {shown && gallery[0] !== shown && (
-              <button
-                type="button"
-                className="btn ghost sm"
-                title="Esta passa a ser a imagem do cartão"
-                onClick={() => void change((p) => setMainNoteImage(p, note.id, shown))}
-              >
-                Tornar principal
-              </button>
-            )}
-            {shown && (
+          {shown && (
+            <div className="profile-photo-actions">
+              {gallery[0] !== shown && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  title="Esta passa a ser a imagem do cartão"
+                  onClick={() => void change((p) => setMainNoteImage(p, note.id, shown))}
+                >
+                  Tornar principal
+                </button>
+              )}
               <button
                 type="button"
                 className="btn ghost sm"
@@ -189,8 +195,8 @@ export function NoteProfile({
               >
                 Tirar
               </button>
-            )}
-          </div>
+            </div>
+          )}
           <input
             ref={input}
             type="file"

@@ -225,8 +225,9 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
   calendário**, **Novo idioma**, **Nova organização**) cria a nota e abre a ficha. Cada tipo fica
   numa subpasta de `notas/` (`calendarios/`, `idiomas/`, `organizacoes/`…).
 - **Ficha:** clique no cartão para abrir a página própria da nota, com:
-  - as **imagens** (retratos do personagem, fotos do lugar): **Escolher imagens** (pode marcar
-    várias de uma vez), ou arraste uma ou mais para o quadro. Elas são copiadas para `anexos/`.
+  - as **imagens** (retratos do personagem, fotos do lugar): clique no quadro para escolher (pode
+    marcar várias de uma vez; com imagens já na ficha, o clique adiciona mais), ou arraste uma ou
+    mais para ele. Elas são copiadas para `anexos/`.
     Com mais de uma, aparecem miniaturas embaixo: clique para ver a imagem em tamanho grande. A
     **principal** (marcada assim) é a que aparece no cartão; **Tornar principal** troca. **Tirar**
     remove a imagem da ficha (o arquivo continua em Anexos);
