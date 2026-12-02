@@ -29,9 +29,10 @@ export const dCol = (a: number, b: number) => {
 };
 export const SEA = 128;
 
-export type Template = "continentes" | "ilhas" | "pangeia";
+export type Template = "terra" | "continentes" | "ilhas" | "pangeia";
 
 export const TEMPLATES: { value: Template; label: string }[] = [
+  { value: "terra", label: "Como a Terra" },
   { value: "continentes", label: "Continentes" },
   { value: "ilhas", label: "Arquipélago" },
   { value: "pangeia", label: "Pangeia" },
@@ -48,7 +49,24 @@ export interface WorldOptions {
   era?: Era;
   /** Terras nos polos (um continente gelado no sul, ilhas e terras no norte). */
   polar?: boolean;
+  /**
+   * Tamanho do planeta em relação à Terra (1 = 40 075 km no equador). Nunca
+   * menor que a Terra: a grade continua 360×180, cada célula fica maior.
+   */
+  size?: number;
 }
+
+/** Tamanhos de planeta oferecidos (sempre a partir do tamanho da Terra). */
+export const PLANET_SIZES: { value: number; label: string }[] = [
+  { value: 1, label: "Igual à Terra" },
+  { value: 1.5, label: "1,5× a Terra" },
+  { value: 2, label: "2× a Terra" },
+  { value: 3, label: "3× a Terra" },
+];
+
+/** Quilômetros por célula (1° de longitude no equador). */
+export const kmPerCell = (map: { options: WorldOptions }) =>
+  111.32 * Math.max(1, map.options.size ?? 1);
 
 export type Era = "fantasia" | "atual";
 export const ERAS: { value: Era; label: string; hint: string }[] = [
@@ -306,8 +324,9 @@ export function seaLevelTemp(c: WorldClimate, lat: number): number {
 }
 
 export const DEFAULT_OPTIONS: Omit<WorldOptions, "seed"> = {
-  template: "continentes",
-  land: 0.34,
+  template: "terra",
+  // Como na Terra: 29% do planeta é terra firme.
+  land: 0.29,
   states: 7,
   burgs: 50,
   polar: true,
@@ -534,6 +553,64 @@ let idCounter = 0;
 export const newId = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
+/** Um pedaço de continente: centro em graus e raio (fração de meia volta). */
+interface Piece {
+  lat: number;
+  lon: number;
+  r: number;
+}
+
+/**
+ * Continentes com a cara dos da Terra, sorteados a cada vez: um grande bloco
+ * no norte (como a Eurásia) com penínsulas ao sul, outro largo que cruza o
+ * equador (como a África), um par ligado norte-sul do outro lado (como as
+ * Américas), um menor no sul (como a Austrália) e arquipélagos. Mais terra no
+ * hemisfério norte, como aqui. Posições, tamanhos e lado variam pela semente.
+ */
+function earthLikePieces(rand: () => number): Piece[][] {
+  const j = (v: number, d: number) => v + (rand() * 2 - 1) * d;
+  // Raios menores que os dos outros tipos: os pedaços se sobrepõem e o nível do
+  // mar corta perto da borda, juntando cada continente num corpo só.
+  const R = (v: number) => v * 0.72 * (0.85 + rand() * 0.3);
+  const lon0 = rand() * 360 - 180;
+  const flip = rand() < 0.5 ? 1 : -1; // espelha leste-oeste
+  const at = (lat: number, lon: number, r: number): Piece => ({
+    lat: Math.max(-70, Math.min(78, j(lat, 4))),
+    lon: lon0 + flip * j(lon, 6),
+    r: R(r),
+  });
+  const chain = (a: [number, number], b: [number, number], n: number, r0: number, r1: number) =>
+    Array.from({ length: n }, (_, k) => {
+      const t = n === 1 ? 0 : k / (n - 1);
+      return at(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, r0 + (r1 - r0) * t);
+    });
+  const span = j(130, 15);
+  const eurasia = [
+    ...chain([52, 0], [58, span * 0.55], 4, 0.1, 0.13),
+    ...chain([58, span * 0.55], [50, span], 3, 0.12, 0.09),
+    at(22, span * 0.42, 0.06), // península (como a Índia)
+    at(26, span * 0.18, 0.06), // península (como a Arábia)
+    at(14, span * 0.75, 0.045), // península (como a Indochina)
+    at(44, span * 0.05, 0.05), // (como a Europa do sul)
+  ];
+  const africa = chain([20, -2], [-28, 12], 4, 0.13, 0.07);
+  const americaN = [
+    ...chain([62, -95], [32, -100], 3, 0.12, 0.09),
+    ...chain([24, -98], [10, -82], 3, 0.04, 0.02),
+  ];
+  const americaS = chain([2, -66], [-48, -70], 4, 0.1, 0.035);
+  const australia = [at(-25, span + j(5, 8), 0.075)];
+  const islands: Piece[][] = [
+    // arquipélago equatorial (como a Indonésia) e um arco no leste (como o Japão)
+    chain([-2, span * 0.78], [-7, span * 0.95], 4, 0.025, 0.02),
+    chain([33, span + 8], [44, span + 14], 3, 0.022, 0.018),
+    [at(-19, 45, 0.03)], // grande ilha (como Madagascar)
+    [at(54, -12, 0.026)], // ilhas (como as Britânicas)
+    [at(-42, span + 40, 0.02)], // (como a Nova Zelândia)
+  ];
+  return [eurasia, africa, americaN, americaS, australia, ...islands];
+}
+
 function generateHeights(o: WorldOptions): Uint8Array {
   const rand = rng(o.seed);
   const between = (a: number, b: number) => a + rand() * (b - a);
@@ -563,12 +640,20 @@ function generateHeights(o: WorldOptions): Uint8Array {
       if (ok) blobs.push(b);
     }
   }
-  const continents = o.template === "continentes";
+  const earth = o.template === "terra";
+  const continents = o.template === "continentes" || earth;
   // Terras polares: um continente gelado no polo sul (como a Antártida) e, no
   // norte, uma terra grande e algumas ilhas (como a Groenlândia e o Ártico).
   const polarOn = o.polar !== false;
   const polarBlobs: { lat: number; lon: number; r: number }[] = [];
-  if (polarOn) {
+  if (polarOn && o.template === "terra") {
+    // Como na Terra: continente gelado no sul e, no norte, mar com uma ilha
+    // grande (como a Groenlândia) e algumas menores.
+    polarBlobs.push({ lat: -90, lon: 0, r: between(0.12, 0.15) });
+    polarBlobs.push({ lat: between(70, 76), lon: between(-180, 180), r: between(0.05, 0.065) });
+    for (let k = 0; k < 2; k++)
+      polarBlobs.push({ lat: between(74, 80), lon: between(-180, 180), r: between(0.018, 0.03) });
+  } else if (polarOn) {
     polarBlobs.push({ lat: -90, lon: 0, r: between(0.1, 0.15) });
     const north = 1 + Math.floor(rand() * 3);
     for (let k = 0; k < north; k++)
@@ -606,6 +691,20 @@ function generateHeights(o: WorldOptions): Uint8Array {
       });
     }
   });
+  if (earth)
+    earthLikePieces(rand).forEach((pieces) => {
+      const id = blobs.length;
+      blobs.push({ x: 0, y: 0, r: 0 });
+      for (const pc of pieces)
+        centers.push({
+          p: cellOnSphere(
+            (((((pc.lon + 180) % 360) + 360) % 360) / 360) * COLS,
+            ((90 - pc.lat) / 180) * ROWS,
+          ),
+          r: pc.r,
+          id,
+        });
+    });
   const polarCenters = polarBlobs.map((b) => ({
     p: cellOnSphere(((b.lon + 180) / 360) * COLS, ((90 - b.lat) / 180) * ROWS),
     r: b.r,
@@ -614,6 +713,7 @@ function generateHeights(o: WorldOptions): Uint8Array {
   const o4 = [o2[0] + 11.7, o2[1] + 5.3, o2[2] + 23.9] as const;
   const polarMask = new Float32Array(COLS * ROWS);
   const per = new Float32Array(blobs.length);
+  const soft = new Float32Array(blobs.length);
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
       const [px, py, pz] = cellOnSphere(x + 0.5, y + 0.5);
@@ -636,13 +736,23 @@ function generateHeights(o: WorldOptions): Uint8Array {
         pm = Math.max(pm, 1 - ang / b.r);
       }
       polarMask[y * COLS + x] = Math.max(0, pm);
+      if (earth) soft.fill(0);
       for (const b of centers) {
         const dot = wx * b.p[0] + wy * b.p[1] + wz * b.p[2];
         const ang = Math.acos(Math.max(-1, Math.min(1, dot))) / Math.PI; // 0 a 1 (meia volta)
         const v = 1 - ang / b.r;
         mask = Math.max(mask, v);
         per[b.id] = Math.max(per[b.id]!, v);
+        // Na Terra, os pedaços do mesmo continente se somam (união suave): o
+        // vale entre dois círculos vizinhos não vira um canal de mar.
+        if (earth && v > 0) soft[b.id] = 1 - (1 - soft[b.id]!) * (1 - v);
       }
+      if (earth)
+        for (let k = 0; k < per.length; k++)
+          if (soft[k]! > 0) {
+            per[k] = soft[k]!;
+            mask = Math.max(mask, soft[k]!);
+          }
       for (const v of per)
         if (v > m1) {
           m2 = m1;
@@ -658,8 +768,8 @@ function generateHeights(o: WorldOptions): Uint8Array {
       if (continents) {
         // Oceano entre continentes: onde dois centros "puxam" quase igual, afunda.
         const gap = Math.max(0, 1 - (m1 - m2) / 0.35);
-        plain[i] = mask * 0.75 + n * 0.3 + relief;
-        raw[i] = plain[i]! - gap * gap * 0.45;
+        plain[i] = earth ? mask * 0.95 + n * 0.16 + relief * 0.85 : mask * 0.75 + n * 0.3 + relief;
+        raw[i] = plain[i]! - gap * gap * (earth ? 0.3 : 0.45);
       } else {
         raw[i] = mask * 0.55 + n * 0.5 + relief;
         plain[i] = raw[i]!;
@@ -720,7 +830,10 @@ function generateHeights(o: WorldOptions): Uint8Array {
         const [px, py, pz] = cellOnSphere(x + 0.5, y + 0.5);
         const w = noise3(px * 2.3 + o3[0], py * 2.3 + o3[1], pz * 2.3 + o3[2], 3);
         const w2 = noise3(px * 7 + o3[1], py * 7 + o3[2], pz * 7 + o3[0], 2);
-        const limit = 50 + w * 8 + w2 * 12;
+        // Na Terra há muita terra até 70-75° no norte (Sibéria, Canadá); nos
+        // outros tipos, a terra fica longe dos polos.
+        const north = y < ROWS / 2;
+        const limit = (earth ? (north ? 72 : 58) : 50) + w * 8 + w2 * 12;
         // Terras polares ficam (não são afastadas do polo nem da borda).
         const keep = polarOn ? smooth(polarMask[y * COLS + x]! * 4) : 0;
         const polar = smooth((lat - limit) / 24) * (1 - keep);
@@ -2072,6 +2185,9 @@ export function parseWorld(raw: string): WorldMap | null {
       burgs: Math.min(300, Math.max(1, Math.round(num(o.burgs) ?? DEFAULT_OPTIONS.burgs))),
       ...(ERAS.some((e) => e.value === o.era) && o.era !== "fantasia" ? { era: o.era as Era } : {}),
       ...(o.polar === true ? { polar: true } : {}),
+      ...(PLANET_SIZES.some((p) => p.value === o.size && p.value > 1)
+        ? { size: o.size as number }
+        : {}),
     };
     const burgs: Burg[] = [];
     for (const b of Array.isArray(d.burgs)

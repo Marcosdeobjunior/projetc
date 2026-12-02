@@ -4,6 +4,7 @@ import {
   DEFAULT_OPTIONS,
   deriveWorld,
   generateWorld,
+  kmPerCell,
   parseWorld,
   ROWS,
   SEA,
@@ -20,8 +21,30 @@ describe("mapa-múndi", () => {
     const b = generateWorld(opts(1));
     expect(Buffer.from(a.heights).equals(Buffer.from(b.heights))).toBe(true);
     const land = a.heights.filter((h) => h >= SEA).length / (COLS * ROWS);
-    expect(land).toBeGreaterThan(0.3);
-    expect(land).toBeLessThan(0.38);
+    expect(land).toBeGreaterThan(DEFAULT_OPTIONS.land - 0.04);
+    expect(land).toBeLessThan(DEFAULT_OPTIONS.land + 0.04);
+  });
+
+  it("como a Terra: 29% de terra, terras altas no norte e planeta do tamanho da Terra", () => {
+    expect(DEFAULT_OPTIONS.template).toBe("terra");
+    const m = generateWorld({ ...DEFAULT_OPTIONS, seed: 7 });
+    let land = 0;
+    let highNorth = 0;
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++) {
+        if (m.heights[y * COLS + x]! < SEA) continue;
+        land++;
+        // entre 50° e 70° N (onde ficariam a Sibéria e o Canadá)
+        if (y >= 20 && y < 40) highNorth++;
+      }
+    expect(land / (COLS * ROWS)).toBeCloseTo(0.29, 2);
+    expect(highNorth).toBeGreaterThan(COLS * 2);
+    // Nunca menor que a Terra.
+    expect(kmPerCell({ options: { ...m.options, size: 0.5 } })).toBeCloseTo(111.32, 1);
+    expect(kmPerCell({ options: { ...m.options, size: 2 } })).toBeCloseTo(222.64, 1);
+    expect(
+      parseWorld(serializeWorld({ ...m, options: { ...m.options, size: 2 } }))!.options.size,
+    ).toBe(2);
   });
 
   it("cria estados com capitais, cidades, rios e estradas", () => {

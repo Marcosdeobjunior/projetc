@@ -8,10 +8,11 @@ import {
   type Derived,
   type WorldMap,
   type WorldState,
+  kmPerCell,
 } from "../world/worldgen";
 import { markerIcon, type Society } from "../world/society";
 import { bigNumber, cellPopulation, metres } from "../world/settlement";
-import { KM_PER_CELL, type BurgMeta } from "./worldDraw";
+import { type BurgMeta } from "./worldDraw";
 import { PlaceFlag } from "./PlaceFlag";
 import {
   type computeEconomy,
@@ -117,7 +118,7 @@ export function StateDialog({
       if (d.owner[i] !== k) continue;
       cells++;
       const y = (i / COLS) | 0;
-      area += Math.cos(((y + 0.5) / ROWS - 0.5) * Math.PI) * KM_PER_CELL * KM_PER_CELL;
+      area += Math.cos(((y + 0.5) / ROWS - 0.5) * Math.PI) * kmPerCell(map) * kmPerCell(map);
       rural += cellPopulation(d, i);
       const t = d.tempC[i]!;
       tSum += t;

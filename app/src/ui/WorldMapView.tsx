@@ -60,6 +60,8 @@ import {
   type Template,
   type WorldMap,
   type WorldOptions,
+  kmPerCell,
+  PLANET_SIZES,
 } from "../world/worldgen";
 import {
   bakeBase,
@@ -72,7 +74,9 @@ import {
 } from "../world/worldRender";
 import { deriveSociety, MARKER_TYPES, MARKER_TYPES_BY_ERA, type Marker } from "../world/society";
 import { bigNumber, ruralPopulation, settlementInfo } from "../world/settlement";
-import { drawWorld, KM_PER_CELL, stateMask, type BurgMeta } from "./worldDraw";
+import { drawWorld, stateMask, type BurgMeta } from "./worldDraw";
+import { PolarView } from "./PolarView";
+import { MapLegend } from "./MapLegend";
 import { Icon } from "./Icon";
 import { Select } from "./Select";
 
@@ -263,7 +267,23 @@ function GenerateForm({
         />
       </label>
       <label className="wm-row">
-        <span>Terra: {Math.round(o.land * 100)}%</span>
+        <span>Tamanho do planeta</span>
+        <Select
+          value={String(o.size ?? 1)}
+          options={PLANET_SIZES.map((p) => ({ value: String(p.value), label: p.label }))}
+          onChange={(v) => setO({ ...o, size: Math.max(1, Number(v) || 1) })}
+        />
+      </label>
+      <p className="wm-hint">
+        {(40075 * (o.size ?? 1)).toLocaleString("pt-BR")} km de volta no equador.
+        {o.template === "terra" &&
+          " Continentes, polos e clima como os da Terra; a forma muda a cada mapa."}
+      </p>
+      <label className="wm-row">
+        <span>
+          Terra firme: {Math.round(o.land * 100)}%
+          {Math.round(o.land * 100) === 29 ? " (como a Terra)" : ""}
+        </span>
         <input
           type="range"
           min={15}
@@ -361,6 +381,8 @@ function WorldEditor({
   const [toolsOpen, setToolsOpen] = useStoredFlag("talia.mapa.ferramentas", true);
   const [panelOpen, setPanelOpen] = useStoredFlag("talia.mapa.opcoes", true);
   const [globe, setGlobe] = useStoredFlag("talia.mapa.globo", false);
+  /** Vista dos polos (dois discos vistos de cima), por cima do plano. */
+  const [poles, setPoles] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
@@ -1245,17 +1267,58 @@ function WorldEditor({
             }}
           />
         )}
+        {!poles && <MapLegend mode={mode} />}
+        {poles && !globe && (
+          <PolarView
+            base={base}
+            onPick={(lat, lon) => {
+              setPoles(false);
+              const s = Math.max(6, Math.min(size.w / COLS, size.h / ROWS) * 2.5);
+              const x = ((lon + 180) / 360) * COLS;
+              const y = ((90 - lat) / 180) * ROWS;
+              setViewT({ s, x: size.w / 2 - x * s, y: size.h / 2 - y * s });
+            }}
+          />
+        )}
         <div className="wm-view-toggle segmented wide" role="radiogroup" aria-label="Vista">
-          <button type="button" role="radio" aria-checked={!globe} onClick={() => setGlobe(false)}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!globe && !poles}
+            onClick={() => {
+              setGlobe(false);
+              setPoles(false);
+            }}
+          >
             Plano
           </button>
-          <button type="button" role="radio" aria-checked={globe} onClick={() => setGlobe(true)}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={globe}
+            onClick={() => {
+              setGlobe(true);
+              setPoles(false);
+            }}
+          >
             Globo
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={poles && !globe}
+            title="Os dois polos vistos de cima, sem a deformação do mapa plano"
+            onClick={() => {
+              setGlobe(false);
+              setPoles(true);
+            }}
+          >
+            Polos
           </button>
         </div>
         <canvas
           ref={canvas}
-          hidden={globe}
+          hidden={globe || poles}
           className={"tool-" + tool}
           style={{ width: size.w, height: size.h }}
           onPointerDown={onDown}
@@ -1579,7 +1642,7 @@ function WorldEditor({
                           )
                         : 0,
                     0,
-                  ) * KM_PER_CELL,
+                  ) * kmPerCell(map),
                 ).toLocaleString("pt-BR")}{" "}
                 km · gerada pelo mapa
               </p>
@@ -1621,7 +1684,7 @@ function WorldEditor({
                 ))}
               </div>
               <p className="wm-meta">
-                {Math.round(routeInfo.length * KM_PER_CELL).toLocaleString("pt-BR")} km ·{" "}
+                {Math.round(routeInfo.length * kmPerCell(map)).toLocaleString("pt-BR")} km ·{" "}
                 {route.points.length} pontos de passagem
               </p>
               <div className="profile-photo-actions">
@@ -1822,8 +1885,12 @@ function WorldEditor({
                   <div className="wm-modes" role="radiogroup" aria-label="Estilo do mapa">
                     {(
                       [
-                        ["biomas", "Biomas"],
+                        ["satelite", "Satélite"],
+                        ["biomas", "Padrão"],
                         ["relevo", "Relevo"],
+                        ["altitude", "Altitude"],
+                        ["temperatura", "Temperatura"],
+                        ["chuva", "Chuva"],
                         ["politico", "Político"],
                         ["culturas", "Culturas"],
                         ["religioes", "Religiões"],

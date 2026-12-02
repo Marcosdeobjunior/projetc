@@ -486,6 +486,19 @@ direções e bustrofédon).
   mesmo: quando o giro para e o zoom passa de 1,5 × `TEX`, assa o trecho visível (pela prop
   `bakeRegion`), desenha costa, rios e fronteiras nele com `drawWorld` e sobe como segunda textura
   (`dtex`, retângulo `drect` em uv); o shader usa essa textura dentro do retângulo.
+- Mundo como a Terra (`template: "terra"`, o padrão, com 29% de terra): `earthLikePieces` sorteia
+  continentes em cadeias de pedaços (círculos sobre a esfera) com a disposição da Terra (bloco
+  largo no norte com penínsulas, um que cruza o equador, um par norte-sul, um no sul e
+  arquipélagos), rodados e espelhados pela semente; os pedaços do mesmo continente se juntam por
+  união suave (sem canais entre eles); a terra pode ir até ~72° N e ~58° S, e os polos têm um
+  continente gelado no sul e só uma ilha grande e ilhotas no norte. `options.size` (≥ 1) é o
+  tamanho do planeta: `kmPerCell(map)` (111,32 km × tamanho) vale para a escala, as rotas e a área
+  dos estados; a escala do mapa plano usa a latitude do meio da tela.
+- Estilos de dados em `bakeBase`: `satelite` (cores naturais por bioma, rocha, neve e frio),
+  `altitude` (faixas de altitude e batimetria), `temperatura` (`tempC`) e `chuva` (`moist`), sem a
+  cor dos estados por cima; gelo marinho abaixo de −2 °C em satélite, biomas e relevo. Legenda em
+  `ui/MapLegend.tsx`. Vista dos polos em `ui/PolarView.tsx`: projeção azimutal equidistante amostrada
+  da imagem do planeta (do polo até 30°); no plano, a sobra além do polo é só uma faixa com o nome.
 - Clima, culturas e nomes (ideias estudadas no Fantasy Map Generator, de código aberto, e
   reimplementadas aqui): `climate()` em `world/worldgen.ts` calcula a temperatura em °C (trópicos,
   queda até os polos, −6,5 °C/km) e a chuva por ventos predominantes em faixas de 30° (umidade

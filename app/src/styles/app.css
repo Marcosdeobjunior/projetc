@@ -12458,3 +12458,84 @@ tr:hover .lx-actions .icon-btn,
   background: var(--accent);
   color: var(--on-accent);
 }
+/* Mapa-múndi: legenda dos estilos de dados e vista dos polos */
+.wm-hint {
+  margin: -4px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.wm-legend {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: min(300px, calc(100% - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  pointer-events: none;
+}
+.wm-legend-bar {
+  height: 10px;
+  border-radius: 5px;
+}
+.wm-legend-ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+}
+.polar-view {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 56px 16px 24px;
+  overflow: auto;
+  background: radial-gradient(circle at 50% 40%, #16233a, #0a0f1a 70%);
+}
+.polar-disc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.polar-disc canvas {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 20px 60px -20px rgba(0, 0, 0, 0.8);
+  cursor: crosshair;
+}
+.polar-disc figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #e9eef5;
+  font-size: 12px;
+}
+.polar-disc figcaption b {
+  font: 600 16px var(--font-brand);
+}
+.polar-disc figcaption span {
+  color: rgba(233, 238, 245, 0.7);
+}
+.polar-view canvas {
+  position: static;
+  inset: auto;
+  display: block;
+  max-width: none;
+}

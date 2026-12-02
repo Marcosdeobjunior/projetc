@@ -17,7 +17,30 @@ import {
  */
 
 export type MapMode =
-  "biomas" | "relevo" | "politico" | "culturas" | "religioes" | "economia" | "riqueza";
+  | "satelite"
+  | "biomas"
+  | "relevo"
+  | "altitude"
+  | "temperatura"
+  | "chuva"
+  | "politico"
+  | "culturas"
+  | "religioes"
+  | "economia"
+  | "riqueza";
+
+/** Estilos de dados físicos: sem a cor dos estados por cima (só as fronteiras). */
+const DATA_MODES: MapMode[] = ["satelite", "altitude", "temperatura", "chuva"];
+
+/** Estilos da natureza (o resto é humano: político, culturas…). */
+export const NATURE_MODES: MapMode[] = [
+  "satelite",
+  "biomas",
+  "relevo",
+  "altitude",
+  "temperatura",
+  "chuva",
+];
 
 /** Pixels por célula na imagem de fundo. */
 export const PX = 3;
@@ -38,6 +61,76 @@ const SNOW = hex("#f5f7f8");
 const POLITICAL_LAND = hex("#efe6d0");
 const MODERN_DEEP = hex("#5f9ccb");
 const MODERN_SHALLOW = hex("#b9dcf2");
+
+/** Escala de cores por faixas: interpola entre os pontos. */
+function ramp(stops: [number, [number, number, number]][], v: number): [number, number, number] {
+  if (v <= stops[0]![0]) return stops[0]![1];
+  for (let i = 1; i < stops.length; i++) {
+    const [t1, c1] = stops[i]!;
+    const [t0, c0] = stops[i - 1]!;
+    if (v <= t1) return lerp3(c0, c1, (v - t0) / (t1 - t0));
+  }
+  return stops[stops.length - 1]![1];
+}
+
+/** Temperatura (°C): roxo gelado → azul → verde → amarelo → vermelho. */
+export const TEMP_STOPS: [number, [number, number, number]][] = [
+  [-40, hex("#3b1c6e")],
+  [-25, hex("#3c4fb5")],
+  [-10, hex("#4aa3df")],
+  [0, hex("#bfe6f2")],
+  [10, hex("#8fcf7a")],
+  [20, hex("#f2d55c")],
+  [28, hex("#f08a3c")],
+  [36, hex("#c8302a")],
+];
+/** Chuva (umidade 0 a 1): seco → úmido. */
+export const RAIN_STOPS: [number, [number, number, number]][] = [
+  [0, hex("#a5683a")],
+  [0.2, hex("#e3c27a")],
+  [0.4, hex("#d9e08a")],
+  [0.6, hex("#7fc06a")],
+  [0.8, hex("#2f9a8a")],
+  [1, hex("#1f5fa8")],
+];
+/** Altitude: verdes baixos → marrons → branco; mar em azuis pela profundidade. */
+export const ALT_STOPS: [number, [number, number, number]][] = [
+  [0, hex("#4f9a5a")],
+  [0.08, hex("#8fbf6a")],
+  [0.2, hex("#dccf84")],
+  [0.38, hex("#c99a5b")],
+  [0.58, hex("#9a6a4a")],
+  [0.78, hex("#b9aaa0")],
+  [1, hex("#ffffff")],
+];
+const BATHY: [number, [number, number, number]][] = [
+  [0, hex("#0b2552")],
+  [0.5, hex("#1d4f8f")],
+  [0.85, hex("#3f86c4")],
+  [1, hex("#9ccbe8")],
+];
+/** Cores "de satélite" por bioma (tons naturais, menos saturados). */
+const SAT_RGB = [
+  "#1c3a5e", // mar
+  "#cdb28a", // deserto quente
+  "#a99f86", // deserto frio
+  "#b4a464", // savana
+  "#8d9c5a", // campos
+  "#5f7d3a", // floresta tropical sazonal
+  "#3e6232", // floresta temperada
+  "#24502a", // floresta tropical
+  "#2c5436", // floresta úmida temperada
+  "#34503a", // taiga
+  "#8a8670", // tundra
+  "#eef2f4", // geleira
+  "#41603c", // pântano
+  "#7d7368", // montanha
+  "#8d8a84", // área urbana
+  "#b5aa6a", // lavouras
+].map(hex);
+const SEA_ICE = hex("#e6eef3");
+const SAT_DEEP = hex("#0e2340");
+const SAT_SHALLOW = hex("#1f5a7a");
 
 /** Relevo: verde baixo → amarelo → marrom → branco no alto. */
 const RELIEF: [number, [number, number, number]][] = [
@@ -358,10 +451,49 @@ export function bakeBase(
           const f = 1 + (vnoise(x * 9 + y * 3, y * 9) - 0.5) * 0.05;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
         }
+        const depthK = Math.max(0, Math.min(1, v / (SEA - 1)));
+        if (mode === "satelite") rgb = lerp3(SAT_DEEP, SAT_SHALLOW, Math.pow(depthK, 2.2));
+        else if (mode === "altitude") rgb = ramp(BATHY, depthK);
+        else if (mode === "temperatura")
+          rgb = lerp3(ramp(TEMP_STOPS, fieldAt(d.tempC, x, y)), rgb, 0.25);
+        else if (mode === "chuva") rgb = lerp3(rgb, [150, 168, 186], 0.55);
+        // Gelo marinho: o mar que congela perto dos polos (abaixo de −2 °C).
+        if (mode === "satelite" || mode === "biomas" || mode === "relevo") {
+          const tc = fieldAt(d.tempC, x, y);
+          const ice = Math.max(0, Math.min(1, (-2 - tc) / 6));
+          if (ice > 0) {
+            const grain = fine ? 0.94 + vnoise(x * 6, y * 6) * 0.08 : 1;
+            rgb = lerp3(
+              rgb,
+              [SEA_ICE[0] * grain, SEA_ICE[1] * grain, SEA_ICE[2] * grain],
+              ice * 0.92,
+            );
+          }
+        }
       } else {
         const e = Math.max(0, (v - SEA) / 127);
         if (mode === "relevo") rgb = relief(e);
-        else if (
+        else if (mode === "altitude") rgb = ramp(ALT_STOPS, e);
+        else if (mode === "temperatura") rgb = ramp(TEMP_STOPS, fieldAt(d.tempC, x, y));
+        else if (mode === "chuva") rgb = ramp(RAIN_STOPS, fieldAt(d.moist, x, y));
+        else if (mode === "satelite") {
+          const jx = Math.sin(x * 1.9 + y * 0.7) * 0.45 + Math.sin(y * 3.1 - x * 0.4) * 0.3;
+          const jy = Math.sin(y * 1.7 - x * 0.9) * 0.45 + Math.sin(x * 2.9 + y * 0.5) * 0.3;
+          const t = tintAt(x + jx, y + jy, (c) => (d.land[c] ? SAT_RGB[d.biome[c]!] : undefined));
+          rgb = t ? t.rgb : SAT_RGB[4]!;
+          // Rocha nas encostas, neve no alto e nos lugares gelados.
+          const temp = fieldAt(d.tempC, x, y);
+          const rock = Math.max(0, Math.min(1, (e - 0.45) / 0.25));
+          if (rock > 0) rgb = lerp3(rgb, [112, 104, 96], rock * 0.6);
+          const snow = Math.max(0, Math.min(1, (e - (0.7 + Math.max(0, temp) * 0.012)) / 0.08));
+          const cold = Math.max(0, Math.min(1, (-8 - temp) / 8));
+          const white = Math.max(snow, cold);
+          if (white > 0) rgb = lerp3(rgb, [238, 242, 245], white * 0.9);
+          // Variação natural (manchas de vegetação, solo exposto).
+          const n = vnoise(x * 2.2, y * 2.2) * 0.6 + vnoise(x * 7, y * 7) * 0.4;
+          const f = 0.9 + n * 0.2;
+          rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+        } else if (
           mode === "politico" ||
           mode === "culturas" ||
           mode === "religioes" ||
@@ -417,7 +549,13 @@ export function bakeBase(
           mode === "religioes" ||
           mode === "economia" ||
           mode === "riqueza";
-        const strength = flat ? 0.012 : 0.026 + e * 0.03;
+        const strength = flat
+          ? 0.012
+          : mode === "temperatura" || mode === "chuva"
+            ? 0.014
+            : mode === "satelite"
+              ? 0.034 + e * 0.04
+              : 0.026 + e * 0.03;
         // De perto: grão do terreno em três escalas (mais áspero nas serras).
         if (fine && !flat) {
           const n =
@@ -441,7 +579,11 @@ export function bakeBase(
         } else if (mode === "religioes" || mode === "economia" || mode === "riqueza") {
           const r = faith?.cells[cl] ?? -1;
           if (r >= 0 && faithRgb[r]) rgb = lerp3(rgb, faithRgb[r]!, 0.6);
-        } else if ((states || mode === "politico") && o >= 0 && stateRgb[o]) {
+        } else if (
+          ((states && !DATA_MODES.includes(mode)) || mode === "politico") &&
+          o >= 0 &&
+          stateRgb[o]
+        ) {
           // De perto: a cor do estado se mistura com a do vizinho na fronteira.
           const a = mode === "politico" ? 0.55 : 0.32;
           if (fine) {
@@ -454,7 +596,10 @@ export function bakeBase(
         }
       }
       // Mundo real: estilo de atlas moderno (mar claro, cores limpas).
-      if (d.era === "atual") {
+      if (
+        d.era === "atual" &&
+        (mode === "biomas" || mode === "relevo" || !NATURE_MODES.includes(mode))
+      ) {
         if (v < SEA - 0.5) {
           const depth = Math.max(0, Math.min(1, v / (SEA - 1)));
           rgb = lerp3(MODERN_DEEP, MODERN_SHALLOW, Math.pow(depth, 2));

@@ -6,6 +6,7 @@ import {
   type Derived,
   type RouteType,
   type WorldMap,
+  kmPerCell,
 } from "../world/worldgen";
 import type { buildProvinceVectors, buildVectors } from "../world/worldRender";
 import { markerIcon, type Society } from "../world/society";
@@ -68,7 +69,6 @@ export interface DrawOptions {
 }
 
 /** Quilômetros por célula (1° no equador de um planeta do tamanho da Terra). */
-export const KM_PER_CELL = 111;
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 
@@ -174,9 +174,17 @@ function anchor(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.restore();
 }
 
-function scaleBar(ctx: CanvasRenderingContext2D, view: View, size: { w: number; h: number }) {
+function scaleBar(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  size: { w: number; h: number },
+  km: number,
+) {
+  // Na latitude do meio da tela (no plano, o grau de longitude encolhe com o cosseno).
+  const lat = 90 - ((size.h / 2 - view.y) / view.s / ROWS) * 180;
+  const shrink = Math.max(0.05, Math.cos((Math.max(-89, Math.min(89, lat)) * Math.PI) / 180));
   // Um comprimento "redondo" que ocupe ~120 px.
-  const kmPerPx = KM_PER_CELL / view.s;
+  const kmPerPx = (km * shrink) / view.s;
   const target = kmPerPx * 120;
   const pow = 10 ** Math.floor(Math.log10(target));
   const nice = [1, 2, 5, 10].map((m) => m * pow).find((v) => v >= target * 0.6) ?? pow * 10;
@@ -262,33 +270,31 @@ export function drawWorld(ctx: CanvasRenderingContext2D, o: DrawOptions) {
     const bottom = view.y + ROWS * view.s;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    // Além do polo, o mundo continua do outro lado (180° adiante) e de cabeça para
-    // baixo: é isso que aparece acima do polo norte e abaixo do polo sul.
+    // Além do polo não há mais mapa: uma faixa neutra com o nome do polo (o
+    // planeta de cabeça para baixo ali confundia; os polos têm vista própria).
     const beyondPole = (edge: number, up: boolean) => {
-      const h = ROWS * view.s;
       ctx.save();
-      ctx.beginPath();
-      if (up) ctx.rect(0, 0, size.w, edge);
-      else ctx.rect(0, edge, size.w, size.h - edge);
-      ctx.clip();
-      ctx.translate(0, edge * 2);
-      ctx.scale(1, -1);
-      // espelhado em torno da borda; deslocado meia volta na longitude
-      for (const k of [-1.5, -0.5, 0.5]) {
-        const x = view.x + k * width;
-        ctx.drawImage(o.base, x - 0.5, up ? edge : edge - h, width + 1, h);
-        ctx.save();
-        ctx.translate(x, up ? edge : edge - h);
-        ctx.scale(view.s, view.s);
-        ctx.strokeStyle = T.coast;
-        ctx.lineWidth = 1.2 / view.s;
-        ctx.stroke(o.vectors.coast);
-        ctx.restore();
+      const g = ctx.createLinearGradient(0, edge, 0, up ? 0 : size.h);
+      g.addColorStop(0, "rgba(255,255,255,0.10)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      if (up) ctx.fillRect(view.x, 0, width, edge);
+      else ctx.fillRect(view.x, edge, width, size.h - edge);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(view.x, edge - 0.5, width, 1);
+      const room = up ? edge : size.h - edge;
+      if (room > 26) {
+        ctx.font = `600 12px ${SERIF}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        ctx.fillText(
+          up ? "Polo Norte · 90° N" : "Polo Sul · 90° S",
+          view.x + width / 2,
+          up ? edge - 14 : edge + 14,
+        );
       }
       ctx.restore();
-      // Linha discreta marcando o polo.
-      ctx.fillStyle = "rgba(255,255,255,0.18)";
-      ctx.fillRect(view.x, edge - 0.5, width, 1);
     };
     if (top > 0) beyondPole(top, true);
     if (bottom < size.h) beyondPole(bottom, false);
@@ -712,7 +718,7 @@ function drawCopy(
     }
   }
   if (o.furniture) {
-    scaleBar(ctx, view, size);
+    scaleBar(ctx, view, size, kmPerCell(o.map));
     compass(ctx, size.w - 50, 100, 26);
   }
 }

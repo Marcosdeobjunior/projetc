@@ -1270,10 +1270,9 @@ congelado e o painel mostra as coordenadas (latitude e longitude) sob o mouse. O
 o mesmo tamanho real no equador e perto dos polos (no globo não ficam esticados), e, para que tudo
 apareça inteiro no mapa plano, o planeta é girado para que a borda de 180° caia num oceano e não
 há terra nas latitudes muito altas (onde o plano deforma). No mapa plano, como em todo mapa-múndi desse tipo, o que
-fica perto dos polos aparece esticado na horizontal, e a sobra acima e abaixo mostra o que existe
-do outro lado do polo. Na primeira vez, escolha o **tipo de
-mundo** (Continentes, Arquipélago ou Pangeia), quanto é **terra**, quantos **estados** e
-**cidades**, se há **terras nos polos**, e clique em **Gerar mapa**. Em Continentes, o app cria de
+fica perto dos polos aparece esticado na horizontal, e a sobra acima e abaixo mostra só uma faixa com o nome do polo; para ver os polos sem deformação, use a vista **Polos**. Na primeira vez, escolha o **tipo de
+mundo** (**Como a Terra**, o padrão, Continentes, Arquipélago ou Pangeia), o **tamanho do planeta** (igual à Terra, 40.075 km de volta no equador, ou maior: 1,5×, 2× ou 3×; nunca menor), quanto é **terra** (29% como na Terra), quantos **estados** e
+**cidades**, se há **terras nos polos**, e clique em **Gerar mapa**. Em **Como a Terra**, o app sorteia continentes com a cara dos daqui: um grande bloco no norte com penínsulas ao sul (como a Eurásia), um largo que cruza o equador (como a África), um par ligado de norte a sul do outro lado (como as Américas), um menor no sul (como a Austrália), arquipélagos, mais terra no hemisfério norte, terras até perto de 75° N, um continente gelado no polo sul e mar com uma ilha grande no norte (como a Groenlândia); a forma muda a cada mapa. Em Continentes, o app cria de
 3 a 6 continentes separados por oceano, cada um com penínsulas, golfos e serras junto às bordas
 (como os Andes); com terras nos polos, há um continente gelado no polo sul e uma terra grande com
 ilhas no norte (no mapa plano, como em todo mapa-múndi, elas aparecem esticadas; no globo, no
@@ -1378,7 +1377,7 @@ inventados) e **estradas** entre elas.
 - **Cidades:** o tipo vem do lugar (Porto, Lacustre, Montanha, Fluvial, Nômade, Caça, Genérico) e
   os elementos vêm da população: cidades grandes quase sempre têm muralha e cidadela; templo e
   favela aparecem com o tamanho.
-- **Plano ou Globo:** o botão no alto do mapa alterna entre o mapa plano e o **globo**, desenhado
+- **Plano, Globo ou Polos:** o botão no alto do mapa alterna entre o mapa plano, o **globo** e os **Polos** (os dois polos vistos de cima, do polo até 30°, sem a deformação do plano, com paralelos, meridianos e o círculo polar; passe o mouse para ver a coordenada e clique para ir ao ponto no mapa plano). O globo é desenhado
   na placa de vídeo (gira sem atraso). Arraste para girar, a roda do mouse (ou **+**/**−**)
   aproxima e **⟳** faz o planeta girar sozinho; nomes de reinos e cidades aparecem no lado
   visível, com luz, atmosfera e as linhas de latitude e longitude. Clicar numa cidade abre o
@@ -1386,7 +1385,7 @@ inventados) e **estradas** entre elas.
 - **Navegar:** roda do mouse aproxima (no ponto do mouse), arrastar move; **+**, **−** e o botão
   de mapa inteiro ficam no canto. Embaixo à esquerda aparece o bioma, o estado e a altitude do
   ponto sob o mouse.
-- **Estilo:** **Biomas**, **Relevo** (cores de altitude), **Político** (estados em cores
+- **Estilo:** **Satélite** (cores naturais, como uma foto do espaço, com neve, gelo marinho nos polos e sombra das serras), **Padrão** (biomas), **Relevo**, **Altitude** (terra em faixas de altitude e mar em azuis pela profundidade), **Temperatura** (média em °C, do roxo gelado ao vermelho) e **Chuva** (do seco ao muito úmido), com legenda no canto; e **Político** (estados em cores
   chapadas, como num atlas), **Culturas**, **Religiões**, **Economia** ou **Riqueza**. **Camadas** liga e desliga rios,
   estradas, fronteiras, a cor dos estados, províncias, cidades, marcadores e nomes.
 - **Ferramentas** (à esquerda): **Mover** (arrasta o mapa; clique numa cidade, num estado ou num
