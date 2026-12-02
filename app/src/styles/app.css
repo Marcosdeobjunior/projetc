@@ -13116,3 +13116,193 @@ tr:hover .lx-actions .icon-btn,
     display: none;
   }
 }
+
+@media (min-width: 901px) {
+  .wm-status {
+    max-width: calc(100% - 340px);
+  }
+}
+/* Mapa plano: busca "Ir até…" e minimapa no canto direito. */
+.wm-search {
+  z-index: 4;
+  width: min(260px, calc(100% - 140px));
+}
+.wm-canvas .wm-minimap {
+  position: absolute;
+  inset: auto;
+  top: 108px;
+  right: 14px;
+  z-index: 4;
+  border: 1px solid var(--chrome-line);
+  border-radius: 10px;
+  box-shadow: var(--chrome-shadow);
+  cursor: pointer;
+  touch-action: none;
+}
+@media (max-width: 900px) {
+  .wm-canvas .wm-minimap {
+    display: none;
+  }
+}
+/* Régua do mapa. */
+.wm-measure {
+  position: absolute;
+  left: 50%;
+  bottom: 62px;
+  z-index: 4;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 140px));
+  padding: 10px 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 14px;
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  font: 12.5px/1.45 var(--font-ui);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+}
+.wm-measure-main {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.wm-measure-main strong {
+  font: 600 18px/1.2 var(--font-ui);
+  color: #ffd666;
+  font-variant-numeric: tabular-nums;
+}
+.wm-measure-main span {
+  color: var(--chrome-muted);
+}
+.wm-measure-main button {
+  margin-left: auto;
+  color: var(--chrome-fg);
+}
+.wm-measure-travel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wm-measure-travel li {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.wm-measure-travel span {
+  color: var(--chrome-muted);
+  font-size: 11.5px;
+}
+.wm-measure-travel b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Janela de exportação. */
+.wm-export .segmented button {
+  flex: 1;
+}
+.wm-export-layers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+.wm-export-layers label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.wm-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+/* Vista Atlas (projeções). */
+.atlas-view {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: radial-gradient(ellipse at 50% 45%, #10243a 0%, #070d17 75%);
+}
+.atlas-view canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.atlas-proj {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  top: 62px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 3px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 999px;
+  background: var(--chrome-bg);
+  box-shadow: var(--chrome-shadow);
+  backdrop-filter: blur(10px) saturate(1.2);
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.atlas-proj button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--chrome-muted);
+  font-size: 12.5px;
+}
+.atlas-proj button[aria-checked="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--chrome-fg);
+}
+/* Aviso discreto enquanto o worker refaz o mundo. */
+.wm-busy {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 999px;
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  font: 500 12px/1 var(--font-ui);
+  box-shadow: var(--chrome-shadow);
+  pointer-events: none;
+}
+.wm-busy-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: wm-busy 0.9s ease-in-out infinite alternate;
+}
+@keyframes wm-busy {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-busy-dot {
+    animation: none;
+  }
+}

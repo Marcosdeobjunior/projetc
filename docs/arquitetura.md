@@ -617,7 +617,19 @@ direções e bustrofédon).
   ruas em grade alinhadas à estrada principal no lugar das ruas sinuosas.
 - Desenho do mapa-múndi em `ui/worldDraw.ts` (`drawWorld`, usado na tela e no "Exportar
   imagem"). O editor só refaz `deriveWorld` quando muda a geografia (alturas, posições das
-  cidades, capitais); renomear ou mudar cor não refaz. Enquanto o pincel pinta, a imagem de fundo
+  cidades, capitais); renomear ou mudar cor não refaz. Depois do primeiro cálculo (síncrono),
+  `deriveWorld` roda num Web Worker embutido (`world/derive.worker.ts` via `?worker&inline`,
+  cliente em `world/deriveAsync.ts`, com recurso síncrono se o worker não existir); o editor
+  guarda o par `geo`/`derived` coerente (`worldCalc`) e mostra o anterior até o novo chegar (a
+  prévia da pintura fica até lá). A CSP do Tauri permite `worker-src 'self' blob:` para isso.
+  Navegação: `flyTo` (voo com easing), zoom suave da roda (alvo + rAF), inércia ao soltar o
+  arrasto (`glide`) e pinça com dois toques (`touches`/`pinch`); minimapa em
+  `ui/WorldMiniMap.tsx`; busca "Ir até…" reaproveita os lugares do globo. Régua: funções puras em
+  `world/measure.ts` (círculo máximo, área esférica, tempos por época). Vista Atlas
+  (`ui/AtlasView.tsx`): o planeta é desenhado por `drawWorld` em equirretangular e reprojetado
+  uma vez por linha (`world/projections.ts`: Robinson por tabela, Equal Earth e Mollweide por
+  fórmula; inversa por tabela densa de latitudes); zoom e arrasto só reposicionam a imagem, e a
+  grade é vetorial. Nomes ao longo de linhas em `ui/mapText.ts` (`textOnPath`). Enquanto o pincel pinta, a imagem de fundo
   é assada em 1 px por célula e só a costa é recalculada (`coastPath`); o resto espera soltar.
   Cidades arrastadas só movem o marcador até soltar.
 - Planeta e globo: na tela, o mapa plano é um planeta só (`single`: recortado nas bordas; as cópias

@@ -455,10 +455,15 @@ export function bakeBase(
             ? 1
             : 0;
         if (saltK > 0) rgb = lerp3(rgb, SALT_LAKE, 0.55 * saltK);
-        // De perto: leve ondulação na água.
+        // De perto: leve ondulação na água e espuma junto à costa.
         if (fine) {
           const f = 1 + (vnoise(x * 9 + y * 3, y * 9) - 0.5) * 0.05;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+          if (v > SEA - 4 && d.lake[cell]! < 0) {
+            const near = (v - (SEA - 4)) / 4;
+            const foam = Math.max(0, vnoise(x * 16, y * 16 + v * 0.1) - 0.45) * 2;
+            rgb = lerp3(rgb, [235, 244, 248], Math.min(0.55, near * foam * 0.7));
+          }
         }
         const depthK = Math.max(0, Math.min(1, v / (SEA - 1)));
         if (mode === "satelite") rgb = lerp3(SAT_DEEP, SAT_SHALLOW, Math.pow(depthK, 2.2));
@@ -547,6 +552,26 @@ export function bakeBase(
             const g = Math.sin(ax * 2.3 + ay * 1.1) * Math.sin(ay * 2.9 - ax * 0.7);
             const f = 0.93 + 0.1 * g;
             rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+          }
+        }
+        // De perto, detalhes de cada paisagem (no satélite e no padrão): dunas nos
+        // desertos, fendas nas geleiras e copas nas matas do satélite.
+        if (fine && (mode === "satelite" || mode === "biomas")) {
+          const b = d.land[cl] ? d.biome[cl]! : 0;
+          if (b === 1 || b === 2) {
+            const dune = Math.sin((x * 0.8 + y * 0.35) * 18 + vnoise(x * 2, y * 2) * 7);
+            const f = 1 + dune * 0.06 * bakeSettings.texture;
+            rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+          } else if (b === 11) {
+            const ridge = 1 - Math.abs(vnoise(x * 6, y * 6) * 2 - 1);
+            if (ridge > 0.92) {
+              const f = 1 - (ridge - 0.92) * 2.2;
+              rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f * 1.02];
+            }
+          } else if (mode === "satelite" && b >= 5 && b <= 9) {
+            const c = vnoise(x * 24, y * 24);
+            const k = 1 - (0.14 - 0.22 * c * c) * bakeSettings.texture;
+            rgb = [rgb[0] * k, rgb[1] * k, rgb[2] * k];
           }
         }
         // Sombreamento: luz principal do noroeste e luz ambiente; mais forte nas serras.
@@ -1100,9 +1125,114 @@ export function buildVectors(map: WorldMap, d: Derived) {
         best = i;
       }
     }
-    return { x: (best % COLS) + 0.5, y: Math.floor(best / COLS) + 0.5, area: s.n };
+    const lx = (best % COLS) + 0.5;
+    const ly = Math.floor(best / COLS) + 0.5;
+    // Linha para o nome curvo: o eixo mais comprido do território (PCA), com
+    // um arco suave, como nos atlas.
+    let xx = 0;
+    let yy = 0;
+    let xy = 0;
+    let n = 0;
+    for (let i = 0; i < COLS * ROWS; i++) {
+      if (d.owner[i] !== k) continue;
+      const dx = dCol(i % COLS, lx - 0.5);
+      const dy = Math.floor(i / COLS) - (ly - 0.5);
+      xx += dx * dx;
+      yy += dy * dy;
+      xy += dx * dy;
+      n++;
+    }
+    let path: [number, number][] | null = null;
+    if (n > 30) {
+      xx /= n;
+      yy /= n;
+      xy /= n;
+      let ang = 0.5 * Math.atan2(2 * xy, xx - yy);
+      // Nomes quase deitados ficam mais fáceis de ler.
+      ang = Math.max(-0.7, Math.min(0.7, ang > Math.PI / 2 ? ang - Math.PI : ang));
+      const tr = xx + yy;
+      const l1 = tr / 2 + Math.sqrt(Math.max(0, (tr * tr) / 4 - (xx * yy - xy * xy)));
+      const half = Math.min(28, Math.sqrt(l1) * 1.5);
+      const ux = Math.cos(ang);
+      const uy = Math.sin(ang);
+      const sag = half * 0.16;
+      path = Array.from({ length: 13 }, (_, j) => {
+        const t = j / 12 - 0.5;
+        const bow = (1 - 4 * t * t) * sag;
+        return [lx + ux * t * 2 * half + uy * bow, ly + uy * t * 2 * half - ux * bow] as [
+          number,
+          number,
+        ];
+      });
+    }
+    return { x: lx, y: ly, area: s.n, path };
   });
+  // Deltas: braços que se abrem na foz dos rios grandes, em terra baixa.
+  const deltas = new Path2D();
+  d.rivers.forEach((r, k) => {
+    if (!r.mouth || r.cells.length < 10) return;
+    const last = r.cells[r.cells.length - 1]!;
+    if (d.flux[last]! < d.riverMin * 7 || Math.abs(d.eff[last]! - SEA) > 6) return;
+    const pts = rivers[k]!.points;
+    if (pts.length < 12) return;
+    const from = pts[Math.max(0, pts.length - 1 - Math.round(pts.length * 0.08) - 6)]!;
+    const [mx, my] = r.mouth;
+    const dx = mx - from[0];
+    const dy = my - from[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const px = -dy / len;
+    const py = dx / len;
+    for (const side of [-1, -0.5, 0.5, 1]) {
+      const ex = mx + px * side * 0.9 + (dx / len) * 0.15;
+      const ey = my + py * side * 0.9 + (dy / len) * 0.15;
+      deltas.moveTo(from[0], from[1]);
+      deltas.quadraticCurveTo(
+        (from[0] + mx) / 2 + px * side * 0.35,
+        (from[1] + my) / 2 + py * side * 0.35,
+        ex,
+        ey,
+      );
+    }
+  });
+  // Relevo no estilo de atlas: picos para os pictogramas de montanha (um a cada
+  // ~2 células, só onde é alto e é o ponto mais alto em volta) e isóbatas.
+  const peaks: { x: number; y: number; h: number }[] = [];
+  for (let y = 1; y < ROWS - 1; y += 2)
+    for (let x = (y >> 1) % 2; x < COLS; x += 2) {
+      const i = y * COLS + x;
+      if (!d.land[i] || d.lake[i]! >= 0) continue;
+      const e = (d.eff[i]! - SEA) / 127;
+      if (e < 0.4) continue;
+      let top = true;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const j = (y + dy) * COLS + ((x + dx + COLS) % COLS);
+        if (d.eff[j]! > d.eff[i]! + 2) top = false;
+      }
+      if (!top) continue;
+      const jx = vnoise(x * 3.1, y * 2.7) - 0.5;
+      const jy = vnoise(x * 1.7 + 9, y * 3.3) - 0.5;
+      peaks.push({ x: x + 0.5 + jx * 0.8, y: y + 0.5 + jy * 0.6, h: e });
+    }
+  const isobaths = new Path2D();
+  for (const lv of [SEA - 14, SEA - 40, SEA - 75])
+    isobaths.addPath(
+      smoothSegmentsPath(
+        contour(
+          (i) => d.eff[i]!,
+          lv,
+          (i) => !!d.land[i],
+        ),
+      ),
+    );
   return {
+    peaks,
+    isobaths,
+    deltas,
     coast,
     borders,
     rivers,

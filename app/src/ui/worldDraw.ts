@@ -12,6 +12,7 @@ import { FEATURE_KINDS } from "../world/geography";
 import type { buildProvinceVectors, buildVectors } from "../world/worldRender";
 import { MARKER_TYPES, type Society } from "../world/society";
 import { drawMarkerGlyph } from "./mapIcons";
+import { textOnPath } from "./mapText";
 
 /*
  * Desenho do mapa-múndi num canvas (tela ou exportação): fundo assado,
@@ -38,7 +39,7 @@ export interface DrawOptions {
   view: View;
   size: { w: number; h: number };
   layers: Record<"rios" | "estradas" | "fronteiras" | "estados" | "cidades" | "rotulos", boolean> &
-    Partial<Record<"provincias" | "marcadores" | "geografia", boolean>>;
+    Partial<Record<"provincias" | "marcadores" | "geografia" | "grade", boolean>>;
   /** Províncias e marcadores (derivados do mapa). */
   society?: Society | null;
   provinceVectors?: ReturnType<typeof buildProvinceVectors> | null;
@@ -58,6 +59,8 @@ export interface DrawOptions {
   brush?: { x: number; y: number; r: number } | null;
   /** Escala e rosa dos ventos. */
   furniture?: boolean;
+  /** Altura da rosa dos ventos (abaixo do minimapa, quando ele aparece). */
+  compassY?: number;
   /** Estilo do fundo: no satélite, costa e rios ficam mais naturais. */
   style?: string;
   /** Um planeta só (sem repetir na horizontal), recortado nas bordas. */
@@ -230,6 +233,60 @@ function scaleBar(
   ctx.restore();
 }
 
+/**
+ * Grade de latitude e longitude, com os números nas bordas da tela (a cada
+ * 30°, 15° ou 5° conforme o zoom).
+ */
+function latLonGrid(ctx: CanvasRenderingContext2D, view: View, size: { w: number; h: number }) {
+  const pxPerDeg = view.s; // 1 célula = 1°
+  const step = pxPerDeg > 40 ? 5 : pxPerDeg > 12 ? 10 : pxPerDeg > 5 ? 15 : 30;
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,0.13)";
+  ctx.lineWidth = 1;
+  ctx.font = `600 10.5px ${SANS}`;
+  const label = (text: string, x: number, y: number, align: CanvasTextAlign) => {
+    ctx.textAlign = align;
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(8,12,20,0.6)";
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = "rgba(238,242,247,0.85)";
+    ctx.fillText(text, x, y);
+    ctx.strokeStyle = "rgba(255,255,255,0.13)";
+    ctx.lineWidth = 1;
+  };
+  // Paralelos.
+  for (let lat = -90 + step; lat < 90; lat += step) {
+    const y = view.y + ((90 - lat) / 180) * ROWS * view.s;
+    if (y < 0 || y > size.h) continue;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size.w, y);
+    ctx.stroke();
+    if (y > 70 && y < size.h - 60)
+      label(`${Math.abs(lat)}°${lat > 0 ? "N" : lat < 0 ? "S" : ""}`, size.w - 8, y, "right");
+  }
+  // Meridianos (dando a volta).
+  const first = Math.floor(-view.x / view.s / step) * step;
+  for (let x0 = first; x0 * view.s + view.x < size.w; x0 += step) {
+    const x = view.x + x0 * view.s;
+    if (x < 0) continue;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, size.h);
+    ctx.stroke();
+    const lon = (((((x0 / COLS) * 360 - 180 + 180) % 360) + 360) % 360) - 180;
+    if (x > 70 && x < size.w - 90)
+      label(
+        `${Math.abs(Math.round(lon))}°${lon > 0 ? "L" : lon < 0 ? "O" : ""}`,
+        x,
+        size.h - 66,
+        "center",
+      );
+  }
+  ctx.restore();
+}
+
 function compass(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.save();
   ctx.translate(x, y);
@@ -325,6 +382,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, o: DrawOptions) {
     for (const k of [0, -1, 1])
       drawCopy(ctx, { ...o, view: { ...view, x: view.x + k * width } }, placed);
     ctx.restore();
+    if (o.furniture && o.layers.grade !== false) latLonGrid(ctx, view, size);
   } else {
     // O planeta dá a volta: desenha as cópias à esquerda e à direita que aparecem na tela.
     const first = Math.floor(-view.x / width) - 1;
@@ -367,6 +425,60 @@ function drawCopy(
   }
   ctx.stroke(vectors.coast);
   ctx.shadowBlur = 0;
+  const atlas = o.style === "biomas" || o.style === "relevo" || o.style === "altitude";
+  if (atlas && vectors.isobaths) {
+    // Linhas de profundidade no mar (isóbatas), finas.
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineWidth = px * 0.8;
+    ctx.stroke(vectors.isobaths);
+  }
+  if ((o.style === "biomas" || o.style === "relevo") && vectors.peaks && view.s >= 2.6) {
+    // Pictogramas de montanha: face clara para a luz (noroeste) e face na sombra.
+    const x0 = -view.x / view.s - 1;
+    const x1 = (size.w - view.x) / view.s + 1;
+    const y0 = -view.y / view.s - 1;
+    const y1 = (size.h - view.y) / view.s + 1;
+    const k = Math.min(1.25, Math.max(0.8, Math.sqrt(view.s / 5)));
+    ctx.lineJoin = "round";
+    for (const pk of vectors.peaks) {
+      if (pk.x < x0 || pk.x > x1 || pk.y < y0 || pk.y > y1) continue;
+      const w = ((11 + pk.h * 10) / view.s) * k;
+      const hgt = w * (0.7 + pk.h * 0.5);
+      const bx = pk.x;
+      const by = pk.y + hgt * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(bx - w / 2, by);
+      ctx.lineTo(bx, by - hgt);
+      ctx.lineTo(bx + w * 0.08, by);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(250,244,232,0.7)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx, by - hgt);
+      ctx.lineTo(bx + w / 2, by);
+      ctx.lineTo(bx + w * 0.08, by);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(70,52,36,0.5)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx - w / 2, by);
+      ctx.lineTo(bx, by - hgt);
+      ctx.lineTo(bx + w / 2, by);
+      ctx.strokeStyle = "rgba(60,45,30,0.55)";
+      ctx.lineWidth = px * 0.9;
+      ctx.stroke();
+      // Neve no cume dos mais altos.
+      if (pk.h > 0.7) {
+        ctx.beginPath();
+        ctx.moveTo(bx - w * 0.14, by - hgt * 0.72);
+        ctx.lineTo(bx, by - hgt);
+        ctx.lineTo(bx + w * 0.14, by - hgt * 0.72);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.fill();
+      }
+    }
+  }
   if (layers.rios) {
     // Rio em três passadas: margem escura e larga, a água e um brilho fino no
     // meio dos rios grandes. Engrossa rio abaixo; ponta reta na foz (termina na
@@ -379,6 +491,12 @@ function drawCopy(
     const widthOf = (w: number) => px * (0.4 + w * 0.8) * zoom;
     for (const pass of [0, 1, 2] as const) {
       ctx.strokeStyle = pass === 0 ? bank : pass === 1 ? water : shine;
+      // Braços do delta, finos.
+      if (pass < 2 && vectors.deltas) {
+        ctx.lineCap = "round";
+        ctx.lineWidth = pass === 0 ? px * 2.2 : px * 0.9 * zoom;
+        ctx.stroke(vectors.deltas);
+      }
       for (const r of vectors.rivers)
         for (const p of r.pieces) {
           const w = widthOf(p.width);
@@ -660,16 +778,53 @@ function drawCopy(
       if (!l) return;
       const [sx, sy] = toS(l.x, l.y);
       const fs = Math.max(11, Math.min(30, Math.sqrt(l.area) * view.s * 0.09));
+      const upper = s.name.toUpperCase();
+      // Curvo ao longo do território, quando couber; senão, reto no centro.
+      if (l.path) {
+        const pts = l.path.map(([x, y]) => toS(x, y) as unknown as [number, number]);
+        const ok = textOnPath(ctx, upper, pts, {
+          font: `600 ${fs}px ${T.font}`,
+          fill: T.state,
+          halo: T.halo,
+          spacing: fs * 0.45,
+          free: () => true,
+          placed,
+        });
+        if (ok) return;
+      }
       ctx.font = `600 ${fs}px ${T.font}`;
       ctx.lineWidth = 3;
       ctx.strokeStyle = T.halo;
-      const text = s.name.toUpperCase().split("").join(" ");
+      const text = upper.split("").join(" ");
       const tw = ctx.measureText(text).width;
       placed.push([sx - tw / 2, sy - fs / 2, sx + tw / 2, sy + fs / 2]);
       ctx.strokeText(text, sx, sy);
       ctx.fillStyle = T.state;
       ctx.fillText(text, sx, sy);
     });
+  }
+  if (layers.rotulos && layers.rios && o.society && view.s > 3.2) {
+    // Nomes dos rios principais, ao longo do curso (o trecho do meio).
+    for (const [k, name] of o.society.geography.riverNames) {
+      const r = vectors.rivers[k];
+      if (!r || r.points.length < 8) continue;
+      const a = Math.floor(r.points.length * 0.08);
+      const b = Math.ceil(r.points.length * 0.95);
+      const pts = r.points.slice(a, b).map(([x, y]) => toS(x, y) as unknown as [number, number]);
+      const onScreen = pts.some(([x, y]) => x > 0 && y > 0 && x < size.w && y < size.h);
+      if (!onScreen) continue;
+      textOnPath(ctx, name, pts, {
+        font: `italic 600 ${view.s > 9 ? 11.5 : 10}px ${T.font}`,
+        fill: o.style === "satelite" ? "#cfe6ff" : T.lake,
+        halo: o.style === "satelite" ? "rgba(8,20,32,0.75)" : T.halo,
+        spacing: 0.6,
+        offset: -6,
+        smooth: 10,
+        maxTurn: 0.8,
+        free,
+        placed,
+      });
+    }
   }
   if (layers.rotulos && layers.geografia !== false && o.society) {
     // Formações geográficas: água em azul, terra em marrom; as grandes primeiro.
@@ -791,7 +946,7 @@ function drawCopy(
   }
   if (o.furniture) {
     scaleBar(ctx, view, size, kmPerCell(o.map));
-    compass(ctx, size.w - 50, 100, 26);
+    compass(ctx, size.w - 50, o.compassY ?? 100, 26);
   }
 }
 

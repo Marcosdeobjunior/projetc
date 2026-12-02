@@ -1383,7 +1383,7 @@ inventados) e **estradas** entre elas.
   à direita, e o que está sob o mouse embaixo à esquerda. O painel tem as abas Mundo, Rotas,
   Lugares e Legendas; em Mundo, os estilos vêm em **Natureza** e **Sociedade** e as camadas são
   interruptores. Em telas estreitas, o painel abre como uma folha por cima do mapa.
-- **Plano, Globo ou Polos:** o botão no alto do mapa alterna entre o mapa plano, o **globo** e os **Polos** (os dois polos vistos de cima, do polo até 30°, sem a deformação do plano, com paralelos, meridianos e o círculo polar; passe o mouse para ver a coordenada e clique para ir ao ponto no mapa plano). O globo é desenhado
+- **Plano, Globo, Polos ou Atlas:** o botão no alto do mapa alterna entre o mapa plano, o **globo**, o **Atlas** (veja abaixo) e os **Polos** (os dois polos vistos de cima, do polo até 30°, sem a deformação do plano, com paralelos, meridianos e o círculo polar; passe o mouse para ver a coordenada e clique para ir ao ponto no mapa plano). O globo é desenhado
   na placa de vídeo (gira sem atraso). Arraste para girar, a roda do mouse (ou **+**/**−**)
   aproxima e **⟳** faz o planeta girar sozinho; nomes de reinos e cidades aparecem no lado
   visível, com luz, atmosfera e as linhas de latitude e longitude. Clicar numa cidade abre o
@@ -1396,9 +1396,29 @@ inventados) e **estradas** entre elas.
   gira o globo até lá; clique duplo aproxima no ponto; **⤓** exporta a imagem do globo. Dá para
   **editar no globo**: com Terreno, Cidade ou Marcador ativos, clique e arraste para usar a
   ferramenta (Shift + arrastar ou o botão direito giram o planeta).
-- **Navegar:** roda do mouse aproxima (no ponto do mouse), arrastar move; **+**, **−** e o botão
-  de mapa inteiro ficam no canto. Embaixo à esquerda aparece o bioma, o estado e a altitude do
-  ponto sob o mouse.
+- **Navegar:** roda do mouse aproxima suavemente (no ponto do mouse), arrastar move e, ao soltar
+  com velocidade, o mapa continua deslizando; na tela de toque, **pinça** com dois dedos aproxima.
+  **+**, **−** e o botão de mapa inteiro ficam no canto (com animação). Embaixo à esquerda aparece
+  o bioma, o estado e a altitude do ponto sob o mouse.
+- **Ir até…** (no alto, à direita, no mapa plano) procura cidade, reino, formação, lago ou marcador
+  e voa até lá. Ao aproximar, aparece um **minimapa** com o retângulo da área vista: clique ou
+  arraste nele para ir a outro ponto.
+- **Atlas:** a quarta vista mostra o planeta inteiro numa projeção de atlas — **Robinson** (o
+  meio-termo clássico), **Equal Earth** (áreas em proporção certa) ou **Mollweide** (elipse de
+  áreas iguais) —, sem os polos esticados do plano, com nomes, camadas e grade. A roda aproxima,
+  arrastar move e clicar abre o ponto no mapa plano.
+- **Medir (régua):** com a ferramenta **Medir**, clique para marcar pontos. Aparece a distância
+  pelo caminho mais curto sobre o planeta, a **área** (com três pontos ou mais) e o **tempo de
+  viagem** (a pé, a cavalo, de carroça e navio a vela; na época atual, a pé, de carro, de navio e de
+  avião). Backspace desfaz o último ponto e Esc limpa.
+- **Cartografia de atlas:** nomes de reinos seguem a forma do território em arco; os maiores rios
+  têm nome escrito ao longo do curso (de perto) e se abrem em **deltas** na foz; no Padrão e no
+  Relevo, as serras ganham **pictogramas de montanha** (com neve nas mais altas) e o mar mostra
+  **isóbatas** (linhas de profundidade). De perto aparecem dunas nos desertos, fendas nas geleiras,
+  copas na floresta e espuma na costa. A camada **Grade** mostra latitude e longitude com números
+  nas bordas.
+- Depois de editar o terreno ou gerar, clima, rios e fronteiras se refazem **em segundo plano**
+  (aviso "Refazendo…" no alto); o mapa continua respondendo enquanto isso.
 - **Estilo:** **Satélite** (o padrão: cores naturais, como uma foto do espaço, com neve, gelo marinho nos polos e sombra das serras), **Padrão** (biomas), **Relevo**, **Altitude** (terra em faixas de altitude e mar em azuis pela profundidade), **Temperatura** (média em °C, do roxo gelado ao vermelho) e **Chuva** (do seco ao muito úmido), com legenda no canto; e **Político** (estados em cores
   chapadas, como num atlas), **Culturas**, **Religiões**, **Economia** ou **Riqueza**. **Formações geográficas:** o mapa acha e batiza, no idioma do povo do lugar, cordilheiras,
   planaltos, mesetas, geleiras, desertos (dizendo a causa: subtropical, sombra de chuva, costeiro,
@@ -1494,8 +1514,9 @@ inventados) e **estradas** entre elas.
   nela ou na lista **Rotas** do painel) para dar o **nome**, que aparece escrito ao longo dela,
   escolher o **tipo** e ver o comprimento em km; **Excluir rota** apaga.
 - **Gerar outro mundo** (no painel) substitui o mapa inteiro; dá para desfazer.
-- **Exportar imagem** salva o mapa inteiro como PNG em alta resolução, com as camadas que estão
-  ligadas, a escala e a rosa dos ventos.
+- **Exportar imagem** abre uma janela para escolher a **região** (planeta inteiro ou só a área
+  visível), o **tamanho** (de pequeno a enorme, com o total de pixels) e as **camadas** (nomes,
+  fronteiras, rotas, cidades, marcadores, grade, rosa dos ventos e escala) e salva como PNG.
 - **Detalhes:** o tamanho do marcador da cidade acompanha a população, portos ganham uma âncora,
   e os nomes desviam uns dos outros (e dos nomes dos reinos). No canto há uma **escala** em km
   (cada célula vale 1°, cerca de 111 km no equador) e a **rosa dos ventos**. Com Elevar/Rebaixar/Suavizar, um

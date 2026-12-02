@@ -90,6 +90,7 @@ const PATHS: Record<string, string> = {
   cloudOff: "M7 18a4.5 4.5 0 0 1-.5-9M10 6.2A6 6 0 0 1 18 9.5a4 4 0 0 1 2.2 7.2M3 3l18 18",
   restore: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
   save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
+  ruler: "M3 17 17 3l4 4L7 21zM7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2",
   target: "M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
   expand: "M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7",
   /* Planeta com anel: o anel passa na frente do planeta embaixo e some atrás dele em cima. */

@@ -74,6 +74,8 @@ export interface Volcano {
 
 export interface Geography {
   features: GeoFeature[];
+  /** Nome dos rios principais (índice em `d.rivers` → nome). */
+  riverNames: Map<number, string>;
   /** Formação de cada célula (índice em `features`) ou −1. */
   featureAt: Int16Array;
   volcanoes: Volcano[];
@@ -674,5 +676,17 @@ export function deriveGeography(
     const top = cells.reduce((a, c) => (h[c]! > h[a]! ? c : a));
     if (distToBig(top) > 12) volcanoes.push({ cell: top, kind: "ponto-quente" });
   }
-  return { features, featureAt, volcanoes };
+  // Rios: os mais longos e caudalosos ganham nome (no idioma do povo da nascente).
+  const riverNames = new Map<number, string>();
+  d.rivers
+    .map((r, k) => ({
+      k,
+      r,
+      score: r.cells.length * Math.sqrt(d.flux[r.cells[r.cells.length - 1]!]!),
+    }))
+    .filter(({ r }) => r.cells.length >= 10)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 60)
+    .forEach(({ k, r }) => riverNames.set(k, `Rio ${nameAt(r.cells[0]!, 26)}`));
+  return { features, featureAt, volcanoes, riverNames };
 }

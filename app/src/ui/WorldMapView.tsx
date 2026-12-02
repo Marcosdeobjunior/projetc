@@ -84,8 +84,12 @@ import { deriveSociety, MARKER_TYPES, MARKER_TYPES_BY_ERA, type Marker } from ".
 import { bigNumber, ruralPopulation, settlementInfo } from "../world/settlement";
 import { drawWorld, stateMask, type BurgMeta } from "./worldDraw";
 import { PolarView } from "./PolarView";
+import { AtlasView } from "./AtlasView";
+import { deriveWorldAsync } from "../world/deriveAsync";
 import { MarkerGlyph } from "./mapIcons";
 import { MapLegend } from "./MapLegend";
+import { WorldMiniMap } from "./WorldMiniMap";
+import { areaKm2, fmtKm, pathKm, TRAVEL, travelTime } from "../world/measure";
 import { Icon } from "./Icon";
 import { Select } from "./Select";
 
@@ -96,7 +100,7 @@ import { Select } from "./Select";
  * Mundo.
  */
 
-type Tool = "mover" | "terreno" | "cidade" | "marcador" | "rota";
+type Tool = "mover" | "terreno" | "cidade" | "marcador" | "rota" | "medir";
 
 const TOOLS: { value: Tool; icon: string; label: string; hint: string }[] = [
   {
@@ -124,6 +128,12 @@ const TOOLS: { value: Tool; icon: string; label: string; hint: string }[] = [
     label: "Rota",
     hint: "Clique para marcar o caminho; Enter (ou duplo clique) conclui",
   },
+  {
+    value: "medir",
+    icon: "ruler",
+    label: "Medir",
+    hint: "Régua: clique para marcar pontos e ver a distância, a área e o tempo de viagem",
+  },
 ];
 
 const LAYERS = [
@@ -135,6 +145,7 @@ const LAYERS = [
   ["cidades", "Cidades"],
   ["marcadores", "Marcadores"],
   ["geografia", "Formações"],
+  ["grade", "Grade"],
   ["rotulos", "Nomes"],
 ] as const;
 type Layer = (typeof LAYERS)[number][0];
@@ -375,6 +386,9 @@ function WorldEditor({
   const setMap = useWorldMap((s) => s.set);
   const setView = useApp((s) => s.setView);
   const [tool, setTool] = useState<Tool>("mover");
+  /** Pontos da régua (em células do mapa). */
+  const [measure, setMeasure] = useState<[number, number][]>([]);
+  const [exportOpen, setExportOpen] = useState(false);
   const [mode, setMode] = useState<MapMode>("satelite");
   const [layers, setLayers] = useState<Record<Layer, boolean>>({
     rios: true,
@@ -386,6 +400,7 @@ function WorldEditor({
     provincias: true,
     marcadores: true,
     geografia: true,
+    grade: true,
   });
   const [brush, setBrush] = useState(8);
   const [brushKind, setBrushKind] = useState<BrushKind>("terra");
@@ -399,7 +414,9 @@ function WorldEditor({
   );
   const [globe, setGlobe] = useStoredFlag("talia.mapa.globo", false);
   /** Vista dos polos (dois discos vistos de cima), por cima do plano. */
-  const [poles, setPoles] = useState(false);
+  // Vistas planas alternativas: os dois polos ou o atlas (projeções sem polos esticados).
+  const [alt, setAlt] = useState<"polos" | "atlas" | null>(null);
+  const poles = alt !== null;
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
@@ -439,12 +456,35 @@ function WorldEditor({
     "#" +
     JSON.stringify(map.climate ?? null);
   const colorKey = map.states.map((s) => s.color).join("|");
-  const geo = useMemo(
+  const geoLive = useMemo(
     () => ({ ...map, heights: map.heights }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [map.heights, geoKey],
   );
-  const derived = useMemo(() => deriveWorld(geo), [geo]);
+  // Clima, rios e fronteiras: a primeira vez aqui mesmo; depois, num Web Worker,
+  // para a interface não travar. Até o novo cálculo chegar, o mapa mostra o
+  // anterior (`geo` e `derived` andam sempre juntos).
+  const [worldCalc, setWorldCalc] = useState(() => ({ geo: geoLive, d: deriveWorld(geoLive) }));
+  const clearPaint = useRef(false);
+  useEffect(() => {
+    if (worldCalc.geo === geoLive) return;
+    let live = true;
+    void deriveWorldAsync(geoLive).then((d) => {
+      if (!live) return;
+      setWorldCalc({ geo: geoLive, d });
+      // A prévia da pintura fica até o mapa refeito chegar (sem piscar o antigo).
+      if (clearPaint.current) {
+        clearPaint.current = false;
+        setHeights(null);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [geoLive, worldCalc.geo]);
+  const geo = worldCalc.geo;
+  const derived = worldCalc.d;
+  const recalculating = worldCalc.geo !== geoLive;
   // Províncias, religiões e marcadores (dependem também dos nomes e das formas de governo).
   const socKey =
     map.states.map((s) => s.form ?? "").join("|") +
@@ -517,6 +557,41 @@ function WorldEditor({
   const [rawView, setViewT] = useState({ s: 3, x: 0, y: 0 });
   const view = useMemo(() => clampView(rawView, size), [rawView, size]);
   const fitted = useRef(false);
+  // Vista e tamanho atuais, para as animações (fora do render).
+  const viewRef = useRef(view);
+  const sizeRef = useRef(size);
+  useEffect(() => {
+    viewRef.current = view;
+    sizeRef.current = size;
+  }, [view, size]);
+  /** Animação da vista em andamento: voo até um lugar, zoom suave ou inércia. */
+  const anim = useRef<{ id: number; kind: "voo" | "roda" | "inercia" } | null>(null);
+  const stopAnim = () => {
+    if (anim.current) cancelAnimationFrame(anim.current.id);
+    anim.current = null;
+  };
+  useEffect(() => () => stopAnim(), []);
+  /** Voa (afastando e aproximando suavemente) até centralizar (cx, cy) na escala s1. */
+  const flyTo = (cx: number, cy: number, s1: number, ms = 700) => {
+    stopAnim();
+    const v0 = viewRef.current;
+    const sz = sizeRef.current;
+    const s0 = v0.s;
+    const c0x = (sz.w / 2 - v0.x) / s0;
+    const c0y = (sz.h / 2 - v0.y) / s0;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = reduce ? 1 : Math.min(1, (now - t0) / ms);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      const s = s0 * (s1 / s0) ** e;
+      const x = c0x + (cx - c0x) * e;
+      const y = c0y + (cy - c0y) * e;
+      setViewT({ s, x: sz.w / 2 - x * s, y: sz.h / 2 - y * s });
+      anim.current = t < 1 ? { id: requestAnimationFrame(step), kind: "voo" } : null;
+    };
+    anim.current = { id: requestAnimationFrame(step), kind: "voo" };
+  };
 
   useEffect(() => {
     const el = wrap.current;
@@ -782,6 +857,45 @@ function WorldEditor({
     [society, dragMarker],
   );
 
+  /** Imagem do planeta inteiro (com nomes e camadas) para a vista Atlas. */
+  const atlasSource = useMemo(() => {
+    if (alt !== "atlas" || globe) return null;
+    const scale = 6;
+    const c = document.createElement("canvas");
+    c.width = COLS * scale;
+    c.height = ROWS * scale;
+    drawWorld(c.getContext("2d", { willReadFrequently: true })!, {
+      map: shown,
+      derived,
+      base,
+      vectors,
+      view: { s: scale, x: 0, y: 0 },
+      size: { w: c.width, h: c.height },
+      layers: { ...layers, grade: false },
+      society: societyShown,
+      provinceVectors,
+      capitals,
+      meta,
+      style: mode,
+      single: true,
+    });
+    return c;
+  }, [
+    alt,
+    globe,
+    shown,
+    derived,
+    base,
+    vectors,
+    layers,
+    societyShown,
+    provinceVectors,
+    capitals,
+    meta,
+    mode,
+  ]);
+  // Minimapa (quando aproximado) e a rosa dos ventos abaixo dele.
+  const showMini = !globe && !poles && size.w > 600 && view.s > fitScale(size) * 1.3;
   // Desenho.
   useEffect(() => {
     const c = canvas.current;
@@ -811,11 +925,14 @@ function WorldEditor({
       highlight,
       brush: painterTool && brushAt ? { ...brushAt, r: brush } : null,
       furniture: true,
+      compassY: showMini ? 238 : 100,
       single: true,
       detail: detailShown,
       style: mode,
     });
+    if (tool === "medir" && measure.length) drawMeasure(ctx, measure, view);
   }, [
+    measure,
     mode,
     detailShown,
     detailTick,
@@ -838,32 +955,41 @@ function WorldEditor({
     draft,
     societyShown,
     provinceVectors,
+    showMini,
   ]);
 
-  /** Exporta o mapa inteiro como imagem PNG (em alta resolução). */
-  const exportPng = async () => {
+  /**
+   * Exporta o mapa como imagem PNG: o planeta inteiro ou só a área vista, no
+   * tamanho e com as camadas escolhidas.
+   */
+  const exportPng = async (opt: ExportOptions) => {
     const platform = useApp.getState().platform;
     if (!platform) return;
-    const scale = 6;
-    const w = COLS * scale;
-    const h = ROWS * scale;
     const c = document.createElement("canvas");
+    const visible = opt.region === "vista";
+    const k = EXPORT_SIZES[opt.size]!;
+    const w = visible ? Math.round(size.w * k.view) : COLS * k.planet;
+    const h = visible ? Math.round(size.h * k.view) : ROWS * k.planet;
     c.width = w;
     c.height = h;
-    drawWorld(c.getContext("2d")!, {
+    const ctx = c.getContext("2d")!;
+    if (visible) ctx.setTransform(k.view, 0, 0, k.view, 0, 0);
+    drawWorld(ctx, {
       map,
       derived,
       base,
       vectors,
-      view: { s: scale, x: 0, y: 0 },
-      size: { w, h },
-      layers,
+      view: visible ? view : { s: k.planet, x: 0, y: 0 },
+      size: visible ? size : { w, h },
+      layers: { ...layers, ...opt.layers },
       society: societyShown,
       provinceVectors,
       capitals,
       meta,
       style: mode,
-      furniture: true,
+      furniture: opt.furniture,
+      single: visible,
+      detail: visible ? detailShown : undefined,
     });
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
     if (blob) await savePng(blob, `${map.name || "Mapa"}.png`);
@@ -955,6 +1081,10 @@ function WorldEditor({
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, [contenteditable]")) return;
+      if (tool === "medir" && measure.length) {
+        if (e.key === "Backspace") return setMeasure(measure.slice(0, -1));
+        if (e.key === "Escape") return setMeasure([]);
+      }
       if (tool === "rota" && draft.length) {
         if (e.key === "Enter") return finishRoute();
         if (e.key === "Backspace") return setDraft(draft.slice(0, -1));
@@ -1020,8 +1150,42 @@ function WorldEditor({
     marker?: string;
   } | null>(null);
   const painting = useRef<{ h: Uint8Array; last: number; level: number } | null>(null);
+  // Dedos na tela (pinça para aproximar) e velocidade do arrasto (inércia).
+  const touches = useRef(new Map<number, [number, number]>());
+  const pinch = useRef<{ d0: number; mx: number; my: number; s0: number } | null>(null);
+  const speed = useRef({ x: 0, y: 0, vx: 0, vy: 0, t: 0 });
+  const pinchState = () => {
+    const r = canvas.current!.getBoundingClientRect();
+    const [a, b] = [...touches.current.values()] as [[number, number], [number, number]];
+    return {
+      d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1,
+      cx: (a[0] + b[0]) / 2 - r.left,
+      cy: (a[1] + b[1]) / 2 - r.top,
+    };
+  };
+  const onCancel = (e: PointerEvent) => {
+    touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinch.current = null;
+    drag.current = null;
+  };
 
   const onDown = (e: PointerEvent) => {
+    stopAnim();
+    if (e.pointerType === "touch" && !globePt.current) {
+      touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.current.size >= 2) {
+        // Dois dedos: pinça. Desiste do arrasto ou da pintura começados pelo primeiro.
+        drag.current = null;
+        if (painting.current) {
+          painting.current = null;
+          setHeights(null);
+        }
+        const p = pinchState();
+        const v = viewRef.current;
+        pinch.current = { d0: p.d, mx: (p.cx - v.x) / v.s, my: (p.cy - v.y) / v.s, s0: v.s };
+        return;
+      }
+    }
     try {
       canvas.current!.setPointerCapture(e.pointerId);
     } catch {
@@ -1062,6 +1226,8 @@ function WorldEditor({
       if (e.detail >= 2 || (last && Math.hypot(last[0] - pt[0], last[1] - pt[1]) * view.s < 4))
         finishRoute(last ? draft : [...draft, pt]);
       else setDraft([...draft, pt]);
+    } else if (tool === "medir") {
+      setMeasure((m) => [...m, [x, y]]);
     } else if (tool === "cidade") {
       const c = cellOf(x, y);
       if (!derived.land[c]) return;
@@ -1133,6 +1299,14 @@ function WorldEditor({
   };
 
   const onMove = (e: PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+    const pc = pinch.current;
+    if (pc && touches.current.size >= 2) {
+      const p = pinchState();
+      const s = Math.max(fitScale(size), Math.min(40, (pc.s0 * p.d) / pc.d0));
+      setViewT(clampView({ s, x: p.cx - pc.mx * s, y: p.cy - pc.my * s }, size));
+      return;
+    }
     const [x, y] = toMap(e);
     setHover(hoverText(x, y));
     if (tool === "mover" && !drag.current)
@@ -1144,10 +1318,24 @@ function WorldEditor({
       else if (d.moved && d.burg) {
         // Arrastar uma cidade a muda de lugar (só em terra); o mapa se refaz ao soltar.
         if (heights[cellOf(x, y)]! >= SEA) setDragging({ id: d.burg, x, y });
-      } else if (d.moved)
+      } else if (d.moved) {
         setViewT((v) =>
           clampView({ ...v, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y }, size),
         );
+        // Velocidade (média suave), para o mapa continuar deslizando ao soltar.
+        const sp = speed.current;
+        const dt = Math.max(1, e.timeStamp - sp.t);
+        if (sp.t && dt < 100) {
+          sp.vx = 0.7 * ((e.clientX - sp.x) / dt) + 0.3 * sp.vx;
+          sp.vy = 0.7 * ((e.clientY - sp.y) / dt) + 0.3 * sp.vy;
+        } else {
+          sp.vx = 0;
+          sp.vy = 0;
+        }
+        sp.x = e.clientX;
+        sp.y = e.clientY;
+        sp.t = e.timeStamp;
+      }
     }
     if (painterTool) setBrushAt({ x, y });
     const p = painting.current;
@@ -1161,9 +1349,37 @@ function WorldEditor({
       }
     }
   };
+  /** Depois de arrastar e soltar, o mapa continua deslizando e para aos poucos. */
+  const glide = (vx: number, vy: number) => {
+    stopAnim();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    let cur = viewRef.current;
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(40, now - last);
+      last = now;
+      cur = clampView({ ...cur, x: cur.x + vx * dt, y: cur.y + vy * dt }, sizeRef.current);
+      setViewT(cur);
+      const k = Math.exp(-dt / 280);
+      vx *= k;
+      vy *= k;
+      anim.current =
+        Math.hypot(vx, vy) > 0.02 ? { id: requestAnimationFrame(step), kind: "inercia" } : null;
+    };
+    anim.current = { id: requestAnimationFrame(step), kind: "inercia" };
+  };
   const onUp = (e: PointerEvent) => {
+    if (touches.current.delete(e.pointerId) && pinch.current) {
+      if (touches.current.size < 2) pinch.current = null;
+      return;
+    }
     const d = drag.current;
     drag.current = null;
+    const sp = speed.current;
+    if (d?.moved && !d.marker && !d.burg && sp.t && e.timeStamp - sp.t < 60) {
+      if (Math.hypot(sp.vx, sp.vy) > 0.15) glide(sp.vx, sp.vy);
+    }
+    sp.t = 0;
     if (d) {
       if (d.moved && d.marker) {
         const to = dragMarker;
@@ -1202,24 +1418,57 @@ function WorldEditor({
     if (p) {
       // O mapa se reorganiza: cidades e povos que ficaram no mar vão para a terra.
       commit(settleOnLand(map, p.h));
-      setHeights(null);
+      clearPaint.current = true;
     }
   };
+  /** Zoom suave da roda do mouse (e da pinça do trackpad): chega ao alvo aos poucos. */
+  const wheel = useRef({ target: 0, mx: 0, my: 0 });
   const onWheel = (e: WheelEvent) => {
     const r = canvas.current!.getBoundingClientRect();
-    const mx = e.clientX - r.left;
-    const my = e.clientY - r.top;
-    zoomAt(e.deltaY > 0 ? 1 / 1.15 : 1.15, mx, my);
+    const w = wheel.current;
+    w.mx = e.clientX - r.left;
+    w.my = e.clientY - r.top;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    const f = Math.exp(-Math.max(-160, Math.min(160, dy)) * (e.ctrlKey ? 0.01 : 0.0024));
+    const running = anim.current?.kind === "roda";
+    w.target = Math.max(fitScale(size), Math.min(40, (running ? w.target : view.s) * f));
+    if (running) return;
+    stopAnim();
+    let cur = viewRef.current;
+    const step = () => {
+      let s = cur.s * (w.target / cur.s) ** 0.3;
+      const done = Math.abs(Math.log(w.target / s)) < 0.004;
+      if (done) s = w.target;
+      cur = clampView(
+        { s, x: w.mx - ((w.mx - cur.x) / cur.s) * s, y: w.my - ((w.my - cur.y) / cur.s) * s },
+        sizeRef.current,
+      );
+      setViewT(cur);
+      anim.current = done ? null : { id: requestAnimationFrame(step), kind: "roda" };
+    };
+    anim.current = { id: requestAnimationFrame(step), kind: "roda" };
   };
-  const zoomAt = (f: number, mx = size.w / 2, my = size.h / 2) =>
-    setViewT((raw) => {
-      const v = clampView(raw, size);
-      const s = Math.max(fitScale(size), Math.min(40, v.s * f));
-      return clampView({ s, x: mx - ((mx - v.x) / v.s) * s, y: my - ((my - v.y) / v.s) * s }, size);
-    });
-  const fit = () => {
-    const s = fitScale(size);
-    setViewT({ s, x: (size.w - COLS * s) / 2, y: (size.h - ROWS * s) / 2 });
+  // A roda (e a pinça do trackpad, que chega como Ctrl + roda) não rola nem amplia a página.
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const block = (e: Event) => e.preventDefault();
+    c.addEventListener("wheel", block, { passive: false });
+    return () => c.removeEventListener("wheel", block);
+  }, []);
+  /** Botões + e −: aproxima ou afasta do centro, com animação. */
+  const zoomAt = (f: number) => {
+    const s = Math.max(fitScale(size), Math.min(40, view.s * f));
+    flyTo((size.w / 2 - view.x) / view.s, (size.h / 2 - view.y) / view.s, s, 320);
+  };
+  const fit = () => flyTo(COLS / 2, ROWS / 2, fitScale(size), 500);
+  /** Busca "Ir até…" do mapa plano. */
+  const [query, setQuery] = useState("");
+  const goTo = (label: string) => {
+    const pl = globePlaces.find((q) => q.label.toLowerCase() === label.trim().toLowerCase());
+    if (!pl) return;
+    const s = Math.max(view.s, Math.min(14, fitScale(size) * 5));
+    flyTo(pl.x, pl.y, s);
   };
 
   /* ----- Painel ----- */
@@ -1344,11 +1593,23 @@ function WorldEditor({
           />
         )}
         {!poles && <MapLegend mode={mode} />}
-        {poles && !globe && (
+        {alt === "polos" && !globe && (
           <PolarView
             base={base}
             onPick={(lat, lon) => {
-              setPoles(false);
+              setAlt(null);
+              const s = Math.max(6, Math.min(size.w / COLS, size.h / ROWS) * 2.5);
+              const x = ((lon + 180) / 360) * COLS;
+              const y = ((90 - lat) / 180) * ROWS;
+              setViewT({ s, x: size.w / 2 - x * s, y: size.h / 2 - y * s });
+            }}
+          />
+        )}
+        {alt === "atlas" && !globe && atlasSource && (
+          <AtlasView
+            source={atlasSource}
+            onPick={(lat, lon) => {
+              setAlt(null);
               const s = Math.max(6, Math.min(size.w / COLS, size.h / ROWS) * 2.5);
               const x = ((lon + 180) / 360) * COLS;
               const y = ((90 - lat) / 180) * ROWS;
@@ -1363,7 +1624,7 @@ function WorldEditor({
             aria-checked={!globe && !poles}
             onClick={() => {
               setGlobe(false);
-              setPoles(false);
+              setAlt(null);
             }}
           >
             Plano
@@ -1374,7 +1635,7 @@ function WorldEditor({
             aria-checked={globe}
             onClick={() => {
               setGlobe(true);
-              setPoles(false);
+              setAlt(null);
             }}
           >
             Globo
@@ -1382,14 +1643,26 @@ function WorldEditor({
           <button
             type="button"
             role="radio"
-            aria-checked={poles && !globe}
+            aria-checked={alt === "polos" && !globe}
             title="Os dois polos vistos de cima, sem a deformação do mapa plano"
             onClick={() => {
               setGlobe(false);
-              setPoles(true);
+              setAlt("polos");
             }}
           >
             Polos
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={alt === "atlas" && !globe}
+            title="O planeta inteiro numa projeção de atlas (Robinson, Equal Earth ou Mollweide)"
+            onClick={() => {
+              setGlobe(false);
+              setAlt("atlas");
+            }}
+          >
+            Atlas
           </button>
         </div>
         <canvas
@@ -1400,6 +1673,7 @@ function WorldEditor({
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
+          onPointerCancel={onCancel}
           onPointerLeave={() => setHover("")}
           onWheel={onWheel}
         />
@@ -1562,7 +1836,49 @@ function WorldEditor({
             <span className="wm-chip-label">{panelOpen ? "Painel" : "Painel"}</span>
           </button>
         </div>
-        {!globe && (
+        {!globe && !poles && (
+          <form
+            className="globe-search wm-search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              goTo(query);
+            }}
+          >
+            <input
+              list="wm-places"
+              value={query}
+              placeholder="Ir até… (cidade, reino, formação)"
+              aria-label="Ir até um lugar do mapa"
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (globePlaces.some((pl) => pl.label === e.target.value)) goTo(e.target.value);
+              }}
+            />
+            <datalist id="wm-places">
+              {globePlaces.slice(0, 600).map((pl) => (
+                <option key={`${pl.kind}:${pl.label}:${pl.x}`} value={pl.label}>
+                  {pl.kind}
+                </option>
+              ))}
+            </datalist>
+          </form>
+        )}
+        {showMini && (
+          <WorldMiniMap
+            base={base}
+            view={view}
+            size={size}
+            onJump={(x, y, animate) => {
+              if (animate) flyTo(x, y, view.s, 380);
+              else {
+                stopAnim();
+                setViewT({ s: view.s, x: size.w / 2 - x * view.s, y: size.h / 2 - y * view.s });
+              }
+            }}
+          />
+        )}
+        {!globe && !poles && (
           <div className="wm-zoom">
             <span className="wm-zoom-level" title="100% = o planeta inteiro">
               {Math.round((view.s / fitScale(size)) * 100)}%
@@ -1583,6 +1899,12 @@ function WorldEditor({
             </button>
           </div>
         )}
+        {recalculating && (
+          <div className="wm-busy" role="status">
+            <span className="wm-busy-dot" aria-hidden="true" />
+            Refazendo clima, rios e fronteiras…
+          </div>
+        )}
         {hover && <div className="wm-status">{hover}</div>}
         {tool === "rota" && !globe && (
           <div className="wm-draft">
@@ -1597,6 +1919,25 @@ function WorldEditor({
               </button>
             )}
           </div>
+        )}
+        {tool === "medir" && !globe && !poles && (
+          <MeasurePanel
+            pts={measure}
+            kmCell={kmPerCell(map)}
+            era={map.options.era ?? "fantasia"}
+            onClear={() => setMeasure([])}
+          />
+        )}
+        {exportOpen && (
+          <ExportDialog
+            size={size}
+            layers={layers}
+            onClose={() => setExportOpen(false)}
+            onExport={(o) => {
+              setExportOpen(false);
+              void exportPng(o);
+            }}
+          />
         )}
         {showClimate && (
           <ClimateDialog
@@ -2068,7 +2409,11 @@ function WorldEditor({
                   >
                     <Icon name="globe" size={14} /> Configurar mundo
                   </button>
-                  <button type="button" className="btn ghost sm" onClick={() => void exportPng()}>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => setExportOpen(true)}
+                  >
                     <Icon name="export" size={14} /> Exportar imagem
                   </button>
                   <button
@@ -2324,6 +2669,220 @@ function WorldEditor({
           )}
         </aside>
       )}
+    </div>
+  );
+}
+
+/** Linha da régua: pontos, trechos e o polígono (quando tem 3 ou mais pontos). */
+function drawMeasure(
+  ctx: CanvasRenderingContext2D,
+  pts: [number, number][],
+  view: { s: number; x: number; y: number },
+) {
+  const scr = pts.map(([x, y]) => [x * view.s + view.x, y * view.s + view.y] as const);
+  ctx.save();
+  ctx.lineJoin = "round";
+  if (scr.length >= 3) {
+    ctx.beginPath();
+    scr.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255, 214, 102, 0.14)";
+    ctx.fill();
+  }
+  ctx.beginPath();
+  scr.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(10, 14, 22, 0.6)";
+  ctx.stroke();
+  ctx.setLineDash([8, 5]);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#ffd666";
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const [x, y] of scr) {
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffd666";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#1a1f2b";
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Resultado da régua: distância, área e tempo de viagem. */
+function MeasurePanel(p: {
+  pts: [number, number][];
+  kmCell: number;
+  era: "fantasia" | "atual";
+  onClear(): void;
+}) {
+  const km = pathKm(p.pts, p.kmCell);
+  const area = p.pts.length >= 3 ? areaKm2(p.pts, p.kmCell) : 0;
+  return (
+    <div className="wm-measure" role="status">
+      {p.pts.length < 2 ? (
+        <span>
+          Clique no mapa para marcar pontos. A distância segue o caminho mais curto sobre o planeta;
+          com três pontos ou mais, aparece a área. Backspace desfaz, Esc limpa.
+        </span>
+      ) : (
+        <>
+          <div className="wm-measure-main">
+            <strong>{fmtKm(km)}</strong>
+            {area > 0 && <span>área {fmtKm(area, "km²")}</span>}
+            <button type="button" className="btn ghost sm" onClick={p.onClear}>
+              Limpar
+            </button>
+          </div>
+          <ul className="wm-measure-travel">
+            {TRAVEL[p.era].map((t) => (
+              <li key={t.label}>
+                <span>{t.label}</span>
+                <b>{travelTime(km, t)}</b>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+type ExportLayer = "rotulos" | "fronteiras" | "estradas" | "cidades" | "marcadores" | "grade";
+interface ExportOptions {
+  region: "planeta" | "vista";
+  size: number;
+  layers: Record<ExportLayer, boolean>;
+  furniture: boolean;
+}
+/** Tamanhos da exportação: pixels por célula (planeta) ou multiplicador da tela (vista). */
+const EXPORT_SIZES = [
+  { label: "Pequeno", planet: 3, view: 1 },
+  { label: "Médio", planet: 6, view: 2 },
+  { label: "Grande", planet: 10, view: 3 },
+  { label: "Enorme", planet: 14, view: 4 },
+];
+const EXPORT_LAYERS: [ExportLayer, string][] = [
+  ["rotulos", "Nomes"],
+  ["fronteiras", "Fronteiras"],
+  ["estradas", "Rotas e estradas"],
+  ["cidades", "Cidades"],
+  ["marcadores", "Marcadores"],
+  ["grade", "Grade de coordenadas"],
+];
+
+/** Janela "Exportar imagem": região, tamanho e camadas. */
+function ExportDialog(p: {
+  size: { w: number; h: number };
+  layers: Record<string, boolean>;
+  onClose(): void;
+  onExport(o: ExportOptions): void;
+}) {
+  const [o, setO] = useState<ExportOptions>(() => ({
+    region: "planeta",
+    size: 1,
+    furniture: true,
+    layers: Object.fromEntries(EXPORT_LAYERS.map(([k]) => [k, p.layers[k] !== false])) as Record<
+      ExportLayer,
+      boolean
+    >,
+  }));
+  const k = EXPORT_SIZES[o.size]!;
+  const px =
+    o.region === "vista"
+      ? [Math.round(p.size.w * k.view), Math.round(p.size.h * k.view)]
+      : [COLS * k.planet, ROWS * k.planet];
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}
+    >
+      <form
+        className="panel modal wm-export"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wm-export-title"
+        onSubmit={(e) => {
+          e.preventDefault();
+          p.onExport(o);
+        }}
+      >
+        <div className="row-title">
+          <h2 id="wm-export-title" className="modal-title">
+            Exportar imagem
+          </h2>
+          <button type="button" className="icon-btn" aria-label="Fechar" onClick={p.onClose}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+        <span className="kicker">Região</span>
+        <div className="segmented wide" role="radiogroup" aria-label="Região">
+          {(
+            [
+              ["planeta", "Planeta inteiro"],
+              ["vista", "Área visível"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={o.region === v}
+              onClick={() => setO({ ...o, region: v })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="kicker">Tamanho</span>
+        <div className="segmented wide" role="radiogroup" aria-label="Tamanho">
+          {EXPORT_SIZES.map((sz, i) => (
+            <button
+              key={sz.label}
+              type="button"
+              role="radio"
+              aria-checked={o.size === i}
+              onClick={() => setO({ ...o, size: i })}
+            >
+              {sz.label}
+            </button>
+          ))}
+        </div>
+        <p className="field-hint">
+          {px[0]!.toLocaleString("pt-BR")} × {px[1]!.toLocaleString("pt-BR")} pixels
+        </p>
+        <span className="kicker">Camadas</span>
+        <div className="wm-export-layers">
+          {EXPORT_LAYERS.map(([key, label]) => (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={o.layers[key]}
+                onChange={(e) => setO({ ...o, layers: { ...o.layers, [key]: e.target.checked } })}
+              />
+              {label}
+            </label>
+          ))}
+          <label>
+            <input
+              type="checkbox"
+              checked={o.furniture}
+              onChange={(e) => setO({ ...o, furniture: e.target.checked })}
+            />
+            Rosa dos ventos e escala
+          </label>
+        </div>
+        <div className="wm-export-actions">
+          <button type="button" className="btn ghost" onClick={p.onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn primary">
+            <Icon name="export" size={14} /> Exportar
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
