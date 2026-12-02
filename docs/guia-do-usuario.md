@@ -292,7 +292,7 @@ palavras nem gramática, para montar tudo do zero) ou por um **modelo**: **Com l
 (sons próximos aos do português, escrito com o nosso alfabeto), Suave e fluido, Duro como pedra,
 Do norte gelado, Das areias, Melodia das ilhas, Império antigo, Sibilante e Tábuas de barro. Os
 modelos já trazem sons, gramática, uma escrita, quatro afixos e um vocabulário básico. Tudo muda
-depois, em cinco passos:
+depois, em cinco passos (a lista à esquerda mostra o resumo e marca os prontos; **Próximo** avança):
 
 1. **Sons:** ligue ou desligue consoantes e vogais (passe o mouse para ver como soam), crie
    outras, escolha as formas de sílaba (CV, CVC…) e quantas sílabas cada palavra tem. Os sons que

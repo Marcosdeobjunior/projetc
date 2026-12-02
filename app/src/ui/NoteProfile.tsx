@@ -311,7 +311,7 @@ export function NoteProfile({
           </section>
         </aside>
       </div>
-      {note.kind === "idiomas" && <LanguageEditor noteId={note.id} />}
+      {note.kind === "idiomas" && <LanguageEditor noteId={note.id} title={note.title} />}
     </div>
   );
 }
