@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { renameDocAndLinks, useApp, type Session } from "../state/store";
 import { findDoc, findScene, renameDoc } from "../manuscript/tree";
 import { formatCount } from "../manuscript/wordCount";
@@ -22,6 +22,12 @@ import { useWriting } from "../state/writing";
 import { Icon } from "./Icon";
 import { MusicFloating } from "./Music";
 import { shortcut } from "../editor/formatting";
+
+// A Diagramação carrega sob demanda (e assim não entra no ciclo de importações
+// do editor com a exportação).
+const BookDesignView = lazy(() =>
+  import("./BookDesignView").then((m) => ({ default: m.BookDesignView })),
+);
 
 const COLLAPSED_KEY = "talia.sidebarCollapsed";
 const VERSION_EVERY_MS = 10 * 60 * 1000;
@@ -262,6 +268,12 @@ export function Workspace({ session }: { session: Session }) {
                 ["attachments", "image", "Anexos", "Galeria de imagens, vídeos e arquivos"],
                 ["world", "globe", "Mundo", "Personagens, lugares e ideias do projeto"],
                 ["map", "planet", "Mapa", "Mapa-múndi: gere e edite o mapa do seu mundo"],
+                [
+                  "design",
+                  "print",
+                  "Diagramação",
+                  "Capa, lombada e miolo do livro: formato, fonte, margens",
+                ],
               ] as const
             ).map(([v, icon, label, title]) => (
               <button
@@ -351,13 +363,15 @@ export function Workspace({ session }: { session: Session }) {
                     ? "Mundo"
                     : view === "map"
                       ? "Mapa-múndi"
-                      : view === "attachments"
-                        ? "Anexos"
-                        : view === "history"
-                          ? "Histórico de versões"
-                          : view === "trash"
-                            ? "Lixeira"
-                            : "Configurações"}
+                      : view === "design"
+                        ? "Diagramação"
+                        : view === "attachments"
+                          ? "Anexos"
+                          : view === "history"
+                            ? "Histórico de versões"
+                            : view === "trash"
+                              ? "Lixeira"
+                              : "Configurações"}
               </span>
             </div>
           ) : active ? (
@@ -411,6 +425,12 @@ export function Workspace({ session }: { session: Session }) {
             <WorldView session={session} />
           ) : view === "map" ? (
             <WorldMapView session={session} />
+          ) : view === "design" ? (
+            <div className="settings wide">
+              <Suspense fallback={<p className="muted">Abrindo a diagramação…</p>}>
+                <BookDesignView session={session} />
+              </Suspense>
+            </div>
           ) : view === "attachments" ? (
             <GalleryView session={session} />
           ) : view === "settings" ? (

@@ -242,11 +242,13 @@ export function CalendarEditor({
           </label>
         </div>
       )}
-      <p className="muted small">
-        O dia 1 da história é{" "}
-        <b>{(day1.weekday ? `${day1.weekday}, ` : "") + formatDate(def, day1)}</b>. O ano tem{" "}
-        {yearLength(def)} dias.
-      </p>
+      {!embedded && (
+        <p className="muted small">
+          O dia 1 da história é{" "}
+          <b>{(day1.weekday ? `${day1.weekday}, ` : "") + formatDate(def, day1)}</b>. O ano tem{" "}
+          {yearLength(def)} dias.
+        </p>
+      )}
 
       <div className="cal-block">
         <h4>Meses</h4>

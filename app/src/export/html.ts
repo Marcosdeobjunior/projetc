@@ -2,6 +2,8 @@ import type { PMNode } from "../markdown/types";
 import { chapterHeading, type Book, type BookChapter, type ExportOptions } from "./book";
 import type { LayoutDesign } from "../book/design";
 import { interiorCss } from "../book/interior";
+import { cssString } from "./cssString";
+import { romanNumeral } from "./roman";
 
 /*
  * O livro em (X)HTML. O mesmo texto serve para o PDF (impressão com CSS de
@@ -19,14 +21,7 @@ export const esc = (s: string) =>
     .replace(/"/g, "&quot;");
 
 /** Texto dentro de uma string CSS ("..."), sem como fechar a string nem a tag <style>. */
-export const cssString = (s: string) =>
-  `"${s
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, '\\"')
-    .replace(/</g, "\\3C ")
-    .replace(/>/g, "\\3E ")
-    // eslint-disable-next-line no-control-regex -- quebras e caracteres de controle viram espaço
-    .replace(/[\u0000-\u001f\u007f]/g, " ")}"`;
+export { cssString };
 
 function inline(nodes: PMNode[] = []): string {
   return nodes
@@ -98,29 +93,106 @@ export function chapterHtml(c: BookChapter, opts: ExportOptions, image: (src: st
     })
     .join("\n");
   return (
+    (c.part ? partHtml(c.part) : "") +
     `<section class="chapter" id="cap-${c.number}">` +
     `<header>${h.label ? `<p class="ch-label">${esc(h.label)}</p>` : ""}<h2>${esc(h.title)}</h2></header>` +
     `${scenes}</section>`
   );
 }
 
-export function titlePageHtml(book: Book, credits = false) {
+/** Página de abertura de uma parte do livro. */
+export function partHtml(part: { number: number; title: string }) {
+  return (
+    `<section class="part-page"><p class="part-label">Parte ${romanNumeral(part.number)}</p>` +
+    (part.title ? `<h2>${esc(part.title)}</h2>` : "") +
+    `</section>`
+  );
+}
+
+export function titlePageHtml(book: Book, credits = false, layout?: LayoutDesign) {
   return (
     `<section class="title-page"><h1>${esc(book.title)}</h1>` +
     (book.author ? `<p class="author">${esc(book.author)}</p>` : "") +
     `</section>` +
-    (credits
-      ? `<section class="credits"><p>© ${new Date().getFullYear()} ${esc(book.author || book.title)}</p>` +
-        `<p>Todos os direitos reservados. Nenhuma parte desta obra pode ser reproduzida sem autorização.</p></section>`
-      : "")
+    (credits ? creditsHtml(book, layout) : "") +
+    (layout ? dedicationHtml(layout) : "")
   );
+}
+
+/** Parágrafos de um texto livre (linha em branco separa parágrafos; quebra simples vira <br/>). */
+const paras = (text: string) =>
+  text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br/>")}</p>`)
+    .join("");
+
+/** Verso da folha de rosto: direitos, edição, editora, ISBN e ficha catalográfica. */
+export function creditsHtml(book: Book, l?: LayoutDesign) {
+  const year = new Date().getFullYear();
+  const lines = [
+    `<p>© ${year} ${esc(book.author || book.title)}</p>`,
+    `<p>Todos os direitos reservados. Nenhuma parte desta obra pode ser reproduzida sem autorização.</p>`,
+  ];
+  if (l?.edition.trim()) lines.push(`<p>${esc(l.edition.trim())}</p>`);
+  if (l?.publisher.trim()) lines.push(`<p>${esc(l.publisher.trim())}</p>`);
+  if (l?.isbn.trim()) lines.push(`<p>ISBN ${esc(l.isbn.trim())}</p>`);
+  if (l?.catalog.trim())
+    lines.push(
+      `<div class="catalog"><p class="catalog-title">Dados Internacionais de Catalogação na Publicação (CIP)</p><pre>${esc(l.catalog.trim())}</pre></div>`,
+    );
+  return `<section class="credits">${lines.join("")}</section>`;
+}
+
+/** Dedicatória e epígrafe, cada uma numa página (depois dos créditos). */
+function dedicationHtml(l: LayoutDesign) {
+  return dedicationPageHtml(l) + epigraphPageHtml(l);
+}
+
+export function dedicationPageHtml(l: LayoutDesign) {
+  return l.dedication.trim() ? `<section class="dedication">${paras(l.dedication)}</section>` : "";
+}
+
+export function epigraphPageHtml(l: LayoutDesign) {
+  if (!l.epigraph.trim()) return "";
+  return (
+    `<section class="epigraph"><blockquote>${paras(l.epigraph)}</blockquote>` +
+    (l.epigraphSource.trim() ? `<p class="source">${esc(l.epigraphSource.trim())}</p>` : "") +
+    `</section>`
+  );
+}
+
+/** Depois do último capítulo: agradecimentos e colofão. */
+export function backMatterHtml(l: LayoutDesign, colophon: string) {
+  return acknowledgmentsHtml(l) + colophonHtml(l, colophon);
+}
+
+export function acknowledgmentsHtml(l: LayoutDesign) {
+  return l.acknowledgments.trim()
+    ? `<section class="acknowledgments"><h2>Agradecimentos</h2>${paras(l.acknowledgments)}</section>`
+    : "";
+}
+
+export function colophonHtml(l: LayoutDesign, text: string) {
+  return l.colophon ? `<section class="colophon"><p>${esc(text)}</p></section>` : "";
+}
+
+/** Quantas páginas o pré-texto ocupa (folha de rosto, créditos, dedicatória, epígrafe, sumário). */
+export function frontPages(l: LayoutDesign | undefined, toc: boolean) {
+  return 2 + (l?.dedication.trim() ? 1 : 0) + (l?.epigraph.trim() ? 1 : 0) + (toc ? 1 : 0);
 }
 
 export function tocHtml(book: Book, opts: ExportOptions, href: (c: BookChapter) => string) {
   const items = book.chapters
     .map((c) => {
       const h = chapterHeading(c, opts);
-      return `<li><a href="${href(c)}">${h.label ? `${esc(h.label)}: ` : ""}${esc(h.title)}</a></li>`;
+      const part = c.part
+        ? `<li class="toc-part"><a href="${href(c)}">Parte ${romanNumeral(c.part.number)}${c.part.title ? ` – ${esc(c.part.title)}` : ""}</a></li>`
+        : "";
+      return (
+        part +
+        `<li><a href="${href(c)}">${h.label ? `${esc(h.label)}: ` : ""}${esc(h.title)}</a></li>`
+      );
     })
     .join("");
   return `<section class="toc"><h2>Sumário</h2><ol>${items}</ol></section>`;

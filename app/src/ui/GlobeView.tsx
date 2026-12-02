@@ -24,6 +24,10 @@ void main() { gl_Position = vec4(a, 0.0, 1.0); }
 const FRAG = `
 precision highp float;
 uniform sampler2D tex;
+// Trecho em alta resolução (zoom de perto): retângulo em uv (x, y, largura, altura).
+uniform sampler2D dtex;
+uniform vec4 drect;
+uniform float don;
 uniform vec2 size;     // pixels do canvas
 uniform float radius;  // raio do globo em pixels
 uniform float lon0;
@@ -52,6 +56,13 @@ void main() {
   float lon = lon0 + atan(p.x, z * cl - p.y * sl);
   vec2 uv = vec2(fract((lon + PI) / (2.0 * PI)), (PI * 0.5 - lat) / PI);
   vec3 t = texture2D(tex, uv).rgb;
+  if (don > 0.5) {
+    float du = uv.x - drect.x;
+    du = du - floor(du);
+    float dv = uv.y - drect.y;
+    if (du < drect.z && dv >= 0.0 && dv <= drect.w)
+      t = texture2D(dtex, vec2(du / drect.z, dv / drect.w)).rgb;
+  }
   // Luz de cima à esquerda, um pouco à frente; borda azulada (atmosfera de lado).
   float light = clamp(0.35 + 0.85 * dot(vec3(p, z), normalize(vec3(-0.45, 0.5, 0.74))), 0.28, 1.15);
   float rim = pow(1.0 - z, 3.0) * 0.6;
@@ -82,14 +93,31 @@ function makeGl(canvas: HTMLCanvasElement) {
     const loc = gl.getAttribLocation(prog, "a");
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const makeTex = (unit: number) => {
+      const tex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tex;
+    };
+    makeTex(1);
+    makeTex(0);
     const u = (n: string) => gl.getUniformLocation(prog, n);
-    return { gl, size: u("size"), radius: u("radius"), lon0: u("lon0"), lat0: u("lat0") };
+    gl.uniform1i(u("tex"), 0);
+    gl.uniform1i(u("dtex"), 1);
+    gl.uniform1f(u("don"), 0);
+    return {
+      gl,
+      size: u("size"),
+      radius: u("radius"),
+      lon0: u("lon0"),
+      lat0: u("lat0"),
+      drect: u("drect"),
+      don: u("don"),
+    };
   } catch {
     return null;
   }
@@ -203,6 +231,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     gl.uniform1f(g.lon0, rot.current.lon);
     gl.uniform1f(g.lat0, rot.current.lat);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    scheduleDetail();
 
     const q = props.current;
     const ctx = o.getContext("2d")!;
@@ -285,6 +314,144 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     if (!frame.current) frame.current = requestAnimationFrame(draw);
   };
 
+  /*
+   * Zoom de perto: a textura do planeta (TEX pixels por célula) fica borrada.
+   * Quando o giro para, assa o trecho visível em alta resolução (relevo fino,
+   * costa, rios e fronteiras redesenhados nessa escala), em blocos sem travar,
+   * e manda para a placa de vídeo como uma segunda textura.
+   */
+  const detail = useRef<{ x: number; y: number; w: number; h: number; res: number } | null>(null);
+  const detailJob = useRef<{ cancel: boolean } | null>(null);
+  const detailTimer = useRef(0);
+  const scheduleDetail = () => {
+    window.clearTimeout(detailTimer.current);
+    detailTimer.current = window.setTimeout(buildDetail, 220);
+  };
+  const buildDetail = () => {
+    const g = glRef.current;
+    const q = props.current;
+    const { w, h } = size.current;
+    if (!g || !q.bakeRegion || w < 10 || drag.current) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const R = Math.min(w, h) * rot.current.zoom;
+    const want = R * dpr * DEG; // pixels de tela por célula, no centro
+    if (want <= TEX * 1.5) {
+      if (detail.current) {
+        g.gl.uniform1f(g.don, 0);
+        detail.current = null;
+        request();
+      }
+      return;
+    }
+    // O que aparece na tela, em células (amostrando uma grade de pontos).
+    const center = unproject(w / 2, h / 2);
+    if (!center) return;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    const N = 12;
+    for (let i = 0; i <= N; i++)
+      for (let j = 0; j <= N; j++) {
+        const pt = unproject((w * i) / N, (h * j) / N);
+        if (!pt) continue;
+        let dx = pt[0] - center[0];
+        dx -= Math.round(dx / COLS) * COLS;
+        x0 = Math.min(x0, center[0] + dx);
+        x1 = Math.max(x1, center[0] + dx);
+        y0 = Math.min(y0, pt[1]);
+        y1 = Math.max(y1, pt[1]);
+      }
+    if (!Number.isFinite(x0)) return;
+    const mx = (x1 - x0) * 0.15 + 0.5;
+    const my = (y1 - y0) * 0.15 + 0.5;
+    const region = {
+      x: x0 - mx,
+      y: Math.max(0, y0 - my),
+      w: Math.min(COLS * 0.95, x1 - x0 + mx * 2),
+      h: 0,
+    };
+    region.h = Math.min(ROWS, y1 + my) - region.y;
+    let res = Math.min(48, Math.ceil(want));
+    while (res > TEX && region.w * region.h * res * res > 4e6) res--;
+    const d = detail.current;
+    if (
+      d &&
+      d.res >= res * 0.8 &&
+      (((region.x - d.x) % COLS) + COLS) % COLS <= d.w &&
+      ((((region.x - d.x) % COLS) + COLS) % COLS) + region.w <= d.w &&
+      region.y >= d.y - 0.01 &&
+      region.y + region.h <= d.y + d.h + 0.01
+    )
+      return;
+    if (detailJob.current) detailJob.current.cancel = true;
+    const job = { cancel: false };
+    detailJob.current = job;
+    const W = Math.ceil(region.w * res);
+    const H = Math.ceil(region.h * res);
+    const raw = document.createElement("canvas");
+    raw.width = W;
+    raw.height = H;
+    const rctx = raw.getContext("2d")!;
+    const T = 192;
+    const tiles: [number, number][] = [];
+    for (let ty = 0; ty < H; ty += T) for (let tx = 0; tx < W; tx += T) tiles.push([tx, ty]);
+    const bake = q.bakeRegion;
+    const step = () => {
+      if (job.cancel) return;
+      const until = performance.now() + 24;
+      while (tiles.length && performance.now() < until) {
+        const [tx, ty] = tiles.shift()!;
+        const tile = bake(res, {
+          x: region.x + tx / res,
+          y: region.y + ty / res,
+          w: Math.min(T, W - tx) / res,
+          h: Math.min(T, H - ty) / res,
+        });
+        rctx.drawImage(tile, tx, ty);
+      }
+      if (tiles.length) {
+        window.setTimeout(step, 0);
+        return;
+      }
+      // Pronto: costa, rios, estradas e fronteiras por cima, na mesma escala.
+      const out = document.createElement("canvas");
+      out.width = W;
+      out.height = H;
+      const cur = props.current;
+      drawWorld(out.getContext("2d")!, {
+        map: cur.map,
+        derived: cur.derived,
+        base: cur.base,
+        detail: { canvas: raw, region: { ...region } },
+        vectors: cur.vectors,
+        view: { s: res, x: -region.x * res, y: -region.y * res },
+        size: { w: W, h: H },
+        layers: { ...cur.layers, cidades: false, rotulos: false },
+        capitals: cur.capitals,
+        meta: cur.meta,
+      });
+      const gg = glRef.current;
+      if (!gg || job.cancel) return;
+      gg.gl.activeTexture(gg.gl.TEXTURE1);
+      gg.gl.texImage2D(gg.gl.TEXTURE_2D, 0, gg.gl.RGBA, gg.gl.RGBA, gg.gl.UNSIGNED_BYTE, out);
+      gg.gl.activeTexture(gg.gl.TEXTURE0);
+      const u = (((region.x / COLS) % 1) + 1) % 1;
+      gg.gl.uniform4f(gg.drect, u, region.y / ROWS, region.w / COLS, region.h / ROWS);
+      gg.gl.uniform1f(gg.don, 1);
+      detail.current = { ...region, res };
+      request();
+    };
+    step();
+  };
+  useEffect(
+    () => () => {
+      window.clearTimeout(detailTimer.current);
+      if (detailJob.current) detailJob.current.cancel = true;
+    },
+    [],
+  );
+
   // Liga o WebGL uma vez.
   useEffect(() => {
     const c = glCanvas.current;
@@ -313,7 +480,12 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
   useEffect(() => {
     const g = glRef.current;
     if (!g) return;
+    g.gl.activeTexture(g.gl.TEXTURE0);
     g.gl.texImage2D(g.gl.TEXTURE_2D, 0, g.gl.RGBA, g.gl.RGBA, g.gl.UNSIGNED_BYTE, texture);
+    // O trecho de perto era do mapa antigo: sai até ser refeito.
+    g.gl.uniform1f(g.don, 0);
+    detail.current = null;
+    scheduleDetail();
     request();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texture]);
@@ -370,6 +542,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
   const onUp = (e: PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    scheduleDetail();
     if (d && !d.moved) {
       const r = overlay.current!.getBoundingClientRect();
       let best: { x: number; y: number; d: number } | null = null;

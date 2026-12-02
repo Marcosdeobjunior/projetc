@@ -3,7 +3,7 @@ import { useApp, type Session } from "../state/store";
 import { flushAll, serial } from "../state/writes";
 import { DESIGN_FILE, loadDesign, type LayoutDesign } from "../book/design";
 import { exportBook, type ExportFormat, type ExportOptions } from "../export";
-import { buildBook, type Book } from "../export/book";
+import { bookImageUrl, buildBook, type Book } from "../export/book";
 import { bookHtml } from "../export/pdf";
 import { textExport } from "../export/text";
 import { formatCount } from "../manuscript/wordCount";
@@ -76,12 +76,12 @@ export function ExportView({ session }: { session: Session }) {
     }
   }, [opts, project]);
 
-  // Prévia: monta o livro (sem as imagens) um pouco depois da última mudança.
+  // Prévia: monta o livro (com as imagens) um pouco depois da última mudança.
   useEffect(() => {
     let cancelled = false;
     const t = window.setTimeout(() => {
       void flushAll()
-        .then(() => buildBook(fs, project, { ...opts, images: false }))
+        .then(() => buildBook(fs, project, opts))
         .then((b) => !cancelled && setBook(b));
     }, 250);
     return () => {
@@ -97,7 +97,10 @@ export function ExportView({ session }: { session: Session }) {
       (await fs.exists(DESIGN_FILE)) ? (await loadDesign(fs)).layout : null,
     ).then(setLayout);
   }, [fs]);
-  const usesDesign = opts.format === "pdf" && opts.style === "book" && layout !== null;
+  const usesDesign =
+    (opts.format === "pdf" || opts.format === "epub") &&
+    (opts.style === "book" || opts.format === "epub") &&
+    layout !== null;
 
   const preview = useMemo(
     () =>
@@ -106,7 +109,7 @@ export function ExportView({ session }: { session: Session }) {
             book,
             // O e-book é sempre no estilo livro.
             opts.format === "epub" ? { ...opts, style: "book" } : opts,
-            () => "",
+            bookImageUrl(book),
             usesDesign ? layout! : undefined,
           ).replace(
             "</style>",
@@ -225,7 +228,11 @@ export function ExportView({ session }: { session: Session }) {
                   : "Serifa, recuo de parágrafo e cada capítulo começando numa página nova."}
             </p>
             {usesDesign && (
-              <p className="hint">O PDF usa o tamanho, a fonte e as margens da aba Diagramação.</p>
+              <p className="hint">
+                {opts.format === "epub"
+                  ? "O e-book usa o projeto gráfico da aba Diagramação: a fonte (embutida), a abertura de capítulo, a capitular, o ornamento, a capa e as páginas de créditos, dedicatória, epígrafe, agradecimentos e colofão. Tamanho de página, margens e números de página ficam com o leitor."
+                  : "O PDF usa o tamanho, a fonte e as margens da aba Diagramação."}
+              </p>
             )}
             {opts.format !== "epub" && !manuscript && !usesDesign && (
               <label className="inline">

@@ -57,6 +57,14 @@ export interface DrawOptions {
   furniture?: boolean;
   /** Um planeta só (sem repetir na horizontal), recortado nas bordas. */
   single?: boolean;
+  /**
+   * Trecho em alta resolução (zoom de perto), desenhado por cima da imagem do
+   * planeta inteiro, que de perto fica borrada.
+   */
+  detail?: {
+    canvas: HTMLCanvasElement;
+    region: { x: number; y: number; w: number; h: number };
+  } | null;
 }
 
 /** Quilômetros por célula (1° no equador de um planeta do tamanho da Terra). */
@@ -322,6 +330,10 @@ function drawCopy(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(o.base, 0, 0, COLS, ROWS);
+  if (o.detail) {
+    const r = o.detail.region;
+    ctx.drawImage(o.detail.canvas, r.x, r.y, r.w, r.h);
+  }
   const px = 1 / view.s; // um pixel de tela, em unidades do mapa
   ctx.lineJoin = "round";
   ctx.lineCap = "round";

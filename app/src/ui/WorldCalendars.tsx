@@ -1,24 +1,28 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useApp, type Session } from "../state/store";
 import { useTimeline } from "../state/timeline";
 import { addNote, renameNote } from "../manuscript/tree";
-import { calendarSummary, type CalendarDef } from "../timeline/calendar";
-import { CalendarEditor, MonthPreview, PresetPicker } from "./CalendarEditor";
+import { calendarSummary, dayToDate, formatDate, type CalendarDef } from "../timeline/calendar";
+import { CalendarEditor, PresetPicker } from "./CalendarEditor";
 import { Icon } from "./Icon";
 
 /*
- * "Calendário do mundo": tudo numa tela só. Sem calendário, modelos prontos
- * para escolher com um clique; com calendários, a lista à esquerda e o editor
- * (com a prévia do mês) à direita. A ficha completa da nota (imagens,
- * anotações) continua a um clique, mas não é preciso passar por ela.
+ * Painel do calendário do mundo, ao lado da grade na vista Calendário da Linha
+ * do tempo: configurar e ver ficam no mesmo lugar. Sem calendário, modelos
+ * prontos (um clique); com calendários, escolher o que está em uso, renomear e
+ * editar meses, semana, ano, feriados e estações. A ficha completa da nota
+ * (imagens, anotações) continua a um clique.
  */
-export function WorldCalendars({
+export function CalendarPanel({
   session,
   onOpenNote,
+  startPicking = false,
 }: {
   session: Session;
   /** Abre a ficha completa da nota do calendário. */
   onOpenNote(id: string): void;
+  /** Abre já nos modelos (ex.: "Criar calendário…" na lista de datas). */
+  startPicking?: boolean;
 }) {
   const change = useApp((s) => s.change);
   const data = useTimeline((s) => s.data);
@@ -27,17 +31,15 @@ export function WorldCalendars({
     .filter((n) => n.kind === "calendarios")
     .sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
   const [chosen, setChosen] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(startPicking);
+  const [editing, setEditing] = useState(false);
   const current =
     notes.find((n) => n.id === chosen) ??
     notes.find((n) => n.id === data.activeCalendar) ??
+    notes.find((n) => data.calendars[n.id]) ??
     notes[0];
 
-  useEffect(() => {
-    void useTimeline.getState().load();
-  }, [session.root]);
-
-  /** Cria a nota do calendário já com a definição do modelo (e a põe em uso se for a única). */
+  /** Cria a nota do calendário já com o modelo, e põe em uso. */
   const create = (def: CalendarDef, title: string) => {
     let id: string | null = null;
     void change(
@@ -49,6 +51,7 @@ export function WorldCalendars({
       async () => {
         if (!id) return;
         await setCalendar(id, def);
+        await setActiveCalendar(id);
         setChosen(id);
         setPicking(false);
       },
@@ -60,130 +63,153 @@ export function WorldCalendars({
   };
 
   const def = current ? data.calendars[current.id] : undefined;
-  const inUse = current && data.activeCalendar === current.id;
+  const inUse = !!current && data.activeCalendar === current.id;
+  const day1 = def ? dayToDate(def, 1) : null;
 
   return (
-    <div className="wcal">
-      <header className="world-head">
-        <div>
-          <h2>Calendário do mundo</h2>
-          <p className="muted">
-            Como se contam os dias no seu mundo: meses, semana, eras, feriados. A linha do tempo
-            mostra as datas no calendário em uso.
-          </p>
-        </div>
+    <aside className="tl-cal-panel" aria-label="Calendário do mundo">
+      <div className="tl-cal-panel-head">
+        <h3>
+          <Icon name="calendar" size={16} /> Calendário do mundo
+        </h3>
         {notes.length > 0 && !picking && (
-          <button type="button" className="btn sm" onClick={() => setPicking(true)}>
-            <Icon name="plus" size={14} /> Novo calendário
+          <button
+            type="button"
+            className="link-btn"
+            title="Criar outro calendário a partir de um modelo"
+            onClick={() => setPicking(true)}
+          >
+            + Novo
           </button>
         )}
-      </header>
+      </div>
 
       {notes.length === 0 || picking ? (
-        <section className="wcal-start">
-          <h3>{notes.length ? "Novo calendário" : "Comece por um modelo"}</h3>
+        <>
           <p className="muted small">
-            Escolha o mais parecido com o que você imagina. Tudo pode ser mudado depois: nomes,
-            quantos meses e dias, a semana, o ano em que a história começa.
+            {notes.length
+              ? "Escolha um modelo para o novo calendário."
+              : "Seu mundo conta os dias de outro jeito? Escolha um modelo; nomes, meses, semana e ano mudam à vontade depois."}
           </p>
           <PresetPicker onPick={create} />
-          {picking && (
+          {picking && notes.length > 0 && (
             <button type="button" className="link-btn" onClick={() => setPicking(false)}>
               Cancelar
             </button>
           )}
-        </section>
+        </>
       ) : (
-        <div className="wcal-body">
-          <nav className="wcal-list" aria-label="Calendários do mundo">
-            {notes.map((n) => {
-              const d = data.calendars[n.id];
-              const on = n.id === current?.id;
-              return (
-                <button
-                  key={n.id}
-                  type="button"
-                  className={"wcal-item" + (on ? " on" : "")}
-                  aria-current={on ? "true" : undefined}
-                  onClick={() => setChosen(n.id)}
-                >
-                  <Icon name="calendar" size={16} />
-                  <span>
-                    <b>{n.title}</b>
-                    <small className="muted">{d ? calendarSummary(d) : "Ainda sem meses"}</small>
-                  </span>
-                  {data.activeCalendar === n.id && <span className="wcal-badge">Em uso</span>}
-                </button>
-              );
-            })}
-          </nav>
+        current && (
+          <>
+            <label className="tl-cal-field">
+              <span>Datas da linha do tempo</span>
+              <select
+                className="tool-select"
+                value={inUse ? current.id : ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v) setChosen(v);
+                  void setActiveCalendar(v || null);
+                }}
+              >
+                <option value="">Dia 1, Dia 2… (sem calendário)</option>
+                {notes
+                  .filter((n) => data.calendars[n.id])
+                  .map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
 
-          {current && (
-            <section className="wcal-main">
-              <div className="wcal-main-head">
-                <input
-                  key={current.id + current.title}
-                  className="wcal-name"
-                  aria-label="Nome do calendário"
-                  defaultValue={current.title}
-                  onBlur={(e) =>
-                    e.target.value !== current.title && rename(current.id, e.target.value)
-                  }
-                  onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                />
-                {def &&
-                  (inUse ? (
-                    <span
-                      className="wcal-badge big"
-                      title="As datas da linha do tempo usam este calendário"
-                    >
-                      <Icon name="check" size={13} /> Em uso na linha do tempo
-                    </span>
-                  ) : (
+            {notes.length > 1 && (
+              <label className="tl-cal-field">
+                <span>Editar</span>
+                <select
+                  className="tool-select"
+                  value={current.id}
+                  onChange={(e) => setChosen(e.target.value)}
+                >
+                  {notes.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.title}
+                      {data.calendars[n.id] ? "" : " (sem meses)"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <div className="tl-cal-card">
+              <input
+                key={current.id + current.title}
+                className="wcal-name"
+                aria-label="Nome do calendário"
+                title="Clique para renomear"
+                defaultValue={current.title}
+                onBlur={(e) =>
+                  e.target.value !== current.title && rename(current.id, e.target.value)
+                }
+                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              />
+              {def && day1 ? (
+                <>
+                  <p className="muted small">
+                    {calendarSummary(def)}
+                    {inUse && (
+                      <span className="wcal-badge">
+                        <Icon name="check" size={11} /> Em uso
+                      </span>
+                    )}
+                  </p>
+                  <p className="small">
+                    O dia 1 da história é{" "}
+                    <b>{(day1.weekday ? `${day1.weekday}, ` : "") + formatDate(def, day1)}</b>.
+                  </p>
+                  <div className="tl-cal-actions">
+                    {!inUse && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => void setActiveCalendar(current.id)}
+                      >
+                        Usar na linha do tempo
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="btn sm"
-                      onClick={() => void setActiveCalendar(current.id)}
+                      className="btn ghost sm"
+                      aria-expanded={editing}
+                      onClick={() => setEditing((v) => !v)}
                     >
-                      Usar na linha do tempo
+                      <Icon name="edit" size={13} />{" "}
+                      {editing ? "Fechar edição" : "Meses, semana e feriados"}
                     </button>
-                  ))}
-                {inUse && (
-                  <button
-                    type="button"
-                    className="link-btn"
-                    title="A linha do tempo volta a mostrar Dia 1, Dia 2…"
-                    onClick={() => void setActiveCalendar(null)}
-                  >
-                    parar de usar
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="link-btn"
-                  title="Imagens, anotações e onde o calendário aparece no texto"
-                  onClick={() => onOpenNote(current.id)}
-                >
-                  Abrir ficha
-                </button>
-              </div>
-              {def ? (
-                <div className="wcal-editor">
-                  <div className="wcal-side">
-                    <MonthPreview def={def} />
+                    <button
+                      type="button"
+                      className="link-btn"
+                      title="Imagens, anotações e onde o calendário aparece no texto"
+                      onClick={() => onOpenNote(current.id)}
+                    >
+                      Abrir ficha
+                    </button>
                   </div>
-                  <CalendarEditor noteId={current.id} embedded />
-                </div>
+                </>
               ) : (
                 <>
-                  <p className="muted small">Escolha um modelo para este calendário:</p>
+                  <p className="muted small">
+                    Este calendário ainda não tem meses. Escolha um modelo:
+                  </p>
                   <PresetPicker onPick={(d) => void setCalendar(current.id, d)} />
                 </>
               )}
-            </section>
-          )}
-        </div>
+            </div>
+
+            {def && editing && <CalendarEditor noteId={current.id} embedded />}
+          </>
+        )
       )}
-    </div>
+    </aside>
   );
 }

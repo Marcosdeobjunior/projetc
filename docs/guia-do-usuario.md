@@ -116,14 +116,13 @@ com erro; passe o mouse para ver o motivo) e o nome da pasta ativa. A barra late
 Recolha a barra com o botão no topo dela ou com **Ctrl+\\**; recolhida, ela vira um trilho de ícones.
 
 No centro ficam o livro em 3D do projeto ativo (arraste para girar; clique para abrir a capa e
-folhear o miolo diagramado), os números do projeto, o progresso, a atividade recente, os outros
-projetos e, com uma conta Google conectada, os projetos que estão no Drive.
+folhear o miolo diagramado), os números do projeto, o progresso, a atividade recente e, com uma
+conta Google conectada, os projetos que estão no Drive. Os outros projetos ficam em **Pastas**, na
+barra lateral.
 
-Na **estante**, cada projeto aparece como um livro de lombada para fora. A lombada, a capa e a
-quarta capa (no livro 3D) vêm do projeto gráfico de cada livro: se você enviou a **capa pronta**
-(Configurações → Diagramação → Capa → _Já tenho a capa pronta_), aparece a arte enviada; senão,
-o desenho padrão da Tália. A última lombada, tracejada, começa um livro novo. O planeta ao lado da
-busca abre o **Elo** do projeto ativo.
+A capa e a quarta capa do livro 3D vêm do projeto gráfico de cada livro: se você enviou a **capa
+pronta** (**Diagramação**, na barra lateral → Capa → _Já tenho a capa pronta_), aparece a arte enviada;
+senão, o desenho padrão da Tália. O planeta no alto, à direita, abre o **Elo** do projeto ativo.
 
 A tela de projetos usa um **fundo liso**, na cor da paleta. Em **Configurações → Geral → Tela de
 projetos** dá para colocar uma imagem sua; ela vale em qualquer paleta até você voltar para o fundo
@@ -200,6 +199,13 @@ No celular, com o painel do Manuscrito aberto, o trilho mostra só os ícones.
   ela chega no começo ou no fim do seu.
 - **Excluir:** a lixeirinha. O app pede confirmação; o texto vai para a
   [Lixeira](#9-lixeira) e pode voltar.
+- **Partes do livro (opcional):** livros longos podem ser divididos em partes ("Parte I – A
+  partida", "Parte II – O retorno"). Passe o mouse sobre o capítulo que abre a parte e clique no
+  **livrinho**: aparece uma linha "PARTE I" acima dele, pronta para o título (pode ficar sem
+  título). Os capítulos seguintes ficam nessa parte até a próxima. O lápis renomeia e o **×** tira a
+  divisão (os capítulos continuam). Na diagramação e na exportação (PDF e EPUB), cada parte ganha
+  uma página de abertura (na página da direita, sem cabeço nem número) e aparece no sumário; a
+  numeração dos capítulos segue contínua. Sem partes, nada muda.
 - O número à direita de cada capítulo e cena é a contagem de palavras.
 - A setinha ao lado do capítulo recolhe ou mostra as cenas dele. O app lembra, em cada projeto,
   quais capítulos ficaram recolhidos.
@@ -280,9 +286,9 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
 
 #### Calendários: linha do tempo e calendários do mundo
 
-A aba **Calendários** do Mundo tem três partes, nas abas do alto: **Linha do tempo** (quando cada
-cena acontece), **Calendário do mundo** (meses, semana e eras do seu mundo) e **Metas de escrita**
-(palavras por dia). O app lembra qual ficou aberta.
+A aba **Calendários** do Mundo tem duas partes, nas abas do alto: **Linha do tempo** (quando cada
+cena acontece, com o calendário do mundo ao lado) e **Metas de escrita** (palavras por dia). O app
+lembra qual ficou aberta.
 
 Na Linha do tempo, uma barra só reúne tudo: à esquerda, a forma de mostrar (**Lista**,
 **Calendário**, **Cascata**, **Faixas por personagem**); à direita, **Mostrar** (tudo ou só o que
@@ -358,12 +364,14 @@ escrita fictícia. O projeto de exemplo da prévia já vem com essas datas.
 - **Ignorar nesta cena** cala os avisos daquela cena (atalho, magia…); **avisos ignorados** volta a
   avisar.
 
-**Calendário do mundo:** na aba **Calendário do mundo**, escolha um modelo para começar (**Como o
-nosso**, **Fantasia simples**, **Lunar** ou **Em branco**); o primeiro calendário já entra em uso na
-linha do tempo. Com calendários criados, a lista fica à esquerda (o que está **Em uso** tem a
-marca) e o editor à direita, com o nome no alto (clique para renomear), **Usar na linha do tempo**
-ou **parar de usar**, **Abrir ficha** (imagens e anotações) e uma prévia do mês em que a história
-começa, com o dia 1 marcado e os feriados sublinhados. Dá para:
+**Calendário do mundo:** fica no painel à direita da vista **Calendário** da Linha do tempo, ao lado
+da grade do mês (configurar e ver no mesmo lugar). Sem calendário, escolha um modelo (**Como o
+nosso**, **Fantasia simples**, **Lunar** ou **Em branco**): ele já entra em uso e a grade passa a
+mostrar os meses e a semana dele. No painel: **Datas da linha do tempo** escolhe o calendário em uso
+(ou Dia 1, Dia 2…); o nome no alto do cartão se edita com um clique; **Meses, semana e feriados**
+abre a edição completa (as mudanças aparecem na grade na hora); **Abrir ficha** leva às imagens e
+anotações; **+ Novo** mostra os modelos de novo (também pela opção **+ Novo calendário…** em
+**Datas**). Dá para:
 
 - renomear, mudar a quantidade de dias, subir e tirar **meses** (+ mês acrescenta);
 - definir os **dias da semana** (separados por vírgula; vazio = sem semana);
@@ -728,8 +736,9 @@ gerenciador de arquivos (no Windows, ative "Itens ocultos" para ver `.talia`). V
 
 ## 10. Configurações
 
-Abra pelo rodapé da barra lateral (ou pela engrenagem da tela inicial). As abas **Diagramação** e
-**Exportação** só aparecem com um projeto aberto. O app volta na última aba usada.
+Abra pelo rodapé da barra lateral (ou pela engrenagem da tela inicial). A aba **Exportação** só
+aparece com um projeto aberto. O app volta na última aba usada. A Diagramação não fica aqui: tem
+item próprio na barra lateral, abaixo de **Mapa**.
 
 ### 10.1 Geral
 
@@ -786,10 +795,17 @@ o arquivo (exceto no PDF, que abre a janela de impressão).
 O que muda na exportação: os `[[links]]` viram texto comum, o **destaque (marca-texto) sai**, e
 anexos que não são imagem ficam de fora. As escolhas desta aba ficam guardadas por projeto.
 
-**Com o projeto gráfico feito** (aba Diagramação): o **PDF** no estilo Livro usa a diagramação do
+**Com o projeto gráfico feito** (na Diagramação): o **PDF** no estilo Livro usa a diagramação do
 miolo (tamanho, fonte, margens, cabeçalhos, capitular, ornamento) em vez do tamanho escolhido
-aqui, ganha a página de créditos depois da folha de rosto, e o **EPUB** ganha a capa. A prévia
-desta aba não mostra a diagramação — para vê-la, use "Página do miolo" na Diagramação.
+aqui, com créditos, dedicatória, epígrafe, agradecimentos e colofão. O **EPUB** usa o mesmo
+projeto gráfico, adaptado à tela: a **fonte vai embutida** no arquivo, a abertura de capítulo
+(rótulo, número — por extenso ou romano, como escolhido —, título e afundamento), a capitular, a
+primeira linha em versalete e o ornamento entre cenas são os mesmos; entram a **capa** (a capa
+oficial do e-book, a que aparece na estante do leitor), os créditos (com ISBN e ficha), a
+dedicatória, a epígrafe, os agradecimentos e o colofão. Com ISBN, ele vira o identificador do
+e-book; a editora entra nos dados do arquivo. O que é do papel (tamanho da página, margens,
+cabeço, número de página, corpo em pt) fica com o leitor de e-book. A prévia desta aba mostra o
+miolo com a diagramação.
 
 ### 10.3 Sincronização (Google Drive)
 
@@ -883,7 +899,7 @@ O histórico de versões também é sincronizado. A Lixeira e o estado da sincro
 
 ### 10.4 Diagramação
 
-A aba Diagramação faz o **projeto gráfico** do livro impresso: capa, quarta capa, lombada,
+A **Diagramação** (na barra lateral, abaixo de Mapa) faz o **projeto gráfico** do livro impresso: capa, quarta capa, lombada,
 orelhas e miolo, com uma prévia ao vivo. Tudo é gravado sozinho em `.talia/livro.json`
 (sincronizado com o Drive); as imagens ficam em `anexos/`. Se não entender algum termo, veja o
 [glossário](#glossário-de-termos-editoriais) no fim desta seção.
@@ -896,7 +912,12 @@ No alto da prévia:
   viram o livro para aquele lado; **Girar** faz ele rodar sozinho;
 - **Capa aberta** — a capa inteira como vai para a gráfica: (orelha), quarta capa, lombada,
   capa, (orelha), com a borda de sangria de 3 mm e marquinhas das dobras;
-- **Página do miolo** — o primeiro capítulo com a diagramação escolhida (sem a paginação real).
+- **Miolo paginado** — o livro inteiro paginado de verdade, em páginas duplas (verso à esquerda,
+  frente à direita): folha de rosto, créditos, sumário, aberturas de capítulo, cabeços, números de
+  página e imagens anexadas, com o projeto gráfico atual. Use as setas, a barra ou **Ir para o
+  capítulo…**; o contador mostra as páginas à vista e o total. Cada ajuste no Miolo refaz a
+  paginação na hora. As imagens também entram no livro 3D da tela inicial, na prévia da Exportação
+  e nos arquivos exportados.
 
 #### Aba Capa
 
@@ -906,9 +927,11 @@ No alto da prévia:
   arquivo do computador (ele é copiado para `anexos/`). Use uma imagem grande, de pelo menos
   1800 × 2700 pixels, para a impressão sair nítida;
 - **Escurecer a imagem** (0 a 80%) — para o título aparecer sobre a foto;
-- cores: **Fundo**, **Degradê** (segunda cor, de cima para baixo; "tirar" volta à cor única),
-  **Texto** e **Destaque** (o fio entre título e subtítulo, a frase da quarta capa, o autor na
-  lombada);
+- cores: uma amostra da capa mostra o resultado na hora, e seis **combinações prontas** (Noite,
+  Vinho, Floresta, Areia, Névoa, Carvão) trocam as quatro cores de uma vez. Cada cor também pode
+  ser escolhida à parte, clicando na bolinha: **Fundo**, **Degradê** (segunda cor, de cima para
+  baixo; o × volta à cor única), **Texto** e **Destaque** (o fio entre título e subtítulo, a frase
+  da quarta capa, o autor na lombada);
 - **Fonte do título:** Garamond (clássica), Literata (leitura), Fraunces (marcante) ou Figtree
   (sem serifa);
 - **Posição do título:** Em cima, No meio ou Embaixo.
@@ -920,8 +943,10 @@ No alto da prévia:
   também vai na orelha da frente ("Sobre o livro");
 - **Sobre o autor** — vai embaixo da sinopse, ou na orelha de trás quando há orelhas;
 - **Imagem de fundo da quarta capa**;
-- **Reservar espaço para o código de barras (ISBN)** — um retângulo branco no canto de baixo, onde
-  a gráfica ou a editora aplica o código de barras.
+- **Código de barras do ISBN** — um retângulo branco no canto de baixo. Com o **ISBN** preenchido
+  (aqui ou em Miolo → Créditos e ISBN; vale ISBN-10 ou 13, com ou sem hífens), o app desenha o
+  código de barras EAN-13 de verdade, com o número em cima e embaixo. Sem ISBN, fica só o espaço
+  reservado (e a verificação avisa).
 
 > Enquanto a sinopse estiver vazia, a quarta capa mostra um texto de exemplo apagado
 > ("Escreva a sinopse do livro…"). **Preencha a sinopse antes de gerar o PDF da capa**, porque
@@ -930,13 +955,20 @@ No alto da prévia:
 #### Aba Lombada e orelhas
 
 - **Papel do miolo** — Branco (offset 75–90 g) ou Creme (pólen 80 g). O papel muda a espessura;
-- **Número de páginas** — em branco, o app estima pelo número de palavras, pela fonte e pelas
-  margens. Depois de gerar o PDF do miolo, coloque aqui o número real de páginas;
+- **Número de páginas** — em branco, o app **conta as páginas do miolo paginado** com o projeto
+  gráfico atual (enquanto conta, usa uma estimativa pelo número de palavras) e recalcula sozinho
+  quando o texto ou a diagramação mudam. Digite um número só se a gráfica pedir outro; o app avisa
+  se ele for muito diferente do miolo;
 - o app mostra a **largura da lombada** (páginas × espessura do papel + 1 mm da capa) e o tamanho
   da **capa aberta** com sangria. Lombadas com menos de 6 mm são finas demais para ter texto;
 - **Orelhas** e a **largura de cada orelha** (40 a 120 mm; padrão 80 mm).
 
 O texto da lombada é impresso de cima para baixo, com o nome do autor antes do título, como pede a norma ABNT NBR 12225. Textos longos diminuem até caber.
+
+No alto do painel ficam as quatro abas (**Capa**, **Quarta capa**, **Lombada e orelhas**,
+**Miolo**), em blocos com ícone. Em cada aba, os ajustes vêm em cartões com título e uma descrição
+curta; clique no título do cartão para recolher ou abrir. Os números têm − e + dos lados e a
+unidade ao lado (mm, pt, em, %…); dá para digitar o valor também.
 
 #### Aba Miolo
 
@@ -945,16 +977,84 @@ O texto da lombada é impresso de cima para baixo, com o nome do autor antes do 
   corpo: 1,45 = 45% a mais que o tamanho da letra);
 - margens, em milímetros: **de cima**, **de baixo**, **medianiz** (a margem do lado da costura)
   e **de fora**. As margens são espelhadas entre as páginas da esquerda e da direita;
-- **Ornamento entre cenas** — ❦, ✦, ⁂, \* \* \*, ~ ou ◆ no lugar do separador de cena;
-- **Capitular** — a primeira letra do capítulo grande, ocupando várias linhas (e a primeira linha
-  em versalete);
-- **Cabeçalho** — título do livro no alto das páginas pares (esquerda) e autor nas ímpares
-  (direita), em itálico;
-- **Capítulo sempre começa na página da direita**;
-- **Voltar ao padrão** — restaura os valores do miolo.
+- **Ornamento entre cenas** (opcional) — ❦, ✦, ⁂, \* \* \*, ~ ou ◆ no lugar do separador de
+  cena, ou **Sem**: a quebra de cena vira só uma linha em branco (o parágrafo seguinte começa sem
+  recuo);
+- **Capítulo sempre começa na página da direita**.
 
-Os números de página ficam no canto de fora, embaixo. Folha de rosto, créditos, sumário e páginas
-de abertura de capítulo ficam sem cabeçalho.
+**Texto** (os controles que as editoras usam na composição):
+
+- **Alinhamento** — justificado (o padrão dos livros) ou à esquerda;
+- **Recuo do parágrafo** (em "em", a largura da letra M; 0 = sem recuo) e **Espaço entre
+  parágrafos** (0 no romance; use um pouco em livros técnicos e de não ficção);
+- **Viúvas e órfãs** — quantas linhas de um parágrafo, no mínimo, ficam sozinhas no pé ou no alto
+  da página;
+- **Espaço do ornamento** — o respiro antes e depois do separador de cena;
+- **Divisão silábica** — hifenização no fim da linha (deixa o justificado mais uniforme).
+
+**Abertura de capítulo:**
+
+- **Rótulo** ("Capítulo", "Parte", ou vazio) e **Número**: 1, 2, 3 — I, II, III — um, dois, três —
+  ou sem número;
+- **Afundamento** — o espaço em branco antes do título, em % da altura da página;
+- **Tamanho do título** e **Título do capítulo** em caixa normal, CAIXA ALTA ou versalete;
+- **Capitular** — sem, de 2 ou de 3 linhas; **Primeira linha em versalete**.
+
+**Página:**
+
+- **Número da página (fólio)** — embaixo no canto de fora (padrão), embaixo no meio, em cima no
+  canto de fora, ou sem número;
+- **Cabeço (título corrente)** — autor nas páginas pares e título nas ímpares (padrão editorial
+  brasileiro), título nas duas, ou sem cabeço.
+
+**Modelos** (no alto da aba Miolo) — **Clássico** (Garamond justificado, capitular e versalete, o
+padrão), **Moderno** (alinhado à esquerda, títulos grandes, espaço entre parágrafos), **Poesia**
+(margens largas, títulos em versalete) e **Infantil** (letra grande, capitular de 3 linhas). Cada
+um troca de uma vez fonte, corpo, entrelinha, margens, texto, abertura de capítulo e página; o
+formato, o papel e os textos abaixo ficam. Depois, tudo continua editável (o modelo marcado some
+quando algo muda: vira "Personalizado").
+
+**Desfazer e refazer** — os botões ↶ ↷ no alto da prévia, ou **Ctrl+Z** e **Ctrl+Shift+Z** (ou
+Ctrl+Y), desfazem qualquer mudança da diagramação (capa, quarta capa, lombada, miolo, modelo,
+"Voltar ao padrão"). Mudanças seguidas no mesmo campo contam como uma. Dentro de um campo de
+texto, o atalho desfaz a digitação do próprio campo.
+
+Grupos de **páginas do livro** (fechados até serem preenchidos; vazio = a página não entra):
+
+- **Créditos e ISBN** — **Edição** (ex.: "1ª edição, 2026"), **Editora ou selo**, **ISBN** (o app
+  confere o dígito verificador) e **Ficha catalográfica (CIP)**, colada como o bibliotecário enviou.
+  Tudo sai no verso da folha de rosto, junto do "© ano autor"; a ficha sai num quadro, no pé da
+  página;
+- **Dedicatória e epígrafe** — cada uma numa página própria, depois dos créditos: a dedicatória em
+  itálico, alinhada à direita; a epígrafe com o **autor** em versalete embaixo;
+- **Agradecimentos e colofão** — os agradecimentos abrem uma página depois do último capítulo; o
+  **colofão** (opcional) vai na última página, com a fonte, o corpo/entrelinha e o papel do livro
+  (ex.: "Este livro foi composto em Garamond, corpo 11,5/16,7, e impresso em papel pólen 80 g").
+
+Essas páginas entram no PDF do miolo, no miolo paginado, na contagem de páginas (e na lombada). Se
+o pré-texto tiver um número ímpar de páginas, o app põe uma em branco para o 1º capítulo cair na
+direita.
+
+**Voltar ao padrão** restaura o desenho do miolo (os textos acima, o papel e o número de páginas
+ficam). Folha de rosto, créditos, dedicatória, epígrafe, sumário, colofão e páginas de abertura de
+capítulo e dos agradecimentos ficam sem cabeço nem número.
+
+#### Verificação para a gráfica
+
+Acima dos botões de arquivo, uma linha mostra **Pronto para a gráfica** ou quantos **problemas** e
+**dicas** existem. Clicando, abre a lista, e cada item tem um link para a aba onde se corrige:
+
+- **imagens** da capa, quarta capa ou lombada abaixo de 200 dpi no tamanho de impressão (com o
+  tamanho mínimo em pixels) e imagens do miolo que ficariam borradas;
+- **margem interna** pequena para o número de páginas (o texto some na dobra) e margens abaixo de
+  10 mm (o corte pode pegar o texto ou o número da página);
+- **corpo** menor que 9 pt e **entrelinha** apertada;
+- **linhas viúvas e órfãs** liberadas;
+- **lombada** fina demais para ter texto (ou para uma lombada pronta), número de páginas informado
+  diferente do miolo e total que não é múltiplo de 4 (a gráfica completa o caderno com páginas em
+  branco);
+- **ISBN** inválido, ou código de barras ligado sem ISBN;
+- falta do **autor** na capa e da **sinopse** na quarta capa.
 
 #### Arquivos para a gráfica e as lojas
 
@@ -1146,7 +1246,11 @@ inventados) e **estradas** entre elas.
 - **Zoom e tela cheia:** o zoom aparece em % no canto (100% = o planeta inteiro, sem rolagem). Em
   100% o mapa todo cabe na área, e a sobra (o planeta é duas vezes mais largo que alto) é pintada
   como continuação do mar polar, sem faixas vazias; não dá para afastar além disso, e ao aproximar
-  o mapa para nas bordas (não rola sem fim). O botão de mapa inteiro volta a 100%. **Tela cheia**,
+  o mapa para nas bordas (não rola sem fim). De perto, o trecho visível é redesenhado em alta
+  resolução (em menos de um segundo, do centro para as bordas), com textura do terreno, copas nas
+  matas e costas e lagos de contorno liso. No **Globo** acontece o mesmo: ao parar de girar
+  com o zoom alto, a parte visível fica nítida (rios, estradas, costa e terreno redesenhados de
+  perto). O botão de mapa inteiro volta a 100%. **Tela cheia**,
   no alto, põe o mapa (plano ou globo) na tela toda do computador; **Esc** ou **Sair da tela
   cheia** volta.
 - **Clima de verdade:** a temperatura cai do equador aos polos e com a altitude, e a chuva é

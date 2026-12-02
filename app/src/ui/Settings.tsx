@@ -5,7 +5,6 @@ import { SERVICE_LABEL, parseMusicLink, useMusic, type MusicService } from "../s
 import { PLAYLISTS } from "../music/library";
 import { useApp } from "../state/store";
 import { Icon } from "./Icon";
-import { BookDesignView } from "./BookDesignView";
 import { ExportView } from "./ExportView";
 import { BgImageError, cssUrl, imageFromUrl, imageSource, shrinkImage } from "./bgImage";
 
@@ -33,13 +32,12 @@ const GRID: (MinimapPos | null)[] = [
   "bottom-right",
 ];
 
-export type SettingsTab = "geral" | "musica" | "sync" | "diagramacao" | "exportar";
+export type SettingsTab = "geral" | "musica" | "sync" | "exportar";
 
 const TABS: { id: SettingsTab; label: string; icon: string; project?: boolean }[] = [
   { id: "geral", label: "Geral", icon: "settings" },
   { id: "musica", label: "Música", icon: "turntable" },
   { id: "sync", label: "Sincronização", icon: "cloud" },
-  { id: "diagramacao", label: "Diagramação", icon: "book", project: true },
   { id: "exportar", label: "Exportação", icon: "export", project: true },
 ];
 
@@ -53,7 +51,7 @@ function lastTab(): SettingsTab {
   }
 }
 
-/** Configurações, em abas: Geral, Sincronização e, com um projeto aberto, Diagramação e Exportar. */
+/** Configurações, em abas: Geral, Música, Sincronização e, com um projeto aberto, Exportar. */
 export function Settings({ initialTab }: { initialTab?: SettingsTab } = {}) {
   const session = useApp((s) => s.session);
   const tabs = TABS.filter((t) => !t.project || session);
@@ -69,7 +67,7 @@ export function Settings({ initialTab }: { initialTab?: SettingsTab } = {}) {
     }
     setTab(t);
   };
-  const wide = tab === "diagramacao" || tab === "exportar";
+  const wide = tab === "exportar";
 
   return (
     <div className={"settings" + (wide ? " wide" : "")}>
@@ -87,9 +85,7 @@ export function Settings({ initialTab }: { initialTab?: SettingsTab } = {}) {
           </button>
         ))}
       </div>
-      {tab === "diagramacao" && session ? (
-        <BookDesignView session={session} />
-      ) : tab === "exportar" && session ? (
+      {tab === "exportar" && session ? (
         <ExportView session={session} />
       ) : (
         <div className="settings-scroll" role="tabpanel">

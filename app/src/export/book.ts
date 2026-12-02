@@ -43,6 +43,8 @@ export interface BookChapter {
   number: number;
   title: string;
   scenes: BookScene[];
+  /** Uma parte do livro começa neste capítulo (número romano na página de abertura). */
+  part?: { number: number; title: string };
 }
 
 export interface BookImage {
@@ -105,9 +107,41 @@ function dropMissing(nodes: PMNode[], images: Map<string, BookImage>): PMNode[] 
     .map((n) => (n.content ? { ...n, content: dropMissing(n.content, images) } : n));
 }
 
+/**
+ * Endereços (blob:) das imagens do livro, para as prévias e a impressão. Um mapa
+ * por livro montado (o mesmo livro não cria os endereços de novo).
+ */
+const imageUrlCache = new WeakMap<Book, Map<string, string>>();
+export function bookImageUrl(book: Book): (src: string) => string {
+  let urls = imageUrlCache.get(book);
+  if (!urls) {
+    urls = new Map();
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function")
+      for (const [src, img] of book.images)
+        urls.set(
+          src,
+          URL.createObjectURL(new Blob([img.bytes as Uint8Array<ArrayBuffer>], { type: img.mime })),
+        );
+    imageUrlCache.set(book, urls);
+  }
+  const map = urls;
+  return (src) => map.get(src) ?? "";
+}
+
 export async function buildBook(fs: VaultFs, project: Project, opts: ExportOptions): Promise<Book> {
   const wanted = new Set(opts.chapterIds);
   const chapters: BookChapter[] = [];
+  // Onde cada parte abre: no capítulo marcado ou, se ele ficou de fora, no próximo escolhido.
+  const partFor = new Map<string, string>();
+  let pending: string | null = null;
+  for (const c of project.chapters) {
+    if (c.part !== undefined) pending = c.part;
+    if (pending !== null && wanted.has(c.id)) {
+      partFor.set(c.id, pending);
+      pending = null;
+    }
+  }
+  let parts = 0;
   const images = new Map<string, BookImage>();
   let words = 0;
   for (const c of project.chapters) {
@@ -140,7 +174,14 @@ export async function buildBook(fs: VaultFs, project: Project, opts: ExportOptio
         blocks: dropMissing(blocks, images),
       });
     }
-    chapters.push({ number: chapters.length + 1, title: c.title, scenes });
+    // Parte do livro: começa no primeiro capítulo escolhido dela.
+    const part = partFor.get(c.id);
+    chapters.push({
+      number: chapters.length + 1,
+      title: c.title,
+      scenes,
+      ...(part ? { part: { number: ++parts, title: part } } : {}),
+    });
   }
   return {
     title: opts.title.trim() || project.title,

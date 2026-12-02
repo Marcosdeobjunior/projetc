@@ -1,5 +1,6 @@
 import { toMarkdown, toPlainText } from "../markdown/serialize";
 import { chapterHeading, type Book, type ExportOptions } from "./book";
+import { romanNumeral } from "./roman";
 
 /** O livro num arquivo só, em Markdown ou texto puro (sem imagens). */
 export function textExport(book: Book, opts: ExportOptions, markdown: boolean): string {
@@ -15,6 +16,10 @@ export function textExport(book: Book, opts: ExportOptions, markdown: boolean): 
     if (book.author) out.push(markdown ? `*${book.author}*` : book.author);
   }
   for (const c of book.chapters) {
+    if (c.part) {
+      const part = `Parte ${romanNumeral(c.part.number)}${c.part.title ? ` – ${c.part.title}` : ""}`;
+      out.push(markdown ? `# ${part}` : `\n${part.toUpperCase()}`);
+    }
     const h = chapterHeading(c, opts);
     const title = h.label ? `${h.label}: ${h.title}` : h.title;
     out.push(markdown ? `## ${title}` : `\n${title.toUpperCase()}`);

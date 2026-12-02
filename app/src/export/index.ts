@@ -49,7 +49,14 @@ export async function exportBook(
       const canvas = await renderPart("front", design, book, (1600 / trim.w) * 25.4);
       cover = await toPng(canvas);
     }
-    data = epub(book, opts, project.id, cover);
+    // Com a diagramação feita, o e-book usa o mesmo projeto gráfico (e a fonte, embutida).
+    const ebookDesign = design
+      ? {
+          layout: design.layout,
+          fonts: await import("./fonts").then((m) => m.ebookFonts(design.layout.font)),
+        }
+      : undefined;
+    data = epub(book, opts, project.id, cover, new Date(), ebookDesign);
   } else {
     data = strToU8(textExport(book, opts, opts.format === "md"));
   }

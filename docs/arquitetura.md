@@ -391,9 +391,9 @@ prévia e nas exportações (HTML/EPUB e DOCX).
 `formato-do-projeto.md`) e `buildTimeline` (pura: agrupa por dia, calcula o intervalo desde o fim
 do grupo anterior, lista as cenas sem data e marca as "fora de ordem" em relação ao livro).
 Estado em `state/timeline.ts` (gravação pela fila `serial`); tela em `ui/TimelineView.tsx` (as vistas Calendário e Cascata ficam em
-`ui/TimelineViews.tsx`; a aba Calendário do mundo é `ui/WorldCalendars.tsx`, lista + editor
-(`CalendarEditor` com `embedded`), com os modelos de `CALENDAR_PRESETS` em `timeline/calendar.ts`
-e a prévia `MonthPreview`; grade do mês com arrastar e soltar, e barras numa régua com os vazios
+`ui/TimelineViews.tsx`; o calendário do mundo é configurado no `CalendarPanel`
+(`ui/WorldCalendars.tsx`), ao lado da grade na vista Calendário: escolha do calendário em uso,
+nome, modelos de `CALENDAR_PRESETS` (`timeline/calendar.ts`) e `CalendarEditor` com `embedded`; grade do mês com arrastar e soltar, e barras numa régua com os vazios
 longos comprimidos; as duas só chamam as ações do store),
 dentro da aba Calendários do Mundo (sub-seção "Linha do tempo"). `timeline/calendar.ts` converte
 dia da história ↔ data do calendário do mundo (`dayToDate`, `dateToDay`, `formatDate`,
@@ -452,7 +452,16 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   capitais vizinhas). `world/worldRender.ts` assa a imagem de fundo (biomas/relevo/político com
   sombreamento) e monta caminhos vetoriais (costa e fronteiras por marching squares, rios e
   estradas suavizados); o canvas desenha isso com zoom/arraste e os rótulos em pixels de tela, sem
-  sobreposição.
+  sobreposição. A costa e os lagos são o contorno juntado em linhas e suavizado (`smoothSegmentsPath`),
+  sobre `drawHeights` (o fundo do lago espelha a margem, para o contorno cair a meio caminho e não
+  ficar retangular); o sombreamento usa `shadeHeights` (lagos cheios até a margem). De perto
+  (`view.s × devicePixelRatio > 1,6 × PX`), `WorldMapView` assa só o trecho visível em alta
+  resolução (`bakeBase` com `region`: textura fina por `vnoise`, temperatura interpolada, bioma,
+  dono e cultura com bordas suaves), em blocos de 160 px do centro para fora, sem travar a tela;
+  `drawWorld` desenha esse trecho (`detail`) por cima da imagem do planeta. O globo (`ui/GlobeView.tsx`) faz o
+  mesmo: quando o giro para e o zoom passa de 1,5 × `TEX`, assa o trecho visível (pela prop
+  `bakeRegion`), desenha costa, rios e fronteiras nele com `drawWorld` e sobe como segunda textura
+  (`dtex`, retângulo `drect` em uv); o shader usa essa textura dentro do retângulo.
 - Clima, culturas e nomes (ideias estudadas no Fantasy Map Generator, de código aberto, e
   reimplementadas aqui): `climate()` em `world/worldgen.ts` calcula a temperatura em °C (trópicos,
   queda até os polos, −6,5 °C/km) e a chuva por ventos predominantes em faixas de 30° (umidade
@@ -842,7 +851,23 @@ flowchart LR
   e `print()`. Com `livro.json` e estilo Livro, o CSS vem de `book/interior.ts`, entra a página de
   créditos e uma página em branco para o 1º capítulo cair na direita.
 - **EPUB** (`epub.ts`): EPUB 3 com `nav` e `toc.ncx` (leitores antigos); `mimetype` primeiro e
-  sem compressão; capa = `renderPart("front")` a 1600 px de largura se houver design.
+  sem compressão; capa = `renderPart("front")` a 1600 px de largura se houver design. Com design
+  (`EpubDesign`), o pré-texto vira arquivos próprios (`creditos`, `dedicatoria`, `epigrafe`, antes
+  do `nav`) e o pós-texto (`agradecimentos`, `colofao`) vem depois dos capítulos; o rótulo do
+  capítulo é escrito no HTML (`chapterLabelText`, porque leitores não têm `@counter-style`); o CSS
+  é `bookCss` + `ebookCss` (as regras de `typographyCss`/`matterCss` sem corpo em pt, margens,
+  cabeço e fólio). A fonte vem de `export/fonts.ts` (`ebookFonts`): acha as regras `@font-face`
+  da família na página, baixa os arquivos e os põe em `OEBPS/fonts/`. ISBN válido vira
+  `urn:isbn:` no `dc:identifier` (e no `dtb:uid` do NCX); a editora vira `dc:publisher`.
+- **Partes do livro:** `Chapter.part` (opcional, texto; vazio = "Parte N" sem título) marca o
+  capítulo onde uma parte começa (`setChapterPart` em `manuscript/tree.ts`; saneado em
+  `loadProject`, juntado no sync por `pick`, sem deixar `part: undefined`). `buildBook` põe
+  `BookChapter.part = { number, title }` no primeiro capítulo escolhido de cada parte;
+  `chapterHtml` antepõe `partHtml` (`.part-page`), e `tocHtml` acrescenta `li.toc-part`. Na
+  impressão a página é `page: front` e começa na direita (se `chapterOnRight`); na tela,
+  `paginate` usa `.mb-part > :first-child` para o início de cada parte do miolo e trata
+  `.part-page` como abertura. `export/roman.ts` (número romano) fica sem dependências para não
+  criar ciclo entre `html.ts` e `book/interior.ts`.
 - **Markdown/Texto** (`text.ts`): um arquivo; título/autor no topo se "Folha de rosto".
 - Nome do arquivo: `folderName(título).<ext>`.
 - As opções são guardadas por projeto em `localStorage["talia.export.<projectId>"]`
@@ -881,7 +906,50 @@ flowchart LR
   animadas só na opacidade. Tudo pela Web Animations API (`transform`/`opacity`, na GPU), sem
   renderizar o React por quadro; o React só troca quais páginas estão em cada lugar no começo e
   no fim da virada. Cliques rápidos entram numa fila e aceleram a virada atual.
-- **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte).
+- A Diagramação (`ui/BookDesignView.tsx`) é a vista `design` da área de trabalho (item da barra
+  lateral, carregado sob demanda com `lazy`), não mais uma aba das Configurações. `cssString` mora em
+  `export/cssString.ts` para não haver ciclo de importação entre `export/html.ts` e
+  `book/interior.ts`.
+- **`book/interior.ts`**: `typographyCss(layout, prefixo)` é o CSS do texto (parágrafos, recuo,
+  espaço, viúvas/órfãs, ornamento, abertura de capítulo com contador `talia-ch` e
+  `@counter-style talia-extenso`, capitular, versalete, imagens), igual para a impressão
+  (`interiorCss`, que soma `@page`, cabeços e fólio pela posição escolhida) e para a tela (`miniCss`,
+  com o prefixo `.mb-flow `). Os campos novos do `LayoutDesign` (`align`, `hyphenate`, `indent`,
+  `paraSpace`, `widows`, `sceneSpace`, `chapterSink`, `chapterLabel`, `chapterNumber`,
+  `chapterTitleSize`, `chapterTitleCase`, `dropLines`, `smallCapsLead`, `folio`, `heads`) são
+  conferidos em `sanitizeDesign`. A paginação do miolo fica no hook `useInterior`
+  (`ui/InteriorSpreads.tsx`), chamado pela `BookDesignView` sempre que ela está aberta: lê o texto
+  uma vez e só troca o CSS a cada ajuste (`withLayout`), paginando com `paginate`. O total de
+  páginas (arredondado para par) é o que a lombada e a capa aberta usam quando `layout.pages` é 0;
+  a prévia "Miolo paginado" só desenha esse resultado com `PageView`. Cada capítulo vem num `div`
+  com `counter-reset` para o número sair certo mesmo desenhado sozinho.
+- **`book/preflight.ts`**: a verificação para a gráfica, pura. Recebe o projeto gráfico, as páginas
+  (informadas e contadas), a lombada e os tamanhos das imagens já medidos pela tela (`imageSize`
+  em `book/cover.ts` para a capa; as imagens do miolo vêm de `useInterior`) e devolve `Issue`s
+  ("problema" ou "dica", com a aba onde se corrige): resolução abaixo de 200 dpi, medianiz por
+  número de páginas (`minInnerMargin`), margens abaixo de 10 mm, corpo e entrelinha, viúvas,
+  lombada fina, páginas informadas × contadas, múltiplo de 4, ISBN, autor e sinopse.
+- **Pré e pós-texto**: os textos ficam no `LayoutDesign` (`dedication`, `epigraph`,
+  `epigraphSource`, `acknowledgments`, `colophon`, `publisher`, `edition`, `isbn`, `catalog`,
+  conferidos em `sanitizeDesign`). `export/html.ts` monta o HTML: `titlePageHtml(book, credits,
+  layout)` faz folha de rosto, créditos completos (com a ficha CIP num `<pre>` escapado),
+  dedicatória e epígrafe; `backMatterHtml` faz agradecimentos e colofão (`colophonText`, em
+  `book/design.ts`); `frontPages` conta o pré-texto para a página em branco antes do 1º capítulo
+  (`export/pdf.ts`). O CSS (`matterCss`, em `book/interior.ts`) é o mesmo na impressão e na tela
+  (`break` de página ou de coluna). Como esses textos vêm do projeto gráfico, `withLayout`
+  (`book/miniBook.ts`) refaz as partes a partir de `MiniBook.source` (livro, opções e capítulos já
+  montados), e `paginate` trata agradecimentos e colofão como aberturas (sem cabeço nem fólio).
+- **`book/templates.ts`**: os modelos de miolo (`TEMPLATES`, só os campos de desenho do
+  `LayoutDesign`), `applyTemplate` (guarda formato, papel e textos) e `currentTemplate` (o modelo
+  que o miolo segue à risca). Na `BookDesignView`, toda mudança passa por `commit`, que guarda o
+  projeto anterior numa pilha de desfazer (até 100; mudanças no mesmo campo em menos de 1 s viram
+  uma só); `undo`/`redo` trocam entre as pilhas, com Ctrl+Z / Ctrl+Shift+Z fora de campos de texto.
+- **`book/isbn.ts`**: `normalizeIsbn` (ISBN-10 ou 13, com dígito verificador, sempre devolve o 13) e
+  `ean13Modules` (os 95 módulos do EAN-13). `drawBarcode`, em `book/cover.ts`, desenha o código na
+  quarta capa quando o ISBN é válido.
+- **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte). Leva as
+  imagens (endereços `blob:` de `bookImageUrl`, em `export/book.ts`, os mesmos das prévias de
+  Diagramação e Exportação) e as pré-carrega antes de paginar.
   Como cada capítulo começa numa página nova, cada página desenha só a sua parte. A paginação
   (`paginate`) é medida uma vez por livro numa caixa fora da vista, depois de a fonte carregar.
   O miolo fica num cache por projeto e versão e é pré-carregado quando a tela fica ociosa (ou com
@@ -971,8 +1039,8 @@ Windows; `dmg`/`app` no Mac; `deb`/`AppImage`/`rpm` no Linux — `targets: "all"
   raiz vem dos diálogos e da lista de recentes) e `export_write` aceita qualquer caminho absoluto.
   A proteção é a interface ser só código local: a **CSP** (`tauri.conf.json`) é
   `default-src 'self'`; imagens `self data: blob:`; mídia `self blob:`; estilos `self` +
-  `unsafe-inline`; fontes `self data:`; conexões só `ipc:`, `http://ipc.localhost` e
-  `https://www.googleapis.com`; `object-src`, `base-uri` e `form-action` `'none'`. Não há scripts
+  `unsafe-inline`; fontes `self data:`; conexões só `'self'` (os arquivos de fonte do próprio app,
+  lidos para embutir no EPUB), `ipc:`, `http://ipc.localhost` e `https://www.googleapis.com`; `object-src`, `base-uri` e `form-action` `'none'`. Não há scripts
   remotos.
 - **Dados vindos de fora** (`livro.json` editado à mão ou recebido pelo Drive): `sanitizeDesign`
   confere tipo, faixa e lista de valores de cada campo (cores `#rrggbb`, imagens só
@@ -1013,6 +1081,10 @@ Windows; `dmg`/`app` no Mac; `deb`/`AppImage`/`rpm` no Linux — `targets: "all"
 | `search/search.test.ts`     | Busca sem acento, palavra inteira, trechos                        |
 | `export/export.test.ts`     | Montagem do livro, EPUB, texto                                    |
 | `book/design.test.ts`       | Estimativa de páginas, lombada, capa aberta, `sanitizeDesign`     |
+| `book/preflight.test.ts`    | Verificação para a gráfica (dpi, medianiz, páginas)               |
+| `book/isbn.test.ts`         | ISBN-10/13 e módulos do EAN-13                                    |
+| `book/templates.test.ts`    | Modelos de miolo: aplicar, reconhecer, validação                  |
+| `export/matter.test.ts`     | Créditos, dedicatória, epígrafe, agradecimentos e colofão         |
 | `sync/engine.test.ts`       | Decisão três vias e `applySync` com um Drive falso                |
 | `sync/mergeProject.test.ts` | Junção de `project.json`                                          |
 | `sync/md5.test.ts`          | MD5 contra vetores conhecidos                                     |

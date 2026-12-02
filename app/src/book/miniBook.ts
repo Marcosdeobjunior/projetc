@@ -1,8 +1,9 @@
 import type { VaultFs } from "../platform/types";
 import { loadProject } from "../vault/vault";
-import { buildBook, type ExportOptions } from "../export/book";
-import { chapterHtml, cssString, titlePageHtml, tocHtml } from "../export/html";
-import { FONTS, TRIM, loadDesign, type LayoutDesign } from "./design";
+import { bookImageUrl, buildBook, type Book, type ExportOptions } from "../export/book";
+import { backMatterHtml, chapterHtml, titlePageHtml, tocHtml } from "../export/html";
+import { bodyCss, matterCss, typographyCss } from "./interior";
+import { colophonText, FONTS, TRIM, loadDesign, type LayoutDesign } from "./design";
 
 /*
  * O miolo do livro para a miniatura da tela de projetos: o mesmo texto e o
@@ -26,6 +27,22 @@ export interface MiniBook {
   parts: string[];
   /** CSS do miolo, restrito a `.mb-flow`. */
   css: string;
+  /** O livro e os capítulos já montados (para refazer as partes quando o projeto gráfico muda). */
+  source: { book: Book; opts: ExportOptions; chapters: string[] };
+}
+
+/**
+ * As partes do miolo: pré-texto (folha de rosto, créditos, dedicatória,
+ * epígrafe, sumário) e um capítulo por parte; agradecimentos e colofão vão no
+ * fim da última parte.
+ */
+function buildParts(src: MiniBook["source"], layout: LayoutDesign): string[] {
+  const { book, opts, chapters } = src;
+  const front =
+    titlePageHtml(book, true, layout) + (opts.toc ? tocHtml(book, opts, () => "#") : "");
+  const parts = [front, ...chapters];
+  parts[parts.length - 1] += backMatterHtml(layout, colophonText(layout));
+  return parts;
 }
 
 export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
@@ -42,14 +59,20 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
     sceneTitles: false,
     chapterNumbers: true,
     pageSize: "14x21",
-    // Miniatura: sem imagens, para abrir rápido.
-    images: false,
+    // As imagens fazem parte da diagramação (como no livro exportado).
+    images: true,
   };
   const book = await buildBook(fs, project, opts);
-  const parts = [
-    titlePageHtml(book, true) + (opts.toc ? tocHtml(book, opts, () => "#") : ""),
-    ...book.chapters.map((c) => chapterHtml(c, opts, () => "")),
-  ];
+  const source = {
+    book,
+    opts,
+    // Cada parte é desenhada sozinha: o contador do capítulo começa no número certo.
+    chapters: book.chapters.map(
+      (c, i) =>
+        `<div class="mb-part" style="counter-reset: talia-ch ${i}">${chapterHtml(c, opts, bookImageUrl(book))}</div>`,
+    ),
+  };
+  const parts = buildParts(source, layout);
   return {
     title: book.title,
     author: book.author,
@@ -57,6 +80,7 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
     html: parts.join("\n"),
     parts,
     css: miniCss(layout),
+    source,
   };
 }
 
@@ -66,6 +90,21 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
  */
 export async function prepareMiniBook(fs: VaultFs): Promise<MiniBook> {
   const book = await loadMiniBook(fs);
+  // As imagens precisam estar carregadas antes de medir as páginas (senão
+  // entrariam com altura zero e o texto depois delas cairia na página errada).
+  if (typeof Image !== "undefined") {
+    const srcs = [...book.html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]!).filter(Boolean);
+    await Promise.race([
+      Promise.all(
+        srcs.map((src) => {
+          const img = new Image();
+          img.src = src;
+          return img.decode().catch(() => undefined);
+        }),
+      ),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
+  }
   const fonts = typeof document !== "undefined" ? document.fonts : undefined;
   if (fonts) {
     const family = FONTS[book.layout.font].css;
@@ -81,6 +120,27 @@ export async function prepareMiniBook(fs: VaultFs): Promise<MiniBook> {
   return book;
 }
 
+/**
+ * O mesmo miolo com outro projeto gráfico (só o CSS muda; o texto já lido é
+ * aproveitado). Espera a fonte nova chegar, para medir as páginas uma vez só.
+ */
+export async function withLayout(book: MiniBook, layout: LayoutDesign): Promise<MiniBook> {
+  const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+  if (fonts) {
+    const family = FONTS[layout.font].css;
+    await Promise.race([
+      Promise.all([
+        fonts.load(`${layout.size}pt ${family}`),
+        fonts.load(`italic ${layout.size}pt ${family}`),
+      ]).catch(() => undefined),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
+  }
+  // Dedicatória, epígrafe, créditos e colofão vêm do projeto gráfico: refaz as partes.
+  const parts = buildParts(book.source, layout);
+  return { ...book, layout, parts, html: parts.join("\n"), css: miniCss(layout) };
+}
+
 /** Tamanho da página e da mancha (área do texto), em mm. */
 export function pageBox(l: LayoutDesign) {
   const trim = TRIM[l.trim];
@@ -93,16 +153,12 @@ export function pageBox(l: LayoutDesign) {
 }
 
 function miniCss(l: LayoutDesign): string {
-  const font = FONTS[l.font].css;
   const box = pageBox(l);
   const s = ".mb-flow";
+  // O texto usa as mesmas regras da impressão (typographyCss); aqui só entram a
+  // cor, as quebras em colunas (cada coluna é uma página) e o pré-texto.
   return `
-${s} { color: #1a1714; font: ${l.size}pt/${l.leading} ${font}; text-align: justify; hyphens: auto; font-variant-numeric: oldstyle-nums; }
-${s} p { margin: 0; text-indent: 1.4em; orphans: 2; widows: 2; }
-${s} p.first, ${s} p.sep, ${s} .title-page p, ${s} .credits p, ${s} .ch-label { text-indent: 0; }
-${s} p.sep { text-align: center; margin: 1.1em 0; font-size: 0; }
-${s} p.sep::after { content: ${cssString(l.ornament || "* * *")}; font-size: ${l.size * 1.15}pt; letter-spacing: ${l.ornament.length > 2 ? ".4em" : "0"}; }
-${s} h2, ${s} h3, ${s} h4, ${s} h5 { font-family: ${font}; font-weight: 500; text-align: center; break-after: avoid; }
+${s} { color: #1a1714; ${bodyCss(l)} }
 ${s} .title-page { text-align: center; padding-top: 28%; break-after: column; }
 ${s} .title-page h1 { font-size: 2.1em; font-weight: 500; margin: 0 0 1.2em; letter-spacing: .02em; line-height: 1.2; }
 ${s} .title-page .author { font-size: 1.15em; font-variant: small-caps; letter-spacing: .08em; }
@@ -114,19 +170,8 @@ ${s} .toc ol { list-style: none; margin: 0; padding: 0; }
 ${s} .toc li { margin: .45em 0; }
 ${s} .toc a { color: inherit; text-decoration: none; pointer-events: none; }
 ${s} .chapter { break-before: column; }
-${s} .chapter > header { margin: 0 0 2.6em; padding-top: 22%; text-align: center; }
-${s} .chapter > header h2 { margin: 0; font-size: 1.55em; font-weight: 500; }
-${s} .ch-label { margin: 0 0 .7em; font-size: .78em; letter-spacing: .25em; text-transform: uppercase; }
-${
-  l.dropCap
-    ? `${s} .chapter > p.first:not(.dialogue):first-of-type::first-letter { float: left; font-size: ${l.leading * 2.15}em; line-height: .82; padding: .06em .08em 0 0; font-weight: 500; }
-${s} .chapter > p.first:not(.dialogue):first-of-type::first-line { font-variant: small-caps; letter-spacing: .04em; }`
-    : ""
-}
-${s} h3.scene { margin: 1.6em 0 .8em; font-size: 1.05em; }
-${s} h3, ${s} h4, ${s} h5 { font-size: 1em; margin: 1.2em 0 .6em; }
-${s} blockquote { margin: .8em 1.6em; font-style: italic; }
-${s} ul, ${s} ol { margin: .6em 0 .6em 1.5em; padding: 0; }
+${typographyCss(l, `${s} `)}
+${matterCss(l, `${s} `, "column", box.textH)}
 `;
 }
 

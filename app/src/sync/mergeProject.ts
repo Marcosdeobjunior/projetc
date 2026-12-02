@@ -72,9 +72,10 @@ export function mergeProjects(
   // Capítulos (sem as cenas, que são resolvidas à parte porque podem mudar de capítulo).
   const strip = (p: Project) => p.chapters.map((c) => ({ ...c, scenes: [] as Scene[] }));
   const chapters = mergeById(strip(b), strip(local), strip(remote), (bc, lc, rc) => ({
-    ...lc,
+    ...withoutPart(lc),
     title: pick(bc?.title, lc.title, rc.title),
     dir: pick(bc?.dir, lc.dir, rc.dir),
+    ...partOf(pick(bc?.part, lc.part, rc.part)),
   }));
 
   // Cenas: onde fica cada uma.
@@ -197,3 +198,12 @@ function uniqueNames(p: Project): Project {
   });
   return { ...p, chapters, notes };
 }
+
+function withoutPart(c: Chapter): Chapter {
+  const rest = { ...c };
+  delete rest.part;
+  return rest;
+}
+
+/** A parte do capítulo, só se houver (sem deixar `part: undefined` no JSON). */
+const partOf = (part: string | undefined) => (part === undefined ? {} : { part });

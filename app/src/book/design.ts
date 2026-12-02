@@ -97,6 +97,56 @@ export interface LayoutDesign {
   chapterOnRight: boolean;
   /** Páginas do miolo; 0 = estimar pelo número de palavras. */
   pages: number;
+  /* ---- Texto ---- */
+  /** Alinhamento do texto corrido. */
+  align: "justify" | "left";
+  /** Divisão silábica no fim da linha. */
+  hyphenate: boolean;
+  /** Recuo da primeira linha do parágrafo (em, 0 = sem recuo). */
+  indent: number;
+  /** Espaço entre parágrafos (em; 0 = livro de ficção, sem espaço). */
+  paraSpace: number;
+  /** Linhas mínimas de um parágrafo no pé e no alto da página (viúvas e órfãs). */
+  widows: number;
+  /** Espaço em volta do ornamento entre cenas (em). */
+  sceneSpace: number;
+  /* ---- Abertura de capítulo ---- */
+  /** Afundamento: espaço antes do título do capítulo (% da altura da mancha). */
+  chapterSink: number;
+  /** Rótulo antes do número ("Capítulo", "Parte"…; vazio = só o número). */
+  chapterLabel: string;
+  /** Como o número aparece. */
+  chapterNumber: "arabic" | "roman" | "words" | "none";
+  /** Tamanho do título do capítulo (× corpo). */
+  chapterTitleSize: number;
+  /** Caixa do título: normal, ALTA ou versalete. */
+  chapterTitleCase: "normal" | "upper" | "smallcaps";
+  /** Linhas da capitular (2 ou 3). */
+  dropLines: number;
+  /** Primeira linha do capítulo em versalete. */
+  smallCapsLead: boolean;
+  /* ---- Página ---- */
+  /** Onde fica o número da página (fólio). */
+  folio: "outer-bottom" | "center-bottom" | "outer-top" | "none";
+  /** O que vai no cabeço: autor/título, título nas duas ou só no lado de fora. */
+  heads: "author-title" | "title-title";
+  /* ---- Páginas pré e pós-textuais (vazio = não entra) ---- */
+  /** Dedicatória, numa página própria. */
+  dedication: string;
+  /** Epígrafe (citação) e a fonte dela. */
+  epigraph: string;
+  epigraphSource: string;
+  /** Agradecimentos, depois do último capítulo. */
+  acknowledgments: string;
+  /** Colofão na última página (fonte, corpo e papel do livro). */
+  colophon: boolean;
+  /* ---- Créditos (verso da folha de rosto) ---- */
+  publisher: string;
+  /** Ex.: "1ª edição, 2026". */
+  edition: string;
+  isbn: string;
+  /** Ficha catalográfica (feita por bibliotecário), como texto. */
+  catalog: string;
 }
 
 export interface BookDesign {
@@ -143,6 +193,30 @@ export const DEFAULT_DESIGN: BookDesign = {
     runningHeads: true,
     chapterOnRight: true,
     pages: 0,
+    align: "justify",
+    hyphenate: true,
+    indent: 1.4,
+    paraSpace: 0,
+    widows: 2,
+    sceneSpace: 1.1,
+    chapterSink: 22,
+    chapterLabel: "Capítulo",
+    chapterNumber: "arabic",
+    chapterTitleSize: 1.55,
+    chapterTitleCase: "normal",
+    dropLines: 2,
+    smallCapsLead: true,
+    folio: "outer-bottom",
+    heads: "author-title",
+    dedication: "",
+    epigraph: "",
+    epigraphSource: "",
+    acknowledgments: "",
+    colophon: false,
+    publisher: "",
+    edition: "",
+    isbn: "",
+    catalog: "",
   },
 };
 
@@ -214,6 +288,28 @@ export function sanitizeDesign(raw: unknown): BookDesign {
       marginOuter: num(0, 60),
       ornament: text(12),
       pages: num(0, 5000),
+      align: (v) => v === "justify" || v === "left",
+      indent: num(0, 4),
+      paraSpace: num(0, 2),
+      widows: num(1, 5),
+      sceneSpace: num(0, 4),
+      chapterSink: num(0, 60),
+      chapterLabel: text(30),
+      chapterNumber: (v) => v === "arabic" || v === "roman" || v === "words" || v === "none",
+      chapterTitleSize: num(0.8, 4),
+      chapterTitleCase: (v) => v === "normal" || v === "upper" || v === "smallcaps",
+      dropLines: num(2, 4),
+      folio: (v) =>
+        v === "outer-bottom" || v === "center-bottom" || v === "outer-top" || v === "none",
+      heads: (v) => v === "author-title" || v === "title-title",
+      dedication: text(2000),
+      epigraph: text(3000),
+      epigraphSource: text(300),
+      acknowledgments: text(20000),
+      publisher: text(200),
+      edition: text(200),
+      isbn: text(40),
+      catalog: text(3000),
     }),
   };
 }
@@ -238,7 +334,13 @@ export function estimatePages(layout: LayoutDesign, words: number, chapters: num
   const wordsPerLine = textW / (layout.size * pt * 0.5 * 6);
   const perPage = Math.max(50, lines * wordsPerLine * 0.92);
   const body = Math.ceil(words / perPage) + chapters * (layout.chapterOnRight ? 1.5 : 0.5);
-  const total = 6 + Math.ceil(body);
+  const ack = layout.acknowledgments.trim().split(/\s+/).filter(Boolean).length;
+  const extra =
+    (layout.dedication.trim() ? 1 : 0) +
+    (layout.epigraph.trim() ? 1 : 0) +
+    (ack ? Math.ceil(ack / perPage) + 0.5 : 0) +
+    (layout.colophon ? 1 : 0);
+  const total = 6 + Math.ceil(body + extra);
   return total + (total % 2); // sempre par
 }
 
@@ -272,4 +374,13 @@ export function coverSpread(design: BookDesign, pages: number) {
     return out;
   });
   return { parts: placed, width: x + BLEED, height: trim.h + 2 * BLEED, spine, trim };
+}
+
+/** O texto do colofão: fonte, corpo/entrelinha e papel do miolo. */
+export function colophonText(l: LayoutDesign, year = new Date().getFullYear()): string {
+  const font = FONTS[l.font].label.replace(/\s*\(.*\)$/, "");
+  const lead = Math.round(l.size * l.leading * 10) / 10;
+  const paper = /\((.*)\)/.exec(PAPER[l.paper].label)?.[1] ?? PAPER[l.paper].label;
+  const fmt = (n: number) => n.toLocaleString("pt-BR");
+  return `Este livro foi composto em ${font}, corpo ${fmt(l.size)}/${fmt(lead)}, e impresso em papel ${paper} em ${year}.`;
 }

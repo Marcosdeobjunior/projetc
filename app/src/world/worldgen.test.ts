@@ -96,7 +96,8 @@ describe("rios e portos", () => {
         }
       }
     }
-  });
+    // Três mundos inteiros: com a suíte toda em paralelo, 5 s não bastam.
+  }, 30_000);
 
   it("só cidades à beira do oceano são porto", async () => {
     const { settlementInfo } = await import("./settlement");

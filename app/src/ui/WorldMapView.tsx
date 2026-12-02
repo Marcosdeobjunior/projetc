@@ -63,6 +63,8 @@ import {
 } from "../world/worldgen";
 import {
   bakeBase,
+  PX,
+  type BaseRegion,
   buildProvinceVectors,
   buildVectors,
   coastPath,
@@ -565,6 +567,127 @@ function WorldEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [baseMain, economy, mode],
   );
+  /**
+   * Zoom de perto: a imagem do planeta (PX pixels por célula) fica borrada.
+   * Assa só o trecho visível na resolução da tela, com textura fina, e põe por
+   * cima. Refaz quando a vista sai do trecho, o zoom pede mais detalhe ou o
+   * mapa muda (com um pequeno atraso, para não travar enquanto se arrasta).
+   */
+  const bakeDetail = useMemo(
+    () => (res: number, region: BaseRegion) =>
+      mode === "economia" || mode === "riqueza"
+        ? bakeBase(
+            { ...geo, states: map.states },
+            derived,
+            mode,
+            true,
+            res,
+            {
+              cells: derived.owner,
+              colors: map.states.map((s) =>
+                mode === "riqueza"
+                  ? WEALTH_COLORS[economy.states.get(s.id)?.wealth ?? "medio"]
+                  : SECTOR_COLORS[economy.states.get(s.id)?.main ?? "agricultura"],
+              ),
+            },
+            region,
+          )
+        : bakeBase(
+            { ...geo, states: map.states },
+            derived,
+            mode,
+            layers.estados,
+            res,
+            { cells: society.religion, colors: society.religions.map((r) => r.color) },
+            region,
+          ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [base],
+  );
+  const [detail, setDetail] = useState<{
+    canvas: HTMLCanvasElement;
+    region: BaseRegion;
+    res: number;
+    base: HTMLCanvasElement;
+  } | null>(null);
+  const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const wantDetail = !painted && view.s * dpr > PX * 1.6;
+  /** Redesenha conforme os blocos do trecho ficam prontos. */
+  const [detailTick, setDetailTick] = useState(0);
+  const detailJob = useRef<{ cancel: boolean } | null>(null);
+  useEffect(() => () => void (detailJob.current && (detailJob.current.cancel = true)), []);
+  useEffect(() => {
+    if (!wantDetail || size.w < 1) return;
+    const res = Math.min(32, Math.ceil(view.s * dpr));
+    const vx = -view.x / view.s;
+    const vy = -view.y / view.s;
+    const vw = size.w / view.s;
+    const vh = size.h / view.s;
+    const d = detail;
+    const inside =
+      d &&
+      d.base === base &&
+      d.res >= res * 0.8 &&
+      vx >= d.region.x &&
+      vy >= d.region.y - 0.01 &&
+      vx + vw <= d.region.x + d.region.w &&
+      vy + vh <= d.region.y + d.region.h + 0.01;
+    if (inside) return;
+    const t = setTimeout(() => {
+      // Uma margem em volta, para arrastar um pouco sem refazer.
+      const mx = vw * 0.3;
+      const my = vh * 0.3;
+      const y0 = Math.max(0, vy - my);
+      const y1 = Math.min(ROWS, vy + vh + my);
+      const region = { x: vx - mx, y: y0, w: vw + mx * 2, h: Math.max(0.5, y1 - y0) };
+      let r = res;
+      while (r > PX && region.w * region.h * r * r > 4e6) r--;
+      // Assa em blocos, do centro da tela para fora, um por vez: o mapa continua
+      // respondendo, e onde o bloco ainda não ficou pronto aparece a imagem comum.
+      const W = Math.ceil(region.w * r);
+      const H = Math.ceil(region.h * r);
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d")!;
+      const T = 160;
+      const tiles: [number, number][] = [];
+      for (let ty = 0; ty < H; ty += T) for (let tx = 0; tx < W; tx += T) tiles.push([tx, ty]);
+      const cx = (vx + vw / 2 - region.x) * r;
+      const cy = (vy + vh / 2 - region.y) * r;
+      tiles.sort(
+        (a, b) =>
+          Math.hypot(a[0] + T / 2 - cx, a[1] + T / 2 - cy) -
+          Math.hypot(b[0] + T / 2 - cx, b[1] + T / 2 - cy),
+      );
+      if (detailJob.current) detailJob.current.cancel = true;
+      const job = { cancel: false };
+      detailJob.current = job;
+      setDetail({ canvas, region, res: r, base });
+      const step = () => {
+        if (job.cancel) return;
+        const until = performance.now() + 24;
+        while (tiles.length && performance.now() < until) {
+          const [tx, ty] = tiles.shift()!;
+          const tw = Math.min(T, W - tx);
+          const th = Math.min(T, H - ty);
+          const tile = bakeDetail(r, {
+            x: region.x + tx / r,
+            y: region.y + ty / r,
+            w: tw / r,
+            h: th / r,
+          });
+          ctx.drawImage(tile, tx, ty);
+        }
+        setDetailTick((n) => n + 1);
+        if (tiles.length) setTimeout(step, 0);
+      };
+      step();
+    }, 140);
+    return () => clearTimeout(t);
+  }, [wantDetail, view, size, base, bakeDetail, detail, dpr]);
+  const detailShown = wantDetail && detail && detail.base === base ? detail : null;
+
   // População do mundo: as cidades do mapa mais o campo (pela área habitável e a época).
   const rural = useMemo(() => ruralPopulation(derived), [derived]);
   let cityPop = 0;
@@ -638,8 +761,11 @@ function WorldEditor({
       brush: painterTool && brushAt ? { ...brushAt, r: brush } : null,
       furniture: true,
       single: true,
+      detail: detailShown,
     });
   }, [
+    detailShown,
+    detailTick,
     base,
     quickBase,
     vectors,
@@ -1107,6 +1233,7 @@ function WorldEditor({
             meta={meta}
             selectedBurg={selected?.kind === "burg" ? selected.id : null}
             focus={burg ?? null}
+            bakeRegion={bakeDetail}
             onHover={(x, y) => setHover(hoverText(x, y))}
             onPick={(x, y) => {
               const b = map.burgs.find((q) => q.x === x && q.y === y);

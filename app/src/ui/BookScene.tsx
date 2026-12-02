@@ -84,12 +84,21 @@ export function paginate(book: MiniBook): BookLayout {
     const page = (el: Element) => Math.round((el as HTMLElement).offsetLeft / step);
     const end = flow.querySelector(".mb-end");
     const chapters = [...flow.querySelectorAll(".chapter")].map(page);
-    const openers = new Set(chapters);
+    // Cada parte do miolo começa onde começa o seu primeiro elemento (a página
+    // da parte do livro, se houver, ou a abertura do capítulo).
+    const starts = [...flow.querySelectorAll(".mb-part")].map((el) =>
+      page(el.firstElementChild ?? el),
+    );
+    // Agradecimentos e colofão também abrem página sem cabeço nem número.
+    const openers = new Set([
+      ...chapters,
+      ...[...flow.querySelectorAll(".acknowledgments, .colophon, .part-page")].map(page),
+    ]);
     const layout: BookLayout = {
       pages: end ? page(end) + 1 : 1,
       openers,
-      firstChapter: openers.size ? Math.min(...openers) : Infinity,
-      partStart: [0, ...chapters],
+      firstChapter: chapters.length ? Math.min(...chapters) : Infinity,
+      partStart: [0, ...starts],
     };
     layoutCache.set(book, layout);
     return layout;
@@ -730,7 +739,7 @@ function Strip(props: PageProps & { i: number; front: number; back: number }) {
  * página cai, deslocada até a coluna certa; trocar de página dentro do mesmo
  * capítulo só muda um `transform`.
  */
-const PageView = memo(function PageView({
+export const PageView = memo(function PageView({
   index,
   book,
   layout,
@@ -754,7 +763,17 @@ const PageView = memo(function PageView({
   const local = index - layout.partStart[part]!;
   const bare = index < layout.firstChapter || layout.openers.has(index);
   const head =
-    l.runningHeads && !bare ? (side === "left" ? book.author || book.title : book.title) : "";
+    l.runningHeads && !bare
+      ? side === "left" && l.heads !== "title-title"
+        ? book.author || book.title
+        : book.title
+      : "";
+  // Fólio: embaixo no canto de fora (padrão), embaixo no meio, em cima no canto de fora, ou nenhum.
+  const folio = l.folio ?? "outer-bottom";
+  const folioPos =
+    folio === "outer-top"
+      ? { top: `${l.marginTop / 2.4}mm` }
+      : { bottom: `${l.marginBottom / 2.6}mm` };
   // A medianiz fica do lado da costura: margem interna à direita na página da esquerda.
   const inner =
     side === "left"
@@ -793,11 +812,11 @@ const PageView = memo(function PageView({
             dangerouslySetInnerHTML={{ __html: book.parts[part] ?? "" }}
           />
         </div>
-        {!bare && (
+        {!bare && folio !== "none" && (
           <div
-            className={"mb-folio mb-flow " + side}
+            className={"mb-folio mb-flow " + (folio === "center-bottom" ? "center" : side)}
             style={{
-              bottom: `${l.marginBottom / 2.6}mm`,
+              ...folioPos,
               left: `${inner.left}mm`,
               right: `${inner.right}mm`,
             }}

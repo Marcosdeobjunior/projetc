@@ -9,10 +9,12 @@ import {
   removeScene,
   renameChapter,
   renameScene,
+  setChapterPart,
 } from "../manuscript/tree";
 import type { Chapter, Scene } from "../manuscript/types";
 import { formatCount } from "../manuscript/wordCount";
 import { Icon } from "./Icon";
+import { romanNumeral } from "../export/roman";
 import { InlineEdit } from "./InlineEdit";
 import { useSettings } from "../state/settings";
 
@@ -186,8 +188,55 @@ export function ManuscriptTree({
         <ol className="chapters">
           {project.chapters.map((c, ci) => {
             const open = !collapsed.has(c.id);
+            const partNo =
+              c.part !== undefined
+                ? project.chapters.slice(0, ci + 1).filter((x) => x.part !== undefined).length
+                : 0;
             return (
               <li key={c.id} className="chapter">
+                {c.part !== undefined && (
+                  <div className="part-row">
+                    <span className="part-no">Parte {romanNumeral(partNo)}</span>
+                    {editing === `part:${c.id}` ? (
+                      <InlineEdit
+                        value={c.part}
+                        label="Título da parte"
+                        onCommit={(t) => {
+                          setEditing(null);
+                          void change((p) => setChapterPart(p, c.id, t));
+                        }}
+                        onCancel={() => setEditing(null)}
+                      />
+                    ) : (
+                      <span
+                        className={"part-title" + (c.part ? "" : " empty")}
+                        onDoubleClick={() => setEditing(`part:${c.id}`)}
+                      >
+                        {c.part || "sem título"}
+                      </span>
+                    )}
+                    <span className="row-actions">
+                      <button
+                        type="button"
+                        className="icon-btn sm"
+                        title="Dar nome à parte"
+                        aria-label={`Renomear Parte ${romanNumeral(partNo)}`}
+                        onClick={() => setEditing(`part:${c.id}`)}
+                      >
+                        <Icon name="edit" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn sm"
+                        title="Tirar a divisão em parte (os capítulos ficam)"
+                        aria-label={`Tirar a Parte ${romanNumeral(partNo)}`}
+                        onClick={() => void change((p) => setChapterPart(p, c.id, null))}
+                      >
+                        <Icon name="close" size={14} />
+                      </button>
+                    </span>
+                  </div>
+                )}
                 {confirming === c.id ? (
                   <ConfirmRow
                     text={`Excluir "${c.title}" e ${c.scenes.length === 1 ? "1 cena" : `${c.scenes.length} cenas`}?`}
@@ -250,6 +299,14 @@ export function ManuscriptTree({
                       onRename={() => setEditing(c.id)}
                       onDelete={() => setConfirming(c.id)}
                       onAdd={() => newScene(c.id)}
+                      onPart={
+                        c.part === undefined
+                          ? () => {
+                              void change((p) => setChapterPart(p, c.id, ""));
+                              setEditing(`part:${c.id}`);
+                            }
+                          : undefined
+                      }
                     />
                   </div>
                 )}
@@ -352,6 +409,8 @@ export function RowActions(props: {
   onDelete: () => void;
   onAdd?: () => void;
   addLabel?: string;
+  /** Começar uma parte do livro neste capítulo (opcional). */
+  onPart?: () => void;
   /** Notas não têm ordem manual: sem setas. */
   movable?: boolean;
 }) {
@@ -367,6 +426,17 @@ export function RowActions(props: {
           onClick={props.onAdd}
         >
           <Icon name="plus" size={15} />
+        </button>
+      )}
+      {props.onPart && (
+        <button
+          type="button"
+          className="icon-btn sm"
+          title="Começar uma parte do livro aqui (opcional)"
+          aria-label={`Começar uma parte do livro em ${props.name}`}
+          onClick={props.onPart}
+        >
+          <Icon name="book" size={15} />
         </button>
       )}
       {movable && (

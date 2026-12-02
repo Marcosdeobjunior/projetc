@@ -64,6 +64,16 @@ export async function loadProject(fs: VaultFs): Promise<Project> {
   // para um arquivo de anexos/ (o project.json pode ter sido editado por fora).
   const project = {
     ...data,
+    // Parte do livro (opcional): só texto curto.
+    chapters: Array.isArray(data.chapters)
+      ? data.chapters.map((c) => {
+          if (!c || typeof c !== "object" || c.part === undefined) return c;
+          const rest = { ...c };
+          if (typeof c.part === "string") rest.part = c.part.slice(0, 200);
+          else delete rest.part;
+          return rest;
+        })
+      : data.chapters,
     notes: (data.notes ?? []).map((n) => {
       const rest = { ...n };
       if (n.image !== undefined && !validNoteImage(n.image)) delete rest.image;

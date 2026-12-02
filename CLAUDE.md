@@ -79,8 +79,8 @@ dentro de `app/`).
   caminho com `safe_path` (recusa `..`, unidades, symlinks para fora da raiz) e grava com
   `write_atomic`. Ao adicionar um comando, registre em `lib.rs`, exponha via `desktop.ts` e
   implemente o equivalente em `browser.ts`. Permissões da janela ficam em
-  `capabilities/default.json`; a CSP em `tauri.conf.json` só permite conexões com IPC e
-  `https://www.googleapis.com`.
+  `capabilities/default.json`; a CSP em `tauri.conf.json` só permite conexões com a própria
+  origem (fontes do app para o EPUB), IPC e `https://www.googleapis.com`.
 - **Dados de fora são saneados:** `livro.json` passa por `sanitizeDesign` (`book/design.ts`); texto
   em CSS de impressão passa por `cssString`; HTML de prévia/impressão usa iframes `sandbox` sem
   scripts e escapa texto com `esc`.
