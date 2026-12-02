@@ -1808,6 +1808,16 @@ p {
   outline: none;
   border-color: var(--accent);
 }
+.design-field textarea.mono-area {
+  font:
+    12px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.design-field input[aria-invalid="true"] {
+  border-color: #e9a23b;
+}
 .design-field input[readonly] {
   color: var(--muted);
 }

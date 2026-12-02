@@ -929,8 +929,10 @@ No alto da prévia:
   também vai na orelha da frente ("Sobre o livro");
 - **Sobre o autor** — vai embaixo da sinopse, ou na orelha de trás quando há orelhas;
 - **Imagem de fundo da quarta capa**;
-- **Reservar espaço para o código de barras (ISBN)** — um retângulo branco no canto de baixo, onde
-  a gráfica ou a editora aplica o código de barras.
+- **Código de barras do ISBN** — um retângulo branco no canto de baixo. Com o **ISBN** preenchido
+  (aqui ou em Miolo → Créditos e ISBN; vale ISBN-10 ou 13, com ou sem hífens), o app desenha o
+  código de barras EAN-13 de verdade, com o número em cima e embaixo. Sem ISBN, fica só o espaço
+  reservado (e a verificação avisa).
 
 > Enquanto a sinopse estiver vazia, a quarta capa mostra um texto de exemplo apagado
 > ("Escreva a sinopse do livro…"). **Preencha a sinopse antes de gerar o PDF da capa**, porque
@@ -991,8 +993,25 @@ unidade ao lado (mm, pt, em, %…); dá para digitar o valor também.
 - **Cabeço (título corrente)** — autor nas páginas pares e título nas ímpares (padrão editorial
   brasileiro), título nas duas, ou sem cabeço.
 
-**Voltar ao padrão** restaura todos os valores do miolo. Folha de rosto, créditos, sumário e
-páginas de abertura de capítulo ficam sem cabeço nem número.
+Grupos de **páginas do livro** (fechados até serem preenchidos; vazio = a página não entra):
+
+- **Créditos e ISBN** — **Edição** (ex.: "1ª edição, 2026"), **Editora ou selo**, **ISBN** (o app
+  confere o dígito verificador) e **Ficha catalográfica (CIP)**, colada como o bibliotecário enviou.
+  Tudo sai no verso da folha de rosto, junto do "© ano autor"; a ficha sai num quadro, no pé da
+  página;
+- **Dedicatória e epígrafe** — cada uma numa página própria, depois dos créditos: a dedicatória em
+  itálico, alinhada à direita; a epígrafe com o **autor** em versalete embaixo;
+- **Agradecimentos e colofão** — os agradecimentos abrem uma página depois do último capítulo; o
+  **colofão** (opcional) vai na última página, com a fonte, o corpo/entrelinha e o papel do livro
+  (ex.: "Este livro foi composto em Garamond, corpo 11,5/16,7, e impresso em papel pólen 80 g").
+
+Essas páginas entram no PDF do miolo, no miolo paginado, na contagem de páginas (e na lombada). Se
+o pré-texto tiver um número ímpar de páginas, o app põe uma em branco para o 1º capítulo cair na
+direita.
+
+**Voltar ao padrão** restaura o desenho do miolo (os textos acima, o papel e o número de páginas
+ficam). Folha de rosto, créditos, dedicatória, epígrafe, sumário, colofão e páginas de abertura de
+capítulo e dos agradecimentos ficam sem cabeço nem número.
 
 #### Verificação para a gráfica
 
@@ -1008,6 +1027,7 @@ Acima dos botões de arquivo, uma linha mostra **Pronto para a gráfica** ou qua
 - **lombada** fina demais para ter texto (ou para uma lombada pronta), número de páginas informado
   diferente do miolo e total que não é múltiplo de 4 (a gráfica completa o caderno com páginas em
   branco);
+- **ISBN** inválido, ou código de barras ligado sem ISBN;
 - falta do **autor** na capa e da **sinopse** na quarta capa.
 
 #### Arquivos para a gráfica e as lojas

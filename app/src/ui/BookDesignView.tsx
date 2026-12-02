@@ -3,6 +3,7 @@ import { useApp, type Session } from "../state/store";
 import { flushAll, registerFlush, serial } from "../state/writes";
 import {
   coverSpread,
+  colophonText,
   DEFAULT_DESIGN,
   estimatePages,
   FONTS,
@@ -18,6 +19,7 @@ import {
   type LayoutDesign,
 } from "../book/design";
 import { imageSize, renderPart, renderSpread, toPng, type BookInfo } from "../book/cover";
+import { normalizeIsbn } from "../book/isbn";
 import { preflight, type CoverImageField, type ImageSize, type Issue } from "../book/preflight";
 import { printImage } from "../book/print";
 import { buildBook, type ExportOptions } from "../export/book";
@@ -430,10 +432,13 @@ export function BookDesignView({ session }: { session: Session }) {
                   }}
                 />
                 <Check
-                  label="Reservar espaço para o código de barras (ISBN)"
+                  label="Código de barras do ISBN"
                   checked={cover.barcode}
                   onChange={(barcode) => setCover({ barcode })}
                 />
+                {cover.barcode && (
+                  <IsbnField value={layout.isbn} onChange={(isbn) => setLayout({ isbn })} />
+                )}
               </Group>
             </>
           )}
@@ -744,10 +749,105 @@ export function BookDesignView({ session }: { session: Session }) {
                   </select>
                 </Field>
               </Group>
+              <Group
+                title="Créditos e ISBN"
+                hint="Verso da folha de rosto: edição, editora, ISBN e ficha"
+                open={!!(layout.edition || layout.publisher || layout.isbn || layout.catalog)}
+              >
+                <div className="design-row two">
+                  <Field label="Edição">
+                    <input
+                      value={layout.edition}
+                      placeholder={`1ª edição, ${new Date().getFullYear()}`}
+                      onChange={(e) => setLayout({ edition: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Editora ou selo">
+                    <input
+                      value={layout.publisher}
+                      placeholder="Edição do autor"
+                      onChange={(e) => setLayout({ publisher: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <IsbnField value={layout.isbn} onChange={(isbn) => setLayout({ isbn })} />
+                <Field
+                  label="Ficha catalográfica (CIP)"
+                  hint="Feita por um bibliotecário (exigência para livros com ISBN). Cole como recebeu; sai num quadro, no pé da página de créditos."
+                >
+                  <textarea
+                    rows={4}
+                    className="mono-area"
+                    value={layout.catalog}
+                    onChange={(e) => setLayout({ catalog: e.target.value })}
+                  />
+                </Field>
+              </Group>
+              <Group
+                title="Dedicatória e epígrafe"
+                hint="Páginas antes do sumário (vazio = não entra)"
+                open={!!(layout.dedication || layout.epigraph)}
+              >
+                <Field label="Dedicatória" hint="Numa página só, alinhada à direita, em itálico.">
+                  <textarea
+                    rows={2}
+                    value={layout.dedication}
+                    placeholder="Para…"
+                    onChange={(e) => setLayout({ dedication: e.target.value })}
+                  />
+                </Field>
+                <Field label="Epígrafe" hint="Uma citação que abre o livro.">
+                  <textarea
+                    rows={3}
+                    value={layout.epigraph}
+                    onChange={(e) => setLayout({ epigraph: e.target.value })}
+                  />
+                </Field>
+                {layout.epigraph.trim() && (
+                  <Field label="Autor da epígrafe">
+                    <input
+                      value={layout.epigraphSource}
+                      placeholder="Ex.: Fernando Pessoa"
+                      onChange={(e) => setLayout({ epigraphSource: e.target.value })}
+                    />
+                  </Field>
+                )}
+              </Group>
+              <Group
+                title="Agradecimentos e colofão"
+                hint="Páginas depois do último capítulo"
+                open={!!(layout.acknowledgments || layout.colophon)}
+              >
+                <Field
+                  label="Agradecimentos"
+                  hint="Vazio = não entra. Uma linha em branco separa os parágrafos."
+                >
+                  <textarea
+                    rows={4}
+                    value={layout.acknowledgments}
+                    onChange={(e) => setLayout({ acknowledgments: e.target.value })}
+                  />
+                </Field>
+                <Check
+                  label="Colofão na última página"
+                  checked={layout.colophon}
+                  onChange={(colophon) => setLayout({ colophon })}
+                />
+                {layout.colophon && <p className="design-measure">{colophonText(layout)}</p>}
+              </Group>
               <button
                 type="button"
                 className="link-btn design-reset"
-                onClick={() => setDesign((d) => d && { ...d, layout: DEFAULT_DESIGN.layout })}
+                onClick={() =>
+                  setDesign(
+                    (d) =>
+                      d && {
+                        ...d,
+                        // Volta o desenho do miolo, mas guarda os textos (dedicatória, ISBN…).
+                        layout: { ...DEFAULT_DESIGN.layout, ...pickMatter(d.layout) },
+                      },
+                  )
+                }
               >
                 Voltar ao padrão
               </button>
@@ -966,9 +1066,20 @@ function Num({
 }
 
 /** Seção recolhível do formulário (um cartão com título e descrição curta). */
-function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Group({
+  title,
+  hint,
+  open = true,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  /** Começa aberto (padrão) ou fechado. */
+  open?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <details className="design-group" open>
+    <details className="design-group" open={open}>
       <summary>
         <span>
           <b>{title}</b>
@@ -978,6 +1089,45 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
       </summary>
       <div className="design-group-body">{children}</div>
     </details>
+  );
+}
+
+/** Os textos do pré e pós-texto (o "Voltar ao padrão" não apaga). */
+const pickMatter = (l: LayoutDesign) => ({
+  dedication: l.dedication,
+  epigraph: l.epigraph,
+  epigraphSource: l.epigraphSource,
+  acknowledgments: l.acknowledgments,
+  colophon: l.colophon,
+  publisher: l.publisher,
+  edition: l.edition,
+  isbn: l.isbn,
+  catalog: l.catalog,
+  pages: l.pages,
+  paper: l.paper,
+});
+
+function IsbnField({ value, onChange }: { value: string; onChange(v: string): void }) {
+  const ok = normalizeIsbn(value);
+  return (
+    <Field
+      label="ISBN"
+      hint={
+        !value.trim()
+          ? "Pedido à Câmara Brasileira do Livro (CBL). Com ele, o código de barras da quarta capa é gerado sozinho."
+          : ok
+            ? `Válido: ${ok.slice(0, 3)}-${ok.slice(3, 12)}-${ok[12]}. O código de barras é gerado sozinho.`
+            : "Não confere: verifique os dígitos (o último é o verificador)."
+      }
+    >
+      <input
+        value={value}
+        inputMode="numeric"
+        placeholder="978-65-…"
+        aria-invalid={!!value.trim() && !ok}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </Field>
   );
 }
 

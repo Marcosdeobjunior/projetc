@@ -170,12 +170,15 @@ export function interiorCss(book: Book, l: LayoutDesign): string {
 html { color: #111; background: #fff; }
 body { margin: 0; ${bodyCss(l)} }
 .title-page, .credits, .toc { page: front; }
+${matterCss(l, "", "page", trim.h - l.marginTop - l.marginBottom - 4)}
 .title-page { break-after: page; text-align: center; padding-top: 28%; }
 .title-page h1 { font-size: 2.1em; font-weight: 500; margin: 0 0 1.2em; letter-spacing: .02em; }
 .title-page .author { font-size: 1.15em; font-variant: small-caps; letter-spacing: .08em; }
 .credits { break-after: page; display: flex; flex-direction: column; justify-content: flex-end; height: ${trim.h - l.marginTop - l.marginBottom - 4}mm; font-size: .78em; text-align: left; }
 .credits p { margin: .3em 0; }
 .toc { break-after: page; }
+.dedication, .epigraph, .colophon { page: front; break-after: page; }
+.acknowledgments { page: opener; break-before: page; }
 /* Folha de rosto, créditos e sumário ocupam 3 páginas: a em branco faz o 1º capítulo cair na página 5 (direita). */
 .blank { page: front; break-after: page; height: 1px; }
 .toc h2 { margin: 0 0 1.6em; font-size: 1.3em; }
@@ -184,5 +187,30 @@ body { margin: 0; ${bodyCss(l)} }
 .toc a { color: inherit; text-decoration: none; }
 .chapter { page: opener; break-before: ${l.chapterOnRight ? "right" : "page"}; }
 ${typographyCss(l)}
+`;
+}
+
+/**
+ * Créditos completos, dedicatória, epígrafe, agradecimentos e colofão: o mesmo
+ * desenho na impressão e na tela (`brk` é "page" ou "column", `h` a altura da
+ * mancha em mm, para empurrar o texto para baixo).
+ */
+export function matterCss(l: LayoutDesign, s: string, brk: "page" | "column", h: number): string {
+  return `
+${s}.credits .catalog { margin-top: 1.2em; padding: .7em .8em; border: .5pt solid #555; font-size: .92em; }
+${s}.credits .catalog-title { margin: 0 0 .5em; font-weight: 600; }
+${s}.credits .catalog pre { margin: 0; font: inherit; white-space: pre-wrap; }
+${s}.dedication { break-before: ${brk}; break-after: ${brk}; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; height: ${h * 0.62}mm; padding-left: 35%; font-style: italic; text-align: right; }
+${s}.dedication p { margin: .3em 0; text-indent: 0; }
+${s}.epigraph { break-before: ${brk}; break-after: ${brk}; display: flex; flex-direction: column; justify-content: center; height: ${h * 0.62}mm; padding-left: 30%; }
+${s}.epigraph blockquote { margin: 0; font-style: italic; font-size: .95em; }
+${s}.epigraph blockquote p { margin: .3em 0; text-indent: 0; text-align: left; }
+${s}.epigraph .source { margin: .8em 0 0; text-align: right; text-indent: 0; font-size: .88em; font-variant: small-caps; letter-spacing: .04em; }
+${s}.acknowledgments { break-before: ${brk}; }
+${s}.acknowledgments h2 { margin: ${(l.chapterSink * h) / 100}mm 0 1.6em; font-size: 1.3em; font-weight: 500; text-align: center; }
+${s}.acknowledgments p { margin: 0; text-indent: ${l.indent}em; }
+${s}.acknowledgments p:first-of-type { text-indent: 0; }
+${s}.colophon { break-before: ${brk}; display: flex; flex-direction: column; justify-content: flex-end; height: ${h - 4}mm; text-align: center; font-size: .8em; font-style: italic; }
+${s}.colophon p { margin: 0 15%; text-indent: 0; }
 `;
 }

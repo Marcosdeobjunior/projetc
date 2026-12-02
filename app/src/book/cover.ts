@@ -1,3 +1,4 @@
+import { ean13Modules, isGuard, normalizeIsbn } from "./isbn";
 import { attachmentUrl } from "../editor/attachments";
 import type { VaultFs } from "../platform/types";
 import { BLEED, coverSpread, FONTS, TRIM, type BookDesign } from "./design";
@@ -351,9 +352,13 @@ async function drawPart(
     if (c.barcode) {
       ctx.fillStyle = "#fff";
       ctx.fillRect(bx, by, bw, bh);
-      ctx.fillStyle = "#888";
-      ctx.font = `600 ${u(2.6)}px ${FONTS.figtree.css}`;
-      textBlock(ctx, ["ISBN / código de barras"], bx + bw / 2, by + bh / 2 + u(1), 0);
+      const isbn = normalizeIsbn(design.layout.isbn);
+      if (isbn) drawBarcode(ctx, isbn, bx, by, bw, bh, u);
+      else {
+        ctx.fillStyle = "#888";
+        ctx.font = `600 ${u(2.6)}px ${FONTS.figtree.css}`;
+        textBlock(ctx, ["ISBN / código de barras"], bx + bw / 2, by + bh / 2 + u(1), 0);
+      }
     }
   } else if (part === "spine") {
     if (r.w > u(5)) {
@@ -496,3 +501,42 @@ export const toPng = async (canvas: HTMLCanvasElement) =>
   new Uint8Array(
     await (await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"))).arrayBuffer(),
   );
+
+/** Código de barras EAN-13 do ISBN, com o número legível embaixo e "ISBN …" em cima. */
+function drawBarcode(
+  ctx: CanvasRenderingContext2D,
+  isbn: string,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+  u: (mm: number) => number,
+) {
+  const modules = ean13Modules(isbn);
+  // 95 módulos + margens claras (11 à esquerda, onde vai o 1º dígito, e 7 à direita).
+  const m = (bw - u(3)) / 113;
+  const x0 = bx + u(1.5) + 11 * m;
+  const top = by + u(5.2);
+  const barH = bh - u(5.2) - u(5);
+  ctx.save();
+  ctx.fillStyle = "#000";
+  ctx.font = `500 ${u(2.6)}px ${FONTS.figtree.css}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(
+    `ISBN ${isbn.slice(0, 3)}-${isbn.slice(3, 12)}-${isbn[12]}`,
+    bx + bw / 2,
+    by + u(3.8),
+  );
+  for (let i = 0; i < 95; i++)
+    if (modules[i] === "1")
+      ctx.fillRect(x0 + i * m, top, m + 0.3, barH + (isGuard(i) ? u(1.6) : 0));
+  ctx.font = `500 ${u(3)}px ${FONTS.figtree.css}`;
+  const digitY = top + barH + u(3.4);
+  ctx.textAlign = "right";
+  ctx.fillText(isbn[0]!, x0 - m * 2, digitY);
+  ctx.textAlign = "center";
+  for (let i = 0; i < 6; i++) ctx.fillText(isbn[1 + i]!, x0 + (3 + 7 * i + 3.5) * m, digitY);
+  for (let i = 0; i < 6; i++) ctx.fillText(isbn[7 + i]!, x0 + (50 + 7 * i + 3.5) * m, digitY);
+  ctx.restore();
+}

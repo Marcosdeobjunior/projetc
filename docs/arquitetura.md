@@ -912,7 +912,20 @@ flowchart LR
   em `book/cover.ts` para a capa; as imagens do miolo vêm de `useInterior`) e devolve `Issue`s
   ("problema" ou "dica", com a aba onde se corrige): resolução abaixo de 200 dpi, medianiz por
   número de páginas (`minInnerMargin`), margens abaixo de 10 mm, corpo e entrelinha, viúvas,
-  lombada fina, páginas informadas × contadas, múltiplo de 4, autor e sinopse.
+  lombada fina, páginas informadas × contadas, múltiplo de 4, ISBN, autor e sinopse.
+- **Pré e pós-texto**: os textos ficam no `LayoutDesign` (`dedication`, `epigraph`,
+  `epigraphSource`, `acknowledgments`, `colophon`, `publisher`, `edition`, `isbn`, `catalog`,
+  conferidos em `sanitizeDesign`). `export/html.ts` monta o HTML: `titlePageHtml(book, credits,
+  layout)` faz folha de rosto, créditos completos (com a ficha CIP num `<pre>` escapado),
+  dedicatória e epígrafe; `backMatterHtml` faz agradecimentos e colofão (`colophonText`, em
+  `book/design.ts`); `frontPages` conta o pré-texto para a página em branco antes do 1º capítulo
+  (`export/pdf.ts`). O CSS (`matterCss`, em `book/interior.ts`) é o mesmo na impressão e na tela
+  (`break` de página ou de coluna). Como esses textos vêm do projeto gráfico, `withLayout`
+  (`book/miniBook.ts`) refaz as partes a partir de `MiniBook.source` (livro, opções e capítulos já
+  montados), e `paginate` trata agradecimentos e colofão como aberturas (sem cabeço nem fólio).
+- **`book/isbn.ts`**: `normalizeIsbn` (ISBN-10 ou 13, com dígito verificador, sempre devolve o 13) e
+  `ean13Modules` (os 95 módulos do EAN-13). `drawBarcode`, em `book/cover.ts`, desenha o código na
+  quarta capa quando o ISBN é válido.
 - **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte). Leva as
   imagens (endereços `blob:` de `bookImageUrl`, em `export/book.ts`, os mesmos das prévias de
   Diagramação e Exportação) e as pré-carrega antes de paginar.
@@ -1048,6 +1061,8 @@ Windows; `dmg`/`app` no Mac; `deb`/`AppImage`/`rpm` no Linux — `targets: "all"
 | `export/export.test.ts`     | Montagem do livro, EPUB, texto                                    |
 | `book/design.test.ts`       | Estimativa de páginas, lombada, capa aberta, `sanitizeDesign`     |
 | `book/preflight.test.ts`    | Verificação para a gráfica (dpi, medianiz, páginas)               |
+| `book/isbn.test.ts`         | ISBN-10/13 e módulos do EAN-13                                    |
+| `export/matter.test.ts`     | Créditos, dedicatória, epígrafe, agradecimentos e colofão         |
 | `sync/engine.test.ts`       | Decisão três vias e `applySync` com um Drive falso                |
 | `sync/mergeProject.test.ts` | Junção de `project.json`                                          |
 | `sync/md5.test.ts`          | MD5 contra vetores conhecidos                                     |

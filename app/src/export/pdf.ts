@@ -1,6 +1,14 @@
 import type { Book, ExportOptions } from "./book";
-import { bookCss, chapterHtml, esc, titlePageHtml, tocHtml } from "./html";
-import type { LayoutDesign } from "../book/design";
+import {
+  backMatterHtml,
+  bookCss,
+  chapterHtml,
+  esc,
+  frontPages,
+  titlePageHtml,
+  tocHtml,
+} from "./html";
+import { colophonText, type LayoutDesign } from "../book/design";
 
 /*
  * PDF pela impressão do sistema: o livro é montado numa página escondida
@@ -30,11 +38,15 @@ export function bookHtml(
   layout?: LayoutDesign,
 ) {
   const parts = [
-    opts.titlePage ? titlePageHtml(book, !!layout) : "",
+    opts.titlePage ? titlePageHtml(book, !!layout, layout) : "",
     opts.toc ? tocHtml(book, opts, (c) => `#cap-${c.number}`) : "",
-    // Com o projeto gráfico, o 1º capítulo começa numa página da direita (ímpar).
-    layout?.chapterOnRight && opts.titlePage && opts.toc ? '<section class="blank"></section>' : "",
+    // Com o projeto gráfico, o 1º capítulo começa numa página da direita (ímpar):
+    // se o pré-texto ocupa um número ímpar de páginas, entra uma em branco.
+    layout?.chapterOnRight && opts.titlePage && frontPages(layout, opts.toc) % 2 === 1
+      ? '<section class="blank"></section>'
+      : "",
     ...book.chapters.map((c) => chapterHtml(c, opts, image)),
+    layout && opts.titlePage ? backMatterHtml(layout, colophonText(layout)) : "",
   ];
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(book.title)}</title>
 <style>${fontFaces()}\n${bookCss(book, opts, true, layout)}

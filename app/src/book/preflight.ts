@@ -1,4 +1,5 @@
 import { TRIM, type BookDesign } from "./design";
+import { normalizeIsbn } from "./isbn";
 
 /*
  * Verificação antes de mandar à gráfica: olha o projeto gráfico, o número de
@@ -161,6 +162,16 @@ export function preflight(input: PreflightInput): Issue[] {
     tip(
       "lombada",
       `${pages} páginas não é múltiplo de 4: a gráfica imprime em cadernos e vai acrescentar ${4 - (pages % 4)} em branco no fim.`,
+    );
+
+  /* ---- ISBN ---- */
+  const isbn = l.isbn.trim();
+  if (isbn && !normalizeIsbn(isbn))
+    problem("miolo", `O ISBN "${isbn}" não é válido (o dígito verificador não confere).`);
+  else if (c.barcode && !isbn && !c.backArt)
+    problem(
+      "quarta",
+      "O código de barras está ligado, mas falta o ISBN (em Miolo → Créditos): a quarta capa sai só com o espaço reservado.",
     );
 
   /* ---- Capa e quarta capa ---- */

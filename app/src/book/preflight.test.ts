@@ -7,7 +7,7 @@ const base = (patch: Partial<PreflightInput> = {}, d: Partial<BookDesign["layout
     design: {
       ...DEFAULT_DESIGN,
       layout: { ...DEFAULT_DESIGN.layout, ...d },
-      cover: { ...DEFAULT_DESIGN.cover, synopsis: "Uma história." },
+      cover: { ...DEFAULT_DESIGN.cover, synopsis: "Uma história.", barcode: false },
     },
     pages: 240,
     counted: 240,
@@ -55,5 +55,13 @@ describe("preflight", () => {
   it("avisa quando o número de páginas informado não bate com o miolo", () => {
     const issues = base({ pages: 100, counted: 180 }, { pages: 100 });
     expect(issues.some((i) => i.text.includes("diferente do miolo"))).toBe(true);
+  });
+
+  it("confere o ISBN", () => {
+    const bad = base({}, { isbn: "978-85-359-0277-7" });
+    expect(bad.some((i) => i.text.includes("não é válido"))).toBe(true);
+    expect(base({}, { isbn: "978-85-359-0277-8" }).filter((i) => i.level === "problema")).toEqual(
+      [],
+    );
   });
 });

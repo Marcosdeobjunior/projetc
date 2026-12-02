@@ -1,9 +1,9 @@
 import type { VaultFs } from "../platform/types";
 import { loadProject } from "../vault/vault";
-import { bookImageUrl, buildBook, type ExportOptions } from "../export/book";
-import { chapterHtml, titlePageHtml, tocHtml } from "../export/html";
-import { bodyCss, typographyCss } from "./interior";
-import { FONTS, TRIM, loadDesign, type LayoutDesign } from "./design";
+import { bookImageUrl, buildBook, type Book, type ExportOptions } from "../export/book";
+import { backMatterHtml, chapterHtml, titlePageHtml, tocHtml } from "../export/html";
+import { bodyCss, matterCss, typographyCss } from "./interior";
+import { colophonText, FONTS, TRIM, loadDesign, type LayoutDesign } from "./design";
 
 /*
  * O miolo do livro para a miniatura da tela de projetos: o mesmo texto e o
@@ -27,6 +27,22 @@ export interface MiniBook {
   parts: string[];
   /** CSS do miolo, restrito a `.mb-flow`. */
   css: string;
+  /** O livro e os capítulos já montados (para refazer as partes quando o projeto gráfico muda). */
+  source: { book: Book; opts: ExportOptions; chapters: string[] };
+}
+
+/**
+ * As partes do miolo: pré-texto (folha de rosto, créditos, dedicatória,
+ * epígrafe, sumário) e um capítulo por parte; agradecimentos e colofão vão no
+ * fim da última parte.
+ */
+function buildParts(src: MiniBook["source"], layout: LayoutDesign): string[] {
+  const { book, opts, chapters } = src;
+  const front =
+    titlePageHtml(book, true, layout) + (opts.toc ? tocHtml(book, opts, () => "#") : "");
+  const parts = [front, ...chapters];
+  parts[parts.length - 1] += backMatterHtml(layout, colophonText(layout));
+  return parts;
 }
 
 export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
@@ -47,14 +63,16 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
     images: true,
   };
   const book = await buildBook(fs, project, opts);
-  const parts = [
-    titlePageHtml(book, true) + (opts.toc ? tocHtml(book, opts, () => "#") : ""),
+  const source = {
+    book,
+    opts,
     // Cada parte é desenhada sozinha: o contador do capítulo começa no número certo.
-    ...book.chapters.map(
+    chapters: book.chapters.map(
       (c, i) =>
         `<div style="counter-reset: talia-ch ${i}">${chapterHtml(c, opts, bookImageUrl(book))}</div>`,
     ),
-  ];
+  };
+  const parts = buildParts(source, layout);
   return {
     title: book.title,
     author: book.author,
@@ -62,6 +80,7 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
     html: parts.join("\n"),
     parts,
     css: miniCss(layout),
+    source,
   };
 }
 
@@ -117,7 +136,9 @@ export async function withLayout(book: MiniBook, layout: LayoutDesign): Promise<
       new Promise((r) => setTimeout(r, 1500)),
     ]);
   }
-  return { ...book, layout, css: miniCss(layout) };
+  // Dedicatória, epígrafe, créditos e colofão vêm do projeto gráfico: refaz as partes.
+  const parts = buildParts(book.source, layout);
+  return { ...book, layout, parts, html: parts.join("\n"), css: miniCss(layout) };
 }
 
 /** Tamanho da página e da mancha (área do texto), em mm. */
@@ -150,6 +171,7 @@ ${s} .toc li { margin: .45em 0; }
 ${s} .toc a { color: inherit; text-decoration: none; pointer-events: none; }
 ${s} .chapter { break-before: column; }
 ${typographyCss(l, `${s} `)}
+${matterCss(l, `${s} `, "column", box.textH)}
 `;
 }
 

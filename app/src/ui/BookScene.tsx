@@ -84,11 +84,15 @@ export function paginate(book: MiniBook): BookLayout {
     const page = (el: Element) => Math.round((el as HTMLElement).offsetLeft / step);
     const end = flow.querySelector(".mb-end");
     const chapters = [...flow.querySelectorAll(".chapter")].map(page);
-    const openers = new Set(chapters);
+    // Agradecimentos e colofão também abrem página sem cabeço nem número.
+    const openers = new Set([
+      ...chapters,
+      ...[...flow.querySelectorAll(".acknowledgments, .colophon")].map(page),
+    ]);
     const layout: BookLayout = {
       pages: end ? page(end) + 1 : 1,
       openers,
-      firstChapter: openers.size ? Math.min(...openers) : Infinity,
+      firstChapter: chapters.length ? Math.min(...chapters) : Infinity,
       partStart: [0, ...chapters],
     };
     layoutCache.set(book, layout);

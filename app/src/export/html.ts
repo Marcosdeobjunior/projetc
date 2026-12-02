@@ -98,16 +98,65 @@ export function chapterHtml(c: BookChapter, opts: ExportOptions, image: (src: st
   );
 }
 
-export function titlePageHtml(book: Book, credits = false) {
+export function titlePageHtml(book: Book, credits = false, layout?: LayoutDesign) {
   return (
     `<section class="title-page"><h1>${esc(book.title)}</h1>` +
     (book.author ? `<p class="author">${esc(book.author)}</p>` : "") +
     `</section>` +
-    (credits
-      ? `<section class="credits"><p>© ${new Date().getFullYear()} ${esc(book.author || book.title)}</p>` +
-        `<p>Todos os direitos reservados. Nenhuma parte desta obra pode ser reproduzida sem autorização.</p></section>`
-      : "")
+    (credits ? creditsHtml(book, layout) : "") +
+    (layout ? dedicationHtml(layout) : "")
   );
+}
+
+/** Parágrafos de um texto livre (linha em branco separa parágrafos; quebra simples vira <br/>). */
+const paras = (text: string) =>
+  text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br/>")}</p>`)
+    .join("");
+
+/** Verso da folha de rosto: direitos, edição, editora, ISBN e ficha catalográfica. */
+function creditsHtml(book: Book, l?: LayoutDesign) {
+  const year = new Date().getFullYear();
+  const lines = [
+    `<p>© ${year} ${esc(book.author || book.title)}</p>`,
+    `<p>Todos os direitos reservados. Nenhuma parte desta obra pode ser reproduzida sem autorização.</p>`,
+  ];
+  if (l?.edition.trim()) lines.push(`<p>${esc(l.edition.trim())}</p>`);
+  if (l?.publisher.trim()) lines.push(`<p>${esc(l.publisher.trim())}</p>`);
+  if (l?.isbn.trim()) lines.push(`<p>ISBN ${esc(l.isbn.trim())}</p>`);
+  if (l?.catalog.trim())
+    lines.push(
+      `<div class="catalog"><p class="catalog-title">Dados Internacionais de Catalogação na Publicação (CIP)</p><pre>${esc(l.catalog.trim())}</pre></div>`,
+    );
+  return `<section class="credits">${lines.join("")}</section>`;
+}
+
+/** Dedicatória e epígrafe, cada uma numa página (depois dos créditos). */
+function dedicationHtml(l: LayoutDesign) {
+  let out = "";
+  if (l.dedication.trim()) out += `<section class="dedication">${paras(l.dedication)}</section>`;
+  if (l.epigraph.trim())
+    out +=
+      `<section class="epigraph"><blockquote>${paras(l.epigraph)}</blockquote>` +
+      (l.epigraphSource.trim() ? `<p class="source">${esc(l.epigraphSource.trim())}</p>` : "") +
+      `</section>`;
+  return out;
+}
+
+/** Depois do último capítulo: agradecimentos e colofão. */
+export function backMatterHtml(l: LayoutDesign, colophon: string) {
+  let out = "";
+  if (l.acknowledgments.trim())
+    out += `<section class="acknowledgments"><h2>Agradecimentos</h2>${paras(l.acknowledgments)}</section>`;
+  if (l.colophon) out += `<section class="colophon"><p>${esc(colophon)}</p></section>`;
+  return out;
+}
+
+/** Quantas páginas o pré-texto ocupa (folha de rosto, créditos, dedicatória, epígrafe, sumário). */
+export function frontPages(l: LayoutDesign | undefined, toc: boolean) {
+  return 2 + (l?.dedication.trim() ? 1 : 0) + (l?.epigraph.trim() ? 1 : 0) + (toc ? 1 : 0);
 }
 
 export function tocHtml(book: Book, opts: ExportOptions, href: (c: BookChapter) => string) {
