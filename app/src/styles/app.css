@@ -12134,3 +12134,28 @@ tr:hover .lx-actions .icon-btn,
   border-color: var(--accent);
   color: var(--on-accent);
 }
+.lx-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lx-name .icon-btn {
+  opacity: 0.6;
+}
+.lx-name:hover .icon-btn,
+.lx-name .icon-btn:focus-visible {
+  opacity: 1;
+}
+.lx-name-input {
+  width: min(520px, 100%);
+  padding: 4px 10px;
+  margin-left: -10px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--fg);
+  font: 600 30px/1.2 var(--font-brand);
+}
+.lx-start .lx-name h2 {
+  font: 600 28px/1.15 var(--font-brand);
+}

@@ -41,6 +41,7 @@ import { hashSeed } from "../world/geom";
 import { useLanguages } from "../state/languages";
 import { Icon } from "./Icon";
 import { Glyph, ScriptText, useGlyphTable } from "./ScriptText";
+import { InlineEdit } from "./InlineEdit";
 import { Select } from "./Select";
 
 /** Texto que só grava ao sair do campo (ou Enter). */
@@ -127,11 +128,14 @@ const STEPS: { k: Step; name: string; icon: string; lead: string }[] = [
 export function LanguageEditor({
   noteId,
   title,
+  onRename,
   cover,
   overview,
 }: {
   noteId: string;
   title: string;
+  /** Renomeia a nota do idioma (o arquivo e os links junto). */
+  onRename(title: string): void;
   /** Imagem principal da ficha (URL), mostrada no topo. */
   cover?: string | null;
   /** A ficha da nota (campos, anotações, imagens), no passo "Visão geral". */
@@ -165,7 +169,11 @@ export function LanguageEditor({
         <header className="lx-start">
           <div>
             <p className="lx-eyebrow">Criador de idioma</p>
-            <h2>{restart ? "Recomeçar com outro modelo" : `Dê uma língua a ${title}`}</h2>
+            {restart ? (
+              <h2>Recomeçar com outro modelo</h2>
+            ) : (
+              <NameEdit title={title} onRename={onRename} />
+            )}
             <p className="lx-lead">
               {restart
                 ? "O modelo escolhido substitui tudo deste idioma: sons, dicionário, gramática e escritas."
@@ -221,7 +229,13 @@ export function LanguageEditor({
 
   return (
     <section className="lx" aria-label="Criador de idioma">
-      <Hero lang={lang} title={title} cover={cover} onRestart={() => setRestart(true)} />
+      <Hero
+        lang={lang}
+        title={title}
+        onRename={onRename}
+        cover={cover}
+        onRestart={() => setRestart(true)}
+      />
       <div className="lx-body">
         <nav className="lx-steps" aria-label="Passos do idioma">
           <ol>
@@ -299,14 +313,48 @@ export function LanguageEditor({
 type StepProps = { lang: Language; update(patch: Partial<Language>): void };
 
 /** Topo: nome, uma amostra na escrita principal e os números do idioma. */
+/** O nome do idioma, com um botão para renomear ali mesmo. */
+function NameEdit({ title, onRename }: { title: string; onRename(title: string): void }) {
+  const [editing, setEditing] = useState(false);
+  if (editing)
+    return (
+      <InlineEdit
+        className="lx-name-input"
+        value={title}
+        label="Nome do idioma"
+        onCommit={(t) => {
+          onRename(t);
+          setEditing(false);
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  return (
+    <div className="lx-name">
+      <h2>{title}</h2>
+      <button
+        type="button"
+        className="icon-btn"
+        title="Renomear o idioma"
+        aria-label="Renomear o idioma"
+        onClick={() => setEditing(true)}
+      >
+        <Icon name="edit" size={16} />
+      </button>
+    </div>
+  );
+}
+
 function Hero({
   lang,
   title,
+  onRename,
   cover,
   onRestart,
 }: {
   lang: Language;
   title: string;
+  onRename(title: string): void;
   cover?: string | null;
   onRestart(): void;
 }) {
@@ -326,7 +374,7 @@ function Hero({
       {cover && <img className="lx-hero-cover" src={cover} alt="" />}
       <div className="lx-hero-main">
         <p className="lx-eyebrow">Criador de idioma</p>
-        <h2>{title}</h2>
+        <NameEdit title={title} onRename={onRename} />
         {sample ? (
           <div className="lx-hero-sample">
             {script && (

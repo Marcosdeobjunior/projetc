@@ -287,7 +287,7 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
 
 #### Idiomas: criador de idiomas
 
-A página de um idioma é o **Criador de idioma**: no topo, o nome, uma amostra na escrita do idioma e os números; à esquerda, os passos. O primeiro, **Visão geral**, é a ficha (Falado por, Onde se fala, Escrita, anotações, imagens, Aparece em e Ligado a); antes de montar o idioma ela aparece embaixo dos modelos. Comece **Em branco** (sem sons,
+A página de um idioma é o **Criador de idioma**: no topo, o nome (o lápis ao lado renomeia o idioma, inclusive o arquivo e os links), uma amostra na escrita do idioma e os números; à esquerda, os passos. O primeiro, **Visão geral**, é a ficha (Falado por, Onde se fala, Escrita, anotações, imagens, Aparece em e Ligado a); antes de montar o idioma ela aparece embaixo dos modelos. Comece **Em branco** (sem sons,
 palavras nem gramática, para montar tudo do zero) ou por um **modelo**: **Com letras (abc)**
 (sons próximos aos do português, escrito com o nosso alfabeto), Suave e fluido, Duro como pedra,
 Do norte gelado, Das areias, Melodia das ilhas, Império antigo, Sibilante e Tábuas de barro. Os

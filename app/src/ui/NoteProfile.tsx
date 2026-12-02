@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { useApp, type Session } from "../state/store";
+import { renameDocAndLinks, useApp, type Session } from "../state/store";
 import {
   addNoteImages,
   findDoc,
   noteImages,
   removeNoteImage,
+  renameNote,
   setMainNoteImage,
 } from "../manuscript/tree";
 import type { Note } from "../manuscript/types";
@@ -288,6 +289,7 @@ export function NoteProfile({
         <LanguageEditor
           noteId={note.id}
           title={note.title}
+          onRename={(t) => void renameDocAndLinks((p) => renameNote(p, note.id, t), note.id)}
           cover={image}
           overview={
             <div className="lx-overview">
