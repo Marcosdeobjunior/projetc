@@ -485,6 +485,10 @@ function WorldEditor({
   const geo = worldCalc.geo;
   const derived = worldCalc.d;
   const recalculating = worldCalc.geo !== geoLive;
+  // Mundo novo (outra semente): até o cálculo chegar, nada do mapa antigo aparece.
+  const [generating, setGenerating] = useState(false);
+  const regenerating =
+    generating || (recalculating && worldCalc.geo.options.seed !== geoLive.options.seed);
   // Províncias, religiões e marcadores (dependem também dos nomes e das formas de governo).
   const socKey =
     map.states.map((s) => s.form ?? "").join("|") +
@@ -744,7 +748,7 @@ function WorldEditor({
   useEffect(() => () => void (detailJob.current && (detailJob.current.cancel = true)), []);
   useEffect(() => {
     if (!wantDetail || size.w < 1) return;
-    const res = Math.min(40, Math.ceil(view.s * dpr * 1.1));
+    const res = Math.min(96, Math.ceil(view.s * dpr * 1.1));
     const vx = -view.x / view.s;
     const vy = -view.y / view.s;
     const vw = size.w / view.s;
@@ -767,7 +771,7 @@ function WorldEditor({
       const y1 = Math.min(ROWS, vy + vh + my);
       const region = { x: vx - mx, y: y0, w: vw + mx * 2, h: Math.max(0.5, y1 - y0) };
       let r = res;
-      while (r > PX && region.w * region.h * r * r > 4e6) r--;
+      while (r > PX && region.w * region.h * r * r > 8e6) r--;
       // Assa em blocos, do centro da tela para fora, um por vez: o mapa continua
       // respondendo, e onde o bloco ainda não ficou pronto aparece a imagem comum.
       const W = Math.ceil(region.w * r);
@@ -1608,6 +1612,29 @@ function WorldEditor({
         {alt === "atlas" && !globe && atlasSource && (
           <AtlasView
             source={atlasSource}
+            renderDetail={(res, region) => {
+              // Trecho do planeta em alta resolução (fundo assado + camadas e nomes).
+              const c = document.createElement("canvas");
+              c.width = Math.ceil(region.w * res);
+              c.height = Math.ceil(region.h * res);
+              drawWorld(c.getContext("2d", { willReadFrequently: true })!, {
+                map: shown,
+                derived,
+                base,
+                detail: { canvas: bakeDetail(res, region), region },
+                vectors,
+                view: { s: res, x: -region.x * res, y: -region.y * res },
+                size: { w: c.width, h: c.height },
+                layers: { ...layers, grade: false },
+                society: societyShown,
+                provinceVectors,
+                capitals,
+                meta,
+                style: mode,
+                single: true,
+              });
+              return c;
+            }}
             onPick={(lat, lon) => {
               setAlt(null);
               const s = Math.max(6, Math.min(size.w / COLS, size.h / ROWS) * 2.5);
@@ -1899,7 +1926,14 @@ function WorldEditor({
             </button>
           </div>
         )}
-        {recalculating && (
+        {regenerating && (
+          <div className="wm-loading" role="status" aria-live="polite">
+            <span className="wm-loading-globe" aria-hidden="true" />
+            <strong>Gerando o novo mundo…</strong>
+            <span>Relevo, clima, rios, povos e fronteiras</span>
+          </div>
+        )}
+        {recalculating && !regenerating && (
           <div className="wm-busy" role="status">
             <span className="wm-busy-dot" aria-hidden="true" />
             Refazendo clima, rios e fronteiras…
@@ -2434,9 +2468,14 @@ function WorldEditor({
                       initial={{ ...map.options }}
                       submitLabel="Gerar"
                       onGenerate={(o) => {
-                        commit(generateWorld(o, map.name, map.climate));
+                        // A tela de carregamento aparece antes do cálculo (que trava um instante).
+                        setGenerating(true);
                         setSelected(null);
                         setShowGen(false);
+                        setTimeout(() => {
+                          commit(generateWorld(o, map.name, map.climate));
+                          setGenerating(false);
+                        }, 40);
                       }}
                     />
                   </div>

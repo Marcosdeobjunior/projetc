@@ -6,6 +6,9 @@
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { extent, makeInverse, PROJECTIONS, project, type Projection } from "../world/projections";
+import { COLS, ROWS } from "../world/worldgen";
+
+const RAD = Math.PI / 180;
 
 /** Largura (px) da imagem reprojetada. */
 const OUT_W = 2400;
@@ -51,6 +54,11 @@ export function AtlasView(p: {
   source: HTMLCanvasElement;
   /** Clique num ponto: latitude e longitude (graus). */
   onPick(lat: number, lon: number): void;
+  /** Desenha um trecho (em células) com `res` pixels por célula, para o zoom de perto. */
+  renderDetail?(
+    res: number,
+    region: { x: number; y: number; w: number; h: number },
+  ): HTMLCanvasElement;
 }) {
   const [proj, setProj] = useState<Projection>(() => {
     try {
@@ -70,6 +78,12 @@ export function AtlasView(p: {
     null,
   );
   const img = useMemo(() => warp(p.source, proj), [p.source, proj]);
+  const [sharp, setSharp] = useState<{
+    canvas: HTMLCanvasElement;
+    view: typeof view;
+    size: typeof size;
+    proj: Projection;
+  } | null>(null);
 
   useEffect(() => {
     const el = wrap.current;
@@ -121,6 +135,9 @@ export function AtlasView(p: {
     ctx.imageSmoothingQuality = "high";
     const k = unit / img.scale;
     ctx.drawImage(img.canvas, cx - (img.W / 2) * k, cy - (img.H / 2) * k, img.W * k, img.H * k);
+    // Por cima, o trecho nítido (se foi feito para esta mesma vista).
+    if (sharp && sharp.view === view && sharp.size === size && sharp.proj === proj)
+      ctx.drawImage(sharp.canvas, 0, 0, size.w, size.h);
     // Grade de coordenadas.
     const step = view.z > 2.5 ? 10 : view.z > 1.4 ? 15 : 30;
     ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
@@ -154,7 +171,86 @@ export function AtlasView(p: {
       ctx.fillText(lat === 0 ? "0°" : `${Math.abs(lat)}°${lat > 0 ? "N" : "S"}`, x - 6, y);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [img, size, view, proj]);
+  }, [img, size, view, proj, sharp]);
+
+  /*
+   * Zoom de perto: a imagem reprojetada perde nitidez. Quando a vista para,
+   * desenha o trecho visível em alta resolução e reprojeta só a tela, pixel a
+   * pixel; vale enquanto a vista não mudar.
+   */
+  useEffect(() => {
+    if (!p.renderDetail || view.z < 1.25 || size.w < 1) return;
+    const t = window.setTimeout(() => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const inv = makeInverseCached(proj);
+      const W = Math.round(size.w * dpr);
+      const H = Math.round(size.h * dpr);
+      // Linha a linha: latitude e fator k; e o retângulo (em células) visível.
+      const rows: ({ lat: number; k: number } | null)[] = [];
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (let j = 0; j < H; j++) {
+        const r = inv(-((j + 0.5) / dpr - cy) / unit);
+        rows.push(r);
+        if (!r) continue;
+        const cyCell = ((90 - r.lat) / 180) * ROWS;
+        for (const i of [0, W - 1]) {
+          let lon = ((i + 0.5) / dpr - cx) / unit / r.k / RAD;
+          lon = Math.max(-180, Math.min(180, lon));
+          const cxCell = ((lon + 180) / 360) * COLS;
+          x0 = Math.min(x0, cxCell);
+          x1 = Math.max(x1, cxCell);
+        }
+        y0 = Math.min(y0, cyCell);
+        y1 = Math.max(y1, cyCell);
+      }
+      if (!Number.isFinite(x0)) return;
+      const region = {
+        x: Math.max(0, x0 - 1),
+        y: Math.max(0, y0 - 1),
+        w: Math.min(COLS, x1 + 1) - Math.max(0, x0 - 1),
+        h: Math.min(ROWS, y1 + 1) - Math.max(0, y0 - 1),
+      };
+      // Pixels de tela por célula no equador da vista.
+      let res = Math.min(64, Math.ceil(unit * dpr * RAD * 1.1));
+      while (res > 6 && region.w * region.h * res * res > 8e6) res--;
+      if (res <= 6) return;
+      const src = p.renderDetail!(res, region);
+      const SW = src.width;
+      const SH = src.height;
+      const data = src.getContext("2d")!.getImageData(0, 0, SW, SH).data;
+      const out = document.createElement("canvas");
+      out.width = W;
+      out.height = H;
+      const octx = out.getContext("2d")!;
+      const img2 = octx.createImageData(W, H);
+      const d = img2.data;
+      for (let j = 0; j < H; j++) {
+        const r = rows[j];
+        if (!r) continue;
+        const sy = Math.floor((((90 - r.lat) / 180) * ROWS - region.y) * res);
+        if (sy < 0 || sy >= SH) continue;
+        for (let i = 0; i < W; i++) {
+          const lon = ((i + 0.5) / dpr - cx) / unit / r.k / RAD;
+          if (lon < -180 || lon > 180) continue;
+          const sx = Math.floor((((lon + 180) / 360) * COLS - region.x) * res);
+          if (sx < 0 || sx >= SW) continue;
+          const s = (sy * SW + sx) * 4;
+          const o = (j * W + i) * 4;
+          d[o] = data[s]!;
+          d[o + 1] = data[s + 1]!;
+          d[o + 2] = data[s + 2]!;
+          d[o + 3] = 255;
+        }
+      }
+      octx.putImageData(img2, 0, 0);
+      setSharp({ canvas: out, view, size, proj });
+    }, 260);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, size, proj, img, p.renderDetail]);
 
   /** Latitude e longitude sob o ponteiro (ou null fora do mapa). */
   const pick = (e: { clientX: number; clientY: number }) => {

@@ -728,8 +728,8 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       h: 0,
     };
     region.h = Math.min(ROWS, y1 + my) - region.y;
-    let res = Math.min(48, Math.ceil(want));
-    while (res > TEX && region.w * region.h * res * res > 6e6) res--;
+    let res = Math.min(112, Math.ceil(want));
+    while (res > TEX && region.w * region.h * res * res > 9e6) res--;
     const d = detail.current;
     if (
       d &&

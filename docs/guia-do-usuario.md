@@ -1513,7 +1513,11 @@ inventados) e **estradas** entre elas.
   reta; ela é escolhida sozinha se a rota começa ou termina no mar). Selecione a rota (clicando
   nela ou na lista **Rotas** do painel) para dar o **nome**, que aparece escrito ao longo dela,
   escolher o **tipo** e ver o comprimento em km; **Excluir rota** apaga.
-- **Gerar outro mundo** (no painel) substitui o mapa inteiro; dá para desfazer.
+- **Gerar outro mundo** (no painel) substitui o mapa inteiro; dá para desfazer. Enquanto o novo
+  mundo é calculado, uma tela de carregamento cobre o mapa (em todas as vistas), sem misturar
+  marcações do mundo antigo.
+- **Nitidez com zoom:** no plano, no globo e no Atlas, ao aproximar, o trecho visível é redesenhado
+  em alta resolução quando a vista para.
 - **Exportar imagem** abre uma janela para escolher a **região** (planeta inteiro ou só a área
   visível), o **tamanho** (de pequeno a enorme, com o total de pixels) e as **camadas** (nomes,
   fronteiras, rotas, cidades, marcadores, grade, rosa dos ventos e escala) e salva como PNG.
