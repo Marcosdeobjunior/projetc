@@ -80,8 +80,14 @@ const copy = (text: string) => {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-type Step = "sons" | "palavras" | "gramatica" | "escrita" | "tradutor";
+type Step = "visao" | "sons" | "palavras" | "gramatica" | "escrita" | "tradutor";
 const STEPS: { k: Step; name: string; icon: string; lead: string }[] = [
+  {
+    k: "visao",
+    name: "Visão geral",
+    icon: "language",
+    lead: "A ficha do idioma: quem fala, onde se fala, anotações, imagens e onde aparece no livro.",
+  },
   {
     k: "sons",
     name: "Sons",
@@ -118,10 +124,22 @@ const STEPS: { k: Step; name: string; icon: string; lead: string }[] = [
  * Criador de idiomas da ficha de idioma: sons, dicionário, gramática,
  * escritas (alfabeto, runas, silabário…) e um tradutor de rascunho.
  */
-export function LanguageEditor({ noteId, title }: { noteId: string; title: string }) {
+export function LanguageEditor({
+  noteId,
+  title,
+  cover,
+  overview,
+}: {
+  noteId: string;
+  title: string;
+  /** Imagem principal da ficha (URL), mostrada no topo. */
+  cover?: string | null;
+  /** A ficha da nota (campos, anotações, imagens), no passo "Visão geral". */
+  overview: ReactNode;
+}) {
   const lang = useLanguages((s) => s.langs[noteId]);
   const save = useLanguages((s) => s.save);
-  const [step, setStep] = useState<Step>("sons");
+  const [step, setStep] = useState<Step>("visao");
   const [restart, setRestart] = useState(false);
 
   useEffect(() => {
@@ -161,12 +179,27 @@ export function LanguageEditor({ noteId, title }: { noteId: string; title: strin
           )}
         </header>
         <PresetPicker onPick={start} />
+        {!restart && (
+          <section className="lx-panel lx-start-sheet" aria-label="Ficha do idioma">
+            <header className="lx-panel-head">
+              <span className="lx-panel-icon" aria-hidden>
+                <Icon name="language" size={18} />
+              </span>
+              <div>
+                <h3>Ficha do idioma</h3>
+                <p>Dá para preencher a ficha antes de montar o idioma, ou só ela.</p>
+              </div>
+            </header>
+            {overview}
+          </section>
+        )}
       </section>
     );
   }
 
   const update = (patch: Partial<Language>) => void save(noteId, { ...lang, ...patch });
   const done: Record<Step, boolean> = {
+    visao: true,
     sons: lang.vowels.length > 0 && lang.consonants.length > 0,
     palavras: lang.words.length > 0,
     gramatica: lang.affixes.length > 0,
@@ -174,6 +207,7 @@ export function LanguageEditor({ noteId, title }: { noteId: string; title: strin
     tradutor: lang.words.length > 0,
   };
   const summary: Record<Step, string> = {
+    visao: "ficha, anotações e imagens",
     sons: `${plural(lang.consonants.length, "consoante", "consoantes")} · ${plural(lang.vowels.length, "vogal", "vogais")}`,
     palavras: plural(lang.words.length, "palavra", "palavras"),
     gramatica: `${lang.order} · ${plural(lang.affixes.length, "afixo", "afixos")}`,
@@ -187,7 +221,7 @@ export function LanguageEditor({ noteId, title }: { noteId: string; title: strin
 
   return (
     <section className="lx" aria-label="Criador de idioma">
-      <Hero lang={lang} title={title} onRestart={() => setRestart(true)} />
+      <Hero lang={lang} title={title} cover={cover} onRestart={() => setRestart(true)} />
       <div className="lx-body">
         <nav className="lx-steps" aria-label="Passos do idioma">
           <ol>
@@ -198,8 +232,19 @@ export function LanguageEditor({ noteId, title }: { noteId: string; title: strin
                   aria-current={step === s.k ? "step" : undefined}
                   onClick={() => setStep(s.k)}
                 >
-                  <span className={"lx-step-num" + (done[s.k] ? " done" : "")} aria-hidden>
-                    {done[s.k] && step !== s.k ? <Icon name="check" size={13} /> : i + 1}
+                  <span
+                    className={
+                      "lx-step-num" + (s.k === "visao" ? " is-home" : done[s.k] ? " done" : "")
+                    }
+                    aria-hidden
+                  >
+                    {s.k === "visao" ? (
+                      <Icon name="home" size={13} />
+                    ) : done[s.k] && step !== s.k ? (
+                      <Icon name="check" size={13} />
+                    ) : (
+                      i
+                    )}
                   </span>
                   <span className="lx-step-text">
                     <b>{s.name}</b>
@@ -217,12 +262,15 @@ export function LanguageEditor({ noteId, title }: { noteId: string; title: strin
             </span>
             <div>
               <h3>
-                <span className="lx-panel-step">Passo {index + 1} de 5</span>
+                <span className="lx-panel-step">
+                  {index === 0 ? "Ficha" : `Passo ${index} de 5`}
+                </span>
                 {current.name}
               </h3>
               <p>{current.lead}</p>
             </div>
           </header>
+          {step === "visao" && overview}
           {step === "sons" && <SoundsStep lang={lang} update={update} />}
           {step === "palavras" && <WordsStep lang={lang} update={update} />}
           {step === "gramatica" && <GrammarStep lang={lang} update={update} />}
@@ -251,7 +299,17 @@ export function LanguageEditor({ noteId, title }: { noteId: string; title: strin
 type StepProps = { lang: Language; update(patch: Partial<Language>): void };
 
 /** Topo: nome, uma amostra na escrita principal e os números do idioma. */
-function Hero({ lang, title, onRestart }: { lang: Language; title: string; onRestart(): void }) {
+function Hero({
+  lang,
+  title,
+  cover,
+  onRestart,
+}: {
+  lang: Language;
+  title: string;
+  cover?: string | null;
+  onRestart(): void;
+}) {
   const script = lang.scripts[0];
   const sample = useMemo(() => {
     const words = lang.words.slice(0, 3).map((w) => w.word);
@@ -265,6 +323,7 @@ function Hero({ lang, title, onRestart }: { lang: Language; title: string; onRes
   ];
   return (
     <header className="lx-hero">
+      {cover && <img className="lx-hero-cover" src={cover} alt="" />}
       <div className="lx-hero-main">
         <p className="lx-eyebrow">Criador de idioma</p>
         <h2>{title}</h2>

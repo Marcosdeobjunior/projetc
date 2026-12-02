@@ -429,7 +429,7 @@ cunhas numa grade; pictográfica com radicais em blocos (lado a lado, em cima/em
 `translate.ts`: tradutor de rascunho (dicionário, plural, formas comuns de verbo, irregulares,
 negação, artigos descartados, reordenação SVO/adjetivo). Arquivo em `.talia/idiomas/<id>.json`
 (`conlang/io.ts`), estado em `state/languages.ts` (fila `serial`), tela em
-`ui/LanguageEditor.tsx` (embaixo da ficha de idioma) e `ui/ScriptText.tsx` (SVG dos símbolos,
+`ui/LanguageEditor.tsx` (a página inteira da nota de idioma: o `NoteProfile` passa a ficha como `overview`, mostrada no passo "Visão geral") e `ui/ScriptText.tsx` (SVG dos símbolos,
 direções e bustrofédon).
 
 ### 6.1 Comentários
