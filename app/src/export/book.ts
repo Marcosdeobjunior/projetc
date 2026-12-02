@@ -105,6 +105,27 @@ function dropMissing(nodes: PMNode[], images: Map<string, BookImage>): PMNode[] 
     .map((n) => (n.content ? { ...n, content: dropMissing(n.content, images) } : n));
 }
 
+/**
+ * Endereços (blob:) das imagens do livro, para as prévias e a impressão. Um mapa
+ * por livro montado (o mesmo livro não cria os endereços de novo).
+ */
+const imageUrlCache = new WeakMap<Book, Map<string, string>>();
+export function bookImageUrl(book: Book): (src: string) => string {
+  let urls = imageUrlCache.get(book);
+  if (!urls) {
+    urls = new Map();
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function")
+      for (const [src, img] of book.images)
+        urls.set(
+          src,
+          URL.createObjectURL(new Blob([img.bytes as Uint8Array<ArrayBuffer>], { type: img.mime })),
+        );
+    imageUrlCache.set(book, urls);
+  }
+  const map = urls;
+  return (src) => map.get(src) ?? "";
+}
+
 export async function buildBook(fs: VaultFs, project: Project, opts: ExportOptions): Promise<Book> {
   const wanted = new Set(opts.chapterIds);
   const chapters: BookChapter[] = [];

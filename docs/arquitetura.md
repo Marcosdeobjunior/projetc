@@ -890,7 +890,9 @@ flowchart LR
   animadas só na opacidade. Tudo pela Web Animations API (`transform`/`opacity`, na GPU), sem
   renderizar o React por quadro; o React só troca quais páginas estão em cada lugar no começo e
   no fim da virada. Cliques rápidos entram numa fila e aceleram a virada atual.
-- **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte).
+- **`book/miniBook.ts`**: o miolo da miniatura, em partes (pré-texto e um capítulo por parte). Leva as
+  imagens (endereços `blob:` de `bookImageUrl`, em `export/book.ts`, os mesmos das prévias de
+  Diagramação e Exportação) e as pré-carrega antes de paginar.
   Como cada capítulo começa numa página nova, cada página desenha só a sua parte. A paginação
   (`paginate`) é medida uma vez por livro numa caixa fora da vista, depois de a fonte carregar.
   O miolo fica num cache por projeto e versão e é pré-carregado quando a tela fica ociosa (ou com

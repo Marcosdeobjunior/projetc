@@ -20,7 +20,7 @@ import {
 import { renderPart, renderSpread, toPng, type BookInfo } from "../book/cover";
 import { printImage } from "../book/print";
 import { interiorCss } from "../book/interior";
-import { buildBook, type Book, type ExportOptions } from "../export/book";
+import { bookImageUrl, buildBook, type Book, type ExportOptions } from "../export/book";
 import { printPdf } from "../export/pdf";
 import { chapterHtml } from "../export/html";
 import { attachmentKind, ATTACHMENTS_DIR } from "../editor/attachments";
@@ -677,7 +677,7 @@ body { width: ${trim.w}mm; min-height: ${trim.h}mm; box-sizing: border-box; marg
 .title-page, .credits { display: none; }
 .chapter > header { margin-top: 10%; }
 figure img[src=""] { display: none; }
-</style></head><body>${book.chapters.map((c) => chapterHtml(c, opts, () => "")).join("")}</body></html>`;
+</style></head><body>${book.chapters.map((c) => chapterHtml(c, opts, bookImageUrl(book))).join("")}</body></html>`;
 }
 
 /**

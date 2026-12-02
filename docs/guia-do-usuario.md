@@ -897,7 +897,9 @@ No alto da prévia:
   viram o livro para aquele lado; **Girar** faz ele rodar sozinho;
 - **Capa aberta** — a capa inteira como vai para a gráfica: (orelha), quarta capa, lombada,
   capa, (orelha), com a borda de sangria de 3 mm e marquinhas das dobras;
-- **Página do miolo** — o primeiro capítulo com a diagramação escolhida (sem a paginação real).
+- **Página do miolo** — o primeiro capítulo com a diagramação escolhida (sem a paginação real),
+  já com as imagens anexadas no lugar delas no texto. As imagens também entram no livro 3D da tela
+  inicial, na prévia da Exportação e nos arquivos exportados.
 
 #### Aba Capa
 

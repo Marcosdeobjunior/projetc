@@ -1,6 +1,6 @@
 import type { VaultFs } from "../platform/types";
 import { loadProject } from "../vault/vault";
-import { buildBook, type ExportOptions } from "../export/book";
+import { bookImageUrl, buildBook, type ExportOptions } from "../export/book";
 import { chapterHtml, cssString, titlePageHtml, tocHtml } from "../export/html";
 import { FONTS, TRIM, loadDesign, type LayoutDesign } from "./design";
 
@@ -42,13 +42,13 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
     sceneTitles: false,
     chapterNumbers: true,
     pageSize: "14x21",
-    // Miniatura: sem imagens, para abrir rápido.
-    images: false,
+    // As imagens fazem parte da diagramação (como no livro exportado).
+    images: true,
   };
   const book = await buildBook(fs, project, opts);
   const parts = [
     titlePageHtml(book, true) + (opts.toc ? tocHtml(book, opts, () => "#") : ""),
-    ...book.chapters.map((c) => chapterHtml(c, opts, () => "")),
+    ...book.chapters.map((c) => chapterHtml(c, opts, bookImageUrl(book))),
   ];
   return {
     title: book.title,
@@ -66,6 +66,21 @@ export async function loadMiniBook(fs: VaultFs): Promise<MiniBook> {
  */
 export async function prepareMiniBook(fs: VaultFs): Promise<MiniBook> {
   const book = await loadMiniBook(fs);
+  // As imagens precisam estar carregadas antes de medir as páginas (senão
+  // entrariam com altura zero e o texto depois delas cairia na página errada).
+  if (typeof Image !== "undefined") {
+    const srcs = [...book.html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]!).filter(Boolean);
+    await Promise.race([
+      Promise.all(
+        srcs.map((src) => {
+          const img = new Image();
+          img.src = src;
+          return img.decode().catch(() => undefined);
+        }),
+      ),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
+  }
   const fonts = typeof document !== "undefined" ? document.fonts : undefined;
   if (fonts) {
     const family = FONTS[book.layout.font].css;
@@ -127,6 +142,8 @@ ${s} h3.scene { margin: 1.6em 0 .8em; font-size: 1.05em; }
 ${s} h3, ${s} h4, ${s} h5 { font-size: 1em; margin: 1.2em 0 .6em; }
 ${s} blockquote { margin: .8em 1.6em; font-style: italic; }
 ${s} ul, ${s} ol { margin: .6em 0 .6em 1.5em; padding: 0; }
+${s} figure { margin: .8em 0; text-align: center; break-inside: avoid; }
+${s} figure img { max-width: 100%; max-height: ${Math.round(box.textH * 0.8)}mm; object-fit: contain; }
 `;
 }
 
