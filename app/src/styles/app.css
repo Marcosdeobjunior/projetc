@@ -14131,3 +14131,116 @@ tr:hover .lx-actions .icon-btn,
   color: var(--accent-hi);
   text-align: center;
 }
+.plot-plus {
+  position: absolute;
+  right: -34px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--fg);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.plot-plus:hover {
+  border-color: var(--accent);
+  color: var(--accent-hi);
+}
+.plot-card:hover .plot-plus,
+.plot-card.on .plot-plus {
+  opacity: 1;
+}
+@media (hover: none) {
+  .plot-plus {
+    opacity: 1;
+    width: 24px;
+    height: 24px;
+    margin-top: -12px;
+    right: -42px;
+  }
+}
+.plot-radial {
+  position: fixed;
+  z-index: 60;
+  width: 0;
+  height: 0;
+}
+.plot-radial-center {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.plot-radial-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--c) 70%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 18%, var(--panel));
+  color: var(--fg);
+  font: 500 13px var(--font-ui);
+  white-space: nowrap;
+  transform: translate(-20px, -50%);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  animation: plot-radial-in 0.16s ease-out both;
+  transition:
+    background 0.12s,
+    gap 0.15s;
+}
+/* Itens da metade esquerda crescem para a esquerda. */
+.plot-radial-item.left {
+  flex-direction: row-reverse;
+  transform: translate(calc(-100% + 20px), -50%);
+}
+.plot-radial-item svg {
+  flex: none;
+  color: var(--c);
+}
+.plot-radial-item span {
+  max-width: 0;
+  overflow: hidden;
+  transition: max-width 0.18s ease-out;
+}
+.plot-radial-item:hover,
+.plot-radial-item:focus-visible {
+  z-index: 1;
+  gap: 7px;
+  outline: none;
+  background: color-mix(in srgb, var(--c) 32%, var(--panel));
+}
+.plot-radial-item:hover span,
+.plot-radial-item:focus-visible span {
+  max-width: 140px;
+}
+@keyframes plot-radial-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plot-radial-item {
+    animation: none;
+  }
+}
+.plot-radial:focus {
+  outline: none;
+}

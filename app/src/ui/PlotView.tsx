@@ -170,6 +170,87 @@ interface MenuItem {
   colors?: boolean;
 }
 
+const TYPE_ICON: Record<CardType, string> = {
+  livre: "edit",
+  personagens: "person",
+  lugares: "pin",
+  organizacoes: "organization",
+  ideias: "bulb",
+  calendarios: "calendar",
+  idiomas: "language",
+  capitulo: "book",
+  cena: "film",
+  acontecimento: "calendar",
+};
+
+/**
+ * Tipos do cartão novo em círculo em volta do mouse; o nome aparece ao passar o
+ * mouse (ou com o foco do teclado). Esc ou clique fora fecha.
+ */
+function RadialTypes({
+  x,
+  y,
+  onPick,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  onPick(t: CardType): void;
+  onClose(): void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Longe das bordas da janela, para o círculo caber inteiro.
+  const R = 78;
+  const cx = Math.max(R + 70, Math.min(x, window.innerWidth - R - 70));
+  const cy = Math.max(R + 30, Math.min(y, window.innerHeight - R - 30));
+  useEffect(() => {
+    // O foco fica no círculo (Tab passa pelos tipos) sem abrir o nome de nenhum.
+    ref.current?.focus();
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  return (
+    <div
+      ref={ref}
+      className="plot-radial"
+      role="menu"
+      tabIndex={-1}
+      aria-label="Tipo do cartão novo"
+      style={{ left: cx, top: cy }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <span className="plot-radial-center" aria-hidden="true" />
+      {QUICK_TYPES.map((t, i) => {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / QUICK_TYPES.length;
+        const left = Math.cos(a) * R;
+        return (
+          <button
+            key={t}
+            type="button"
+            role="menuitem"
+            className={`plot-radial-item c-${TYPE_COLOR[t]}` + (left < -1 ? " left" : "")}
+            style={{ left, top: Math.sin(a) * R }}
+            aria-label={TYPE_LABEL[t]}
+            onClick={() => onPick(t)}
+          >
+            <Icon name={TYPE_ICON[t]} size={17} />
+            <span>{TYPE_LABEL[t]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Menu do botão direito do quadro (cartão, ligação ou fundo). */
 function PlotMenu({
   x,
@@ -295,6 +376,12 @@ export function PlotView({ session }: { session: Session }) {
   /** Cartão recém-criado que mostra os botões de tipo. */
   const [choosing, setChoosing] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
+  /** Escolha do tipo em círculo em volta do mouse (Novo cartão aqui). */
+  const [radial, setRadial] = useState<{
+    x: number;
+    y: number;
+    at: { x: number; y: number };
+  } | null>(null);
   const addAttachments = useApp((s) => s.addAttachments);
   const imageInput = useRef<HTMLInputElement>(null);
   // Datas: as mesmas da linha do tempo (dia da história e calendário do mundo).
@@ -662,15 +749,30 @@ export function PlotView({ session }: { session: Session }) {
 
   /** Cria um cartão "filho" à direita do selecionado, já ligado (Tab). */
   const addChild = () => {
-    if (!board || selected.length !== 1) return;
-    const parent = board.cards.find((c) => c.id === selected[0]);
+    if (selected.length === 1) addChildOf(selected[0]!);
+  };
+  /** Cria um cartão já ligado, à direita de `id` (Tab, botão + do cartão). */
+  const addChildOf = (id: string) => {
+    if (!board) return;
+    const parent = board.cards.find((c) => c.id === id);
     if (!parent) return;
     const children = board.links.filter((l) => l.from === parent.id).length;
-    const card = newCard(
-      { x: parent.x + parent.w + 90, y: parent.y + children * 120 },
-      { color: parent.color },
-      parent.id,
-    );
+    const x = parent.x + parent.w + 90;
+    let y = parent.y + children * 120;
+    // Desce até achar um lugar sem outro cartão.
+    for (let n = 0; n < 40; n++) {
+      const yy = y;
+      const hit = board.cards.some(
+        (k) =>
+          x < k.x + k.w + 20 &&
+          x + CARD_W + 20 > k.x &&
+          yy < k.y + (heights[k.id] ?? DEFAULT_H) + 20 &&
+          yy + 100 > k.y,
+      );
+      if (!hit) break;
+      y += 60;
+    }
+    const card = newCard({ x, y }, { color: parent.color }, parent.id);
     if (card) {
       setEditing(card.id);
       setChoosing(card.id);
@@ -692,7 +794,8 @@ export function PlotView({ session }: { session: Session }) {
       else if (mod && k === "a" && board) setSelected(board.cards.map((c) => c.id));
       else if (e.key === "Delete" || e.key === "Backspace") remove();
       else if (e.key === "Escape") {
-        if (menu) setMenu(null);
+        if (radial) setRadial(null);
+        else if (menu) setMenu(null);
         else if (picker) setPicker(null);
         else setSelected([]);
       } else if (e.key === "Tab") addChild();
@@ -935,7 +1038,7 @@ export function PlotView({ session }: { session: Session }) {
     const t = m.target;
     if (t.kind === "bg")
       return [
-        { label: "Novo cartão aqui", icon: "plus", act: "new" },
+        { label: "Novo cartão aqui…", icon: "plus", act: "new" },
         { label: "Personagem, lugar, data…", icon: "person", act: "picker" },
         { label: "Ordenar por data", icon: "calendar", act: "byDate" },
         { label: "Ver tudo", icon: "expand", act: "fit" },
@@ -1001,13 +1104,8 @@ export function PlotView({ session }: { session: Session }) {
   const menuAction = (m: Menu, act: string, arg?: string) => {
     const t = m.target;
     if (t.kind === "bg") {
-      if (act === "new") {
-        const card = newCard({ x: t.at.x - CARD_W / 2, y: t.at.y - 30 });
-        if (card) {
-          setEditing(card.id);
-          setChoosing(card.id);
-        }
-      } else if (act === "picker") setPicker("personagens");
+      if (act === "new") setRadial({ x: m.x, y: m.y, at: t.at });
+      else if (act === "picker") setPicker("personagens");
       else if (act === "byDate") byDate();
       else if (act === "fit") fit();
       return;
@@ -1363,6 +1461,20 @@ export function PlotView({ session }: { session: Session }) {
                 title="Arraste até outro cartão para ligar (ou até o vazio para criar um novo)"
                 onPointerDown={(e) => onHandleDown(e, c)}
               />
+              <button
+                type="button"
+                className="plot-plus"
+                title="Novo cartão ligado a este (Tab)"
+                aria-label="Novo cartão ligado a este"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelected([c.id]);
+                  addChildOf(c.id);
+                }}
+              >
+                <Icon name="plus" size={12} />
+              </button>
             </div>
           );
         })}
@@ -1528,6 +1640,21 @@ export function PlotView({ session }: { session: Session }) {
         }}
       />
 
+      {radial && (
+        <RadialTypes
+          x={radial.x}
+          y={radial.y}
+          onClose={() => setRadial(null)}
+          onPick={(type) => {
+            setRadial(null);
+            const card = newCard(
+              { x: radial.at.x - CARD_W / 2, y: radial.at.y - 30 },
+              { type: type === "livre" ? undefined : type, color: TYPE_COLOR[type] },
+            );
+            if (card) setEditing(card.id);
+          }}
+        />
+      )}
       {picker && (
         <div
           className="plot-picker"
