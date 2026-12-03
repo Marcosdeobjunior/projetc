@@ -5,7 +5,13 @@
  * (testes, CSP), assa aqui mesmo, em pedaços, com o mesmo resultado.
  */
 import type { Derived, WorldMap } from "./worldgen";
-import { bakePixels, setBakeTexture, type BaseRegion, type MapMode } from "./worldRender";
+import {
+  bakePixels,
+  setBakeTexture,
+  type BaseRegion,
+  type MapMode,
+  type PolarSpec,
+} from "./worldRender";
 import BakeWorker from "./bake.worker?worker&inline";
 
 /** Tudo de que o fundo depende (o mesmo objeto = a mesma versão). */
@@ -23,6 +29,7 @@ interface Task {
   group: Group;
   res: number;
   region: BaseRegion;
+  polar?: PolarSpec;
   /** Linha (em pixels) onde a faixa entra no resultado. */
   y0: number;
   high: boolean;
@@ -116,7 +123,16 @@ function pump() {
         if (t && !t.group.cancelled) {
           const i = t.group.input;
           setBakeTexture(i.texture);
-          const { data, W, H } = bakePixels(i.map, i.d, i.mode, i.states, t.res, i.faith, t.region);
+          const { data, W, H } = bakePixels(
+            i.map,
+            i.d,
+            i.mode,
+            i.states,
+            t.res,
+            i.faith,
+            t.region,
+            t.polar,
+          );
           paste(t, data, W, H);
         }
         pump();
@@ -141,7 +157,14 @@ function pump() {
       };
       slot.worker.postMessage({ type: "input", key, input });
     }
-    slot.worker.postMessage({ type: "job", id: ++seq, key, res: t.res, region: t.region });
+    slot.worker.postMessage({
+      type: "job",
+      id: ++seq,
+      key,
+      res: t.res,
+      region: t.region,
+      polar: t.polar,
+    });
   }
 }
 
@@ -163,6 +186,36 @@ export function bakeAsync(
 ): BakeJob {
   const W = Math.max(1, Math.ceil(region.w * res - 1e-6));
   const H = Math.max(1, Math.ceil(region.h * res - 1e-6));
+  return enqueue(input, W, H, high, (y0, bh) => ({
+    res,
+    region: { x: region.x, y: region.y + y0 / res, w: region.w, h: bh / res },
+  }));
+}
+
+/**
+ * Disco em volta de um polo (`PolarSpec` sem a faixa), `n × n` pixels; `res`
+ * é a resolução no centro (pixels por grau), para a textura fina.
+ */
+export function bakePolarAsync(
+  input: BakeInput,
+  polar: { pole: 1 | -1; rad: number; n: number },
+  high = false,
+): BakeJob {
+  const res = polar.n / 2 / ((polar.rad * 180) / Math.PI);
+  return enqueue(input, polar.n, polar.n, high, (y0, bh) => ({
+    res,
+    region: { x: 0, y: 0, w: 1, h: 1 },
+    polar: { ...polar, row0: y0, rows: bh },
+  }));
+}
+
+function enqueue(
+  input: BakeInput,
+  W: number,
+  H: number,
+  high: boolean,
+  band: (y0: number, rows: number) => { res: number; region: BaseRegion; polar?: PolarSpec },
+): BakeJob {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -171,21 +224,15 @@ export function bakeAsync(
   const group: Group = { input, canvas, left: 0, cancelled: false, done };
   // Faixas de ~400 mil pixels (várias por worker, para dividir bem o trabalho).
   const n = Math.max(1, (getSlots()?.length ?? 1) * 2);
-  const band = Math.max(1, Math.min(Math.ceil(H / n), Math.ceil(4e5 / W)));
+  const rows = Math.max(1, Math.min(Math.ceil(H / n), Math.ceil(4e5 / W)));
   const tasks: Task[] = [];
-  for (let y0 = 0; y0 < H; y0 += band) {
-    const bh = Math.min(band, H - y0);
-    tasks.push({
-      group,
-      res,
-      y0,
-      high,
-      region: { x: region.x, y: region.y + y0 / res, w: region.w, h: bh / res },
-    });
+  for (let y0 = 0; y0 < H; y0 += rows) {
+    const bh = Math.min(rows, H - y0);
+    tasks.push({ group, y0, high, ...band(y0, bh) });
   }
   group.left = tasks.length;
   if (high) {
-    // Na frente dos outros de prioridade alta já na fila, não: depois deles.
+    // Na frente dos trabalhos comuns, depois dos de prioridade alta já na fila.
     let at = 0;
     while (at < queue.length && queue[at]!.high) at++;
     queue.splice(at, 0, ...tasks);

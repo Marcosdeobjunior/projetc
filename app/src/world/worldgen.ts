@@ -244,6 +244,15 @@ export interface WorldMap {
    * lagos, províncias e religiões, que o mapa gera e recalcula).
    */
   names?: Record<string, string>;
+  /** Vistas salvas pelo autor: estilo do mapa e camadas ligadas, com um nome. */
+  views?: WorldView[];
+}
+
+/** Vista salva do mapa (o estilo é um `MapMode`; camadas pela chave). */
+export interface WorldView {
+  name: string;
+  mode: string;
+  layers: Record<string, boolean>;
 }
 
 /** Nome como o autor quer (o gerado, se ele não trocou). */
@@ -2140,6 +2149,7 @@ export function serializeWorld(map: WorldMap): string {
         ...(map.markers?.length ? { markers: map.markers } : {}),
         ...(map.hiddenMarkers?.length ? { hiddenMarkers: map.hiddenMarkers } : {}),
         ...(map.names && Object.keys(map.names).length ? { names: map.names } : {}),
+        ...(map.views?.length ? { views: map.views } : {}),
       },
       null,
       1,
@@ -2305,6 +2315,18 @@ export function parseWorld(raw: string): WorldMap | null {
         const name = str(v, 120).trim();
         if (k.length <= 120 && name) names[k] = name;
       }
+    const views: WorldView[] = [];
+    if (Array.isArray(d.views))
+      for (const v of (d.views as Record<string, unknown>[]).slice(0, 30)) {
+        if (!v || typeof v !== "object") continue;
+        const name = str(v.name, 60).trim();
+        const mode = str(v.mode, 30);
+        const layers: Record<string, boolean> = {};
+        if (v.layers && typeof v.layers === "object" && !Array.isArray(v.layers))
+          for (const [k, on] of Object.entries(v.layers as Record<string, unknown>).slice(0, 30))
+            if (k.length <= 30 && typeof on === "boolean") layers[k] = on;
+        if (name && mode) views.push({ name, mode, layers });
+      }
     return {
       name: str(d.name, 80) || "Mundo",
       options,
@@ -2317,6 +2339,7 @@ export function parseWorld(raw: string): WorldMap | null {
       ...(markers.length ? { markers } : {}),
       ...(hiddenMarkers.length ? { hiddenMarkers } : {}),
       ...(Object.keys(names).length ? { names } : {}),
+      ...(views.length ? { views } : {}),
     };
   } catch {
     return null;

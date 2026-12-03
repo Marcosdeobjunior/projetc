@@ -149,3 +149,19 @@ describe("pincel no globo (esfera)", () => {
     expect(out[3 * COLS + 220]).toBe(h[3 * COLS + 220]);
   });
 });
+
+describe("borda do pincel", () => {
+  it("borda dura sobe mais perto da borda do que a suave", () => {
+    const h = new Uint8Array(COLS * ROWS).fill(SEA + 20);
+    const soft = paintTerrain(h, 100, 90, 10, "elevar", 2, undefined, false, 0);
+    const hard = paintTerrain(h, 100, 90, 10, "elevar", 2, undefined, false, 1);
+    const at = (a: Uint8Array, x: number) => a[90 * COLS + x]! - (SEA + 20);
+    // No centro, os dois sobem o mesmo.
+    expect(at(hard, 100)).toBe(at(soft, 100));
+    // A 70% do raio, a dura ainda está com força cheia; a suave já caiu.
+    expect(at(hard, 107)).toBe(at(hard, 100));
+    expect(at(soft, 107)).toBeLessThan(at(hard, 107));
+    // Fora do raio, nada muda.
+    expect(at(hard, 111)).toBe(0);
+  });
+});

@@ -1382,7 +1382,9 @@ inventados) e **estradas** entre elas.
   (Plano, Globo, Polos) no alto, tela cheia e **Painel** no canto direito, zoom e escala embaixo
   à direita, e o que está sob o mouse embaixo à esquerda. O painel tem as abas Mundo, Rotas,
   Lugares e Legendas; em Mundo, os estilos vêm em **Natureza** e **Sociedade** e as camadas são
-  interruptores. Em telas estreitas, o painel abre como uma folha por cima do mapa.
+  interruptores. Em **Vistas salvas**, dê um nome e clique em **Salvar vista** para guardar o
+  estilo e as camadas de agora; um clique no nome volta a eles (× apaga). As vistas ficam no
+  mapa e vão junto no sync. Em telas estreitas, o painel abre como uma folha por cima do mapa.
 - **Plano, Globo, Polos ou Atlas:** o botão no alto do mapa alterna entre o mapa plano, o **globo**, o **Atlas** (veja abaixo) e os **Polos** (os dois polos vistos de cima, do polo até 30°, sem a deformação do plano, com paralelos, meridianos e o círculo polar; passe o mouse para ver a coordenada e clique para ir ao ponto no mapa plano). O globo é desenhado
   na placa de vídeo (gira sem atraso). Arraste para girar, a roda do mouse (ou **+**/**−**)
   aproxima e **⟳** faz o planeta girar sozinho; nomes de reinos e cidades aparecem no lado
@@ -1395,7 +1397,12 @@ inventados) e **estradas** entre elas.
   perto), as formações e os lagos. **Ir até…** procura cidade, reino, formação, lago ou marcador e
   gira o globo até lá; clique duplo aproxima no ponto; **⤓** exporta a imagem do globo. Dá para
   **editar no globo**: com Terreno, Cidade ou Marcador ativos, clique e arraste para usar a
-  ferramenta (Shift + arrastar ou o botão direito giram o planeta).
+  ferramenta (Shift + arrastar ou o botão direito giram o planeta). Embaixo há uma **escala** em
+  km que acompanha o zoom. Os nomes dos reinos seguem o território em arco, os dos rios correm ao
+  longo do curso, e formações e lagos aparecem conforme a importância (os maiores de longe, os
+  menores ao aproximar). Perto dos polos, o globo usa uma imagem própria do polo, nítida e sem
+  esticar. Na tela de toque, **dois dedos** aproximam (pinça) e giram o globo, sem pintar sem
+  querer.
 - **Navegar:** roda do mouse aproxima suavemente (no ponto do mouse), arrastar move e, ao soltar
   com velocidade, o mapa continua deslizando; na tela de toque, **pinça** com dois dedos aproxima.
   **+**, **−** e o botão de mapa inteiro ficam no canto (com animação). Embaixo à esquerda aparece
@@ -1530,8 +1537,13 @@ inventados) e **estradas** entre elas.
 - **Detalhes:** o tamanho do marcador da cidade acompanha a população, portos ganham uma âncora,
   e os nomes desviam uns dos outros (e dos nomes dos reinos). No canto há uma **escala** em km
   (cada célula vale 1°, cerca de 111 km no equador) e a **rosa dos ventos**. Com Elevar/Rebaixar/Suavizar, um
-  círculo mostra o tamanho do pincel; enquanto pinta, o relevo e a costa mudam na hora, e rios,
+  círculo mostra o tamanho do pincel (o círculo de dentro é a parte de força total); o controle
+  **Borda** vai de suave a dura, e ao passar o mouse aparece a altura antes e depois
+  ("Pincel: −844 m → −188 m"); enquanto pinta, o relevo e a costa mudam na hora, e rios,
   biomas e fronteiras se refazem ao soltar. **Esc** cancela o "Pôr no mapa", fecha a janela da
   cidade ou volta à ferramenta Mover.
 
-O mapa fica em `.talia/mapa-mundi.json` e vai junto no sync.
+O mapa fica em `.talia/mapa-mundi.json` e vai junto no sync. A imagem nítida já pronta de cada
+estilo fica guardada em `.talia/cache/` (só neste computador), então reabrir o mapa não espera
+assar de novo. O **Desfazer** do mapa (↶ ↷, Ctrl+Z, Ctrl+Shift+Z ou Ctrl+Y) cobre pintura,
+cidades, reinos, povos, nomes trocados (inclusive o nome da ficha ligada) e vistas salvas.

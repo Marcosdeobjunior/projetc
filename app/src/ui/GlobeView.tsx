@@ -9,8 +9,9 @@ import {
   type WheelEvent,
 } from "react";
 import { COLS, ROWS, SEA } from "../world/worldgen";
-import { PX_HI } from "../world/worldRender";
+import { polarCell, PX_HI } from "../world/worldRender";
 import { drawWorld } from "./worldDraw";
+import { textOnPath } from "./mapText";
 import { GlobeCpu, type GlobeProps } from "./GlobeCpu";
 import { drawMarkerGlyph } from "./mapIcons";
 import { MARKER_TYPES } from "../world/society";
@@ -63,6 +64,12 @@ uniform sampler2D tex;
 uniform sampler2D dtex;
 uniform vec4 drect;
 uniform float don;
+// Disco em volta de um polo (projeção azimutal): o zoom de perto sobre o polo,
+// onde o retângulo em longitude e latitude teria de cobrir todas as longitudes.
+uniform sampler2D ptex;
+uniform float pon;
+uniform float ppole;
+uniform float prad;
 // Relevo e luzes: r = altura, g = terra, b = luzes das cidades.
 uniform sampler2D htex;
 uniform vec2 size;     // pixels do canvas
@@ -135,6 +142,13 @@ void main() {
     float dv = uv.y - drect.y;
     if (du < drect.z && dv >= 0.0 && dv <= drect.w)
       t = texture2D(dtex, vec2(du / drect.z, dv / drect.w)).rgb;
+  }
+  if (pon > 0.5) {
+    float pr = (PI * 0.5 - ppole * lat) / prad;
+    if (pr < 0.98) {
+      vec3 tp = texture2D(ptex, 0.5 + 0.5 * pr * vec2(cos(lon), sin(lon))).rgb;
+      t = mix(tp, t, smoothstep(0.9, 0.98, pr));
+    }
   }
   vec4 hm = texture2D(htex, uv);
   float land = hm.g;
@@ -219,6 +233,7 @@ function makeGl(canvas: HTMLCanvasElement) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return tex;
     };
+    makeTex(3);
     makeTex(2);
     makeTex(1);
     // Planeta: a textura comum e a nítida (zoom de perto) se revezam na unidade 0.
@@ -229,6 +244,8 @@ function makeGl(canvas: HTMLCanvasElement) {
     gl.uniform1i(u("tex"), 0);
     gl.uniform1i(u("dtex"), 1);
     gl.uniform1i(u("htex"), 2);
+    gl.uniform1i(u("ptex"), 3);
+    gl.uniform1f(u("pon"), 0);
     gl.uniform1f(u("don"), 0);
     return {
       gl,
@@ -242,6 +259,9 @@ function makeGl(canvas: HTMLCanvasElement) {
       lat0: u("lat0"),
       drect: u("drect"),
       don: u("don"),
+      pon: u("pon"),
+      ppole: u("ppole"),
+      prad: u("prad"),
       night: u("night"),
       sun: u("sun"),
       clouds: u("clouds"),
@@ -307,6 +327,8 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     lat: number;
     moved: boolean;
     edit: boolean;
+    /** A edição já começou (no toque, ela espera um instante). */
+    started?: boolean;
   } | null>(null);
   const frame = useRef(0);
   const cursor = useRef<{ x: number; y: number } | null>(null);
@@ -552,6 +574,30 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       scheduleDetail();
     }
     drawOverlay(o.getContext("2d")!, dpr, w, h);
+    drawScale(Math.min(w, h) * rot.current.zoom);
+  };
+
+  /**
+   * Escala no centro do globo: o planeta tem raio `COLS × km por célula / 2π`,
+   * e de frente um pixel da tela vale `raio / R` km.
+   */
+  const scaleEl = useRef<HTMLDivElement>(null);
+  const lastScale = useRef("");
+  const drawScale = (R: number) => {
+    const el = scaleEl.current;
+    const km = props.current.kmCell;
+    if (!el || !km || R <= 0) return;
+    const kmPx = (COLS * km) / (2 * Math.PI) / R;
+    const max = 120 * kmPx;
+    const p10 = 10 ** Math.floor(Math.log10(max));
+    const nice = [5, 2, 1].map((k) => k * p10).find((v) => v <= max) ?? p10;
+    const px = nice / kmPx;
+    const label = `${nice.toLocaleString("pt-BR")} km`;
+    const key = `${label}:${px.toFixed(1)}`;
+    if (key === lastScale.current) return;
+    lastScale.current = key;
+    (el.firstElementChild as HTMLElement).style.width = `${px}px`;
+    (el.lastElementChild as HTMLElement).textContent = label;
   };
 
   /** Camada 2D: linhas de referência, nomes, ícones, cidades e o pincel. */
@@ -566,6 +612,20 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     const hits: LabelHit[] = [];
     const free = (x: number, y: number, bw: number, bh: number) =>
       !placed.some(([a, b, c, d]) => x < c && x + bw > a && y < d && y + bh > b);
+    /** Linha em células → na tela (null se algum ponto está atrás ou na borda). */
+    const onScreen = (pts: readonly (readonly [number, number])[], minDepth = 0.3) => {
+      const out: [number, number][] = [];
+      let depth = 1;
+      for (const [x, y] of pts) {
+        const s = project(...toLonLat(x, y));
+        if (!s || s.depth < minDepth) return null;
+        depth = Math.min(depth, s.depth);
+        out.push([s.x, s.y]);
+      }
+      return { pts: out, depth };
+    };
+    /** Pixels de tela por grau, no centro (o "zoom" comparável ao do mapa plano). */
+    const ppd = Math.min(w, h) * zoom * DEG;
     // Latitude e longitude (a cada 30°).
     const line = (pts: [number, number][], dash: number[] = []) => {
       ctx.setLineDash(dash);
@@ -640,6 +700,20 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         if (!pt || pt.depth < 0.25) return;
         ctx.globalAlpha = Math.min(1, (pt.depth - 0.25) * 3);
         const fs = Math.round(11 + Math.sqrt(l.area) * 0.12 * zoom * 2);
+        // Curvo ao longo do território (acompanhando a esfera), quando couber.
+        const path = l.path ? onScreen(l.path, 0.25) : null;
+        if (
+          path &&
+          textOnPath(ctx, s.name.toUpperCase(), path.pts, {
+            font: `600 ${fs}px Georgia, serif`,
+            fill: "#f4ecdc",
+            halo: "rgba(8,12,20,0.72)",
+            spacing: fs * 0.45,
+            free: () => true,
+            placed,
+          })
+        )
+          return;
         ctx.font = `600 ${fs}px Georgia, serif`;
         const text = s.name.toUpperCase().split("").join(" ");
         const tw = ctx.measureText(text).width;
@@ -718,49 +792,170 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       ctx.globalAlpha = 1;
     }
     if (q.layers.rotulos) {
-      // Lagos e formações (cordilheiras, desertos, golfos…), conforme o zoom.
-      type Lbl = { name: string; x: number; y: number; size: number; water: boolean; big: boolean };
+      // Lagos e formações (cordilheiras, desertos, golfos…), por importância:
+      // como no mapa plano, os detalhes do litoral só bem de perto, ilhas e
+      // penínsulas a meia distância, serras, desertos e golfos sempre que couberem.
+      type Lbl = {
+        name: string;
+        x: number;
+        y: number;
+        size: number;
+        water: boolean;
+        big: boolean;
+        rank: number;
+        angle: number;
+      };
       const labels: Lbl[] = [];
       if (q.layers.rios)
         for (const l of q.vectors.lakeLabels)
-          labels.push({ name: l.name, x: l.x, y: l.y, size: l.area, water: true, big: false });
+          labels.push({
+            name: l.name,
+            x: l.x,
+            y: l.y,
+            size: l.area,
+            water: true,
+            big: false,
+            rank: 1,
+            angle: 0,
+          });
       if (q.layers.geografia !== false)
-        for (const ft of q.features ?? [])
+        for (const ft of q.features ?? []) {
+          const k = ft.kind;
+          const small =
+            k === "cabo" ||
+            k === "falesia" ||
+            k === "istmo" ||
+            k === "delta" ||
+            k === "estreito" ||
+            k === "baia" ||
+            k === "fiorde";
+          const medium = k === "peninsula" || k === "ilha" || k === "planalto";
+          if (small ? ppd < 8 : medium ? ppd < 4.5 : false) continue;
           labels.push({
             name: ft.name,
             x: ft.x,
             y: ft.y,
             size: ft.size,
-            water: FEATURE_KINDS[ft.kind].water,
-            big: ft.kind === "cordilheira" || ft.kind === "deserto" || ft.kind === "golfo",
+            water: FEATURE_KINDS[k].water,
+            big: k === "cordilheira" || k === "deserto" || k === "golfo" || k === "planalto",
+            rank: small ? 0 : medium ? 1 : 2,
+            angle: ft.angle,
           });
+        }
       // Os que já apareciam no quadro anterior vêm primeiro: ao girar, um nome
-      // não some porque outro passou a disputar o lugar (e volta no quadro seguinte).
+      // não some porque outro passou a disputar o lugar (e volta no quadro
+      // seguinte); depois, os mais importantes e os maiores.
       const prev = shownLabels.current;
-      labels.sort((a, b) => +prev.has(b.name) - +prev.has(a.name) || b.size - a.size);
+      labels.sort(
+        (a, b) => +prev.has(b.name) - +prev.has(a.name) || b.rank - a.rank || b.size - a.size,
+      );
       ctx.textAlign = "center";
       for (const l of labels) {
         // Tamanho na tela (aprox.): raiz da área × pixels por grau.
-        const span = Math.sqrt(l.size) * Math.min(w, h) * zoom * DEG;
-        if (span < (l.big ? 34 : 46)) continue;
+        const span = Math.sqrt(l.size) * ppd;
+        if (span < (l.big ? 34 : l.rank === 0 ? 14 : 46)) continue;
         const pt = project(...toLonLat(l.x, l.y));
         if (!pt || pt.depth < 0.35) continue;
         const fs = l.big ? Math.max(10, Math.min(16, span * 0.1)) : 10.5;
-        ctx.font = `italic ${l.big ? 600 : 500} ${fs}px Georgia, serif`;
+        const font = `italic ${l.big ? 600 : 500} ${fs}px Georgia, serif`;
         const text = l.big ? l.name.toUpperCase() : l.name;
+        const fill = l.water ? "#bfe0ff" : "#f1e3c8";
+        ctx.globalAlpha = Math.min(1, (pt.depth - 0.35) * 3);
+        // Cordilheiras (e o que tem direção): o nome segue a forma e a curva da
+        // esfera, ao longo de um arco pelo centro.
+        if (l.angle) {
+          ctx.font = font;
+          const len = (ctx.measureText(text).width * 0.75 + fs) / ppd;
+          const pts: [number, number][] = [];
+          for (let i = -12; i <= 12; i++) {
+            const t = (i / 12) * len;
+            pts.push([l.x + Math.cos(l.angle) * t, l.y + Math.sin(l.angle) * t]);
+          }
+          const path = onScreen(pts, 0.35);
+          const n = placed.length;
+          if (
+            path &&
+            textOnPath(ctx, text, path.pts, {
+              font,
+              fill,
+              halo: "rgba(8,12,20,0.72)",
+              spacing: l.big ? fs * 0.18 : 0,
+              smooth: 1,
+              maxTurn: 0.9,
+              free,
+              placed,
+            })
+          ) {
+            const [x0, y0, x1, y1] = placed[n]!;
+            shown.add(l.name);
+            hits.push({
+              name: l.name,
+              x: l.x,
+              y: l.y,
+              sx: (x0 + x1) / 2,
+              sy: (y0 + y1) / 2,
+              w: x1 - x0,
+              h: y1 - y0,
+            });
+            ctx.globalAlpha = 1;
+            continue;
+          }
+        }
+        ctx.font = font;
         const tw = ctx.measureText(text).width;
-        if (!free(pt.x - tw / 2, pt.y - fs / 2, tw, fs)) continue;
+        if (!free(pt.x - tw / 2, pt.y - fs / 2, tw, fs)) {
+          ctx.globalAlpha = 1;
+          continue;
+        }
         placed.push([pt.x - tw / 2, pt.y - fs / 2, pt.x + tw / 2, pt.y + fs / 2]);
         shown.add(l.name);
         hits.push({ name: l.name, x: l.x, y: l.y, sx: pt.x, sy: pt.y, w: tw, h: fs });
-        ctx.globalAlpha = Math.min(1, (pt.depth - 0.35) * 3);
         ctx.lineWidth = 3;
         ctx.strokeStyle = "rgba(8,12,20,0.72)";
         ctx.strokeText(text, pt.x, pt.y);
-        ctx.fillStyle = l.water ? "#bfe0ff" : "#f1e3c8";
+        ctx.fillStyle = fill;
         ctx.fillText(text, pt.x, pt.y);
         ctx.globalAlpha = 1;
       }
+      // Rios principais: o nome ao longo do curso (o trecho do meio que se vê).
+      if (q.layers.rios && q.riverNames && ppd > 3.2)
+        for (const [k, name] of q.riverNames) {
+          const r = q.vectors.rivers[k];
+          if (!r || r.points.length < 8) continue;
+          const a = Math.floor(r.points.length * 0.08);
+          const b = Math.ceil(r.points.length * 0.95);
+          const path = onScreen(r.points.slice(a, b), 0.4);
+          if (!path) continue;
+          ctx.globalAlpha = Math.min(1, (path.depth - 0.4) * 3);
+          const n = placed.length;
+          if (
+            textOnPath(ctx, name, path.pts, {
+              font: `italic 600 ${ppd > 9 ? 11.5 : 10}px Georgia, serif`,
+              fill: "#cfe6ff",
+              halo: "rgba(8,20,32,0.75)",
+              spacing: 0.6,
+              offset: -6,
+              smooth: 10,
+              maxTurn: 0.8,
+              free,
+              placed,
+            })
+          ) {
+            const [x0, y0, x1, y1] = placed[n]!;
+            shown.add(name);
+            const mid = r.points[Math.floor((a + b) / 2)]!;
+            hits.push({
+              name,
+              x: mid[0],
+              y: mid[1],
+              sx: (x0 + x1) / 2,
+              sy: (y0 + y1) / 2,
+              w: x1 - x0,
+              h: y1 - y0,
+            });
+          }
+          ctx.globalAlpha = 1;
+        }
     }
     shownLabels.current = shown;
     labelHits.current = hits;
@@ -770,30 +965,39 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       const cell = unproject(cur.x, cur.y);
       if (cell) {
         const [lon, lat] = toLonLat(cell[0], cell[1]);
-        ctx.beginPath();
-        let first = true;
-        // Círculo geodésico (o mesmo que a pincelada pinta, também sobre os polos).
-        const rr = q.brush * DEG;
-        for (let k = 0; k <= 64; k++) {
-          const a = (k / 64) * Math.PI * 2;
-          const pl = Math.asin(
-            Math.sin(lat) * Math.cos(rr) + Math.cos(lat) * Math.sin(rr) * Math.cos(a),
-          );
-          const pn =
-            lon +
-            Math.atan2(
-              Math.sin(a) * Math.sin(rr) * Math.cos(lat),
-              Math.cos(rr) - Math.sin(lat) * Math.sin(pl),
+        // Círculo geodésico (o mesmo que a pincelada pinta, também sobre os polos);
+        // com a borda dura, um anel de dentro marca a parte de força cheia.
+        const ring = (rr: number) => {
+          ctx.beginPath();
+          let first = true;
+          for (let k = 0; k <= 64; k++) {
+            const a = (k / 64) * Math.PI * 2;
+            const pl = Math.asin(
+              Math.sin(lat) * Math.cos(rr) + Math.cos(lat) * Math.sin(rr) * Math.cos(a),
             );
-          const s = project(pn, pl);
-          if (!s) continue;
-          if (first) ctx.moveTo(s.x, s.y);
-          else ctx.lineTo(s.x, s.y);
-          first = false;
-        }
+            const pn =
+              lon +
+              Math.atan2(
+                Math.sin(a) * Math.sin(rr) * Math.cos(lat),
+                Math.cos(rr) - Math.sin(lat) * Math.sin(pl),
+              );
+            const s = project(pn, pl);
+            if (!s) continue;
+            if (first) ctx.moveTo(s.x, s.y);
+            else ctx.lineTo(s.x, s.y);
+            first = false;
+          }
+        };
+        ring(q.brush * DEG);
         ctx.strokeStyle = "rgba(255,255,255,0.9)";
         ctx.lineWidth = 1.5;
         ctx.stroke();
+        if (q.brushCore && q.brushCore > 0.05) {
+          ring(q.brush * q.brushCore * DEG);
+          ctx.strokeStyle = "rgba(255,255,255,0.45)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
       }
     }
   };
@@ -815,6 +1019,104 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     window.clearTimeout(detailTimer.current);
     detailTimer.current = window.setTimeout(buildDetail, 90);
   };
+  const polarDetail = useRef<{ pole: 1 | -1; far: number; res: number } | null>(null);
+  /**
+   * Zoom de perto sobre um polo: assa um disco em volta do polo (projeção
+   * azimutal, nos workers) e põe por cima, reprojetadas, as linhas (costa, rios,
+   * fronteiras) desenhadas em longitude e latitude só na calota.
+   */
+  const buildPolar = (want: number, pole: 1 | -1, farDeg: number) => {
+    const g = glRef.current;
+    const q = props.current;
+    if (!g || !q.bakePolar) return;
+    const pd = polarDetail.current;
+    if (pd && pd.pole === pole && pd.far >= farDeg && pd.res >= want * 0.8) return;
+    detailJob.current?.cancel();
+    // Raio do disco com folga (arrastar um pouco não sai dele).
+    const far = Math.min(40, farDeg * 1.3 + 0.5);
+    const rad = far * DEG;
+    const n = Math.min(2048, maxTexture || 2048, Math.ceil(2 * far * want));
+    const res = n / 2 / far;
+    let cancelled = false;
+    const job = q.bakePolar({ pole, rad, n });
+    detailJob.current = {
+      cancel() {
+        cancelled = true;
+        job.cancel();
+      },
+    };
+    void job.promise.then((raw) => {
+      if (!raw || cancelled) return;
+      // Linhas da calota em longitude e latitude (fundo transparente)…
+      const capRows = Math.min(ROWS, Math.ceil(far) + 2);
+      const vr = Math.max(4, Math.min(res, 45, Math.sqrt(8e6 / (COLS * capRows))));
+      const y0 = pole === 1 ? 0 : ROWS - capRows;
+      const lines = document.createElement("canvas");
+      lines.width = Math.round(COLS * vr);
+      lines.height = Math.round(capRows * vr);
+      const cur = props.current;
+      const lctx = lines.getContext("2d", { willReadFrequently: true })!;
+      drawWorld(lctx, {
+        map: cur.map,
+        derived: cur.derived,
+        base: cur.base,
+        linesOnly: true,
+        vectors: cur.vectors,
+        view: { s: vr, x: 0, y: -y0 * vr },
+        size: { w: lines.width, h: lines.height },
+        layers: { ...cur.layers, cidades: false, rotulos: false, marcadores: false, grade: false },
+        capitals: cur.capitals,
+        meta: cur.meta,
+        style: cur.style,
+      });
+      const L = lctx.getImageData(0, 0, lines.width, lines.height).data;
+      const LW = lines.width;
+      const LH = lines.height;
+      const rctx = raw.getContext("2d")!;
+      const img = rctx.getImageData(0, 0, n, n);
+      const P = img.data;
+      const cell = polarCell({ pole, rad, n });
+      // …reprojetadas sobre o disco, em fatias (sem travar a tela).
+      let row = 0;
+      const slice = () => {
+        if (cancelled) return;
+        const until = performance.now() + 12;
+        for (; row < n && performance.now() < until; row++)
+          for (let i = 0; i < n; i++) {
+            const [cx, cy] = cell(i, row);
+            const lx = Math.floor(cx * vr);
+            const ly = Math.floor((cy - y0) * vr);
+            if (lx < 0 || lx >= LW || ly < 0 || ly >= LH) continue;
+            const k = (ly * LW + lx) * 4;
+            const a = L[k + 3]! / 255;
+            if (a === 0) continue;
+            const o = (row * n + i) * 4;
+            // (canvas guarda cor pré-multiplicada desfeita: mistura direto)
+            P[o] = P[o]! * (1 - a) + L[k]! * a;
+            P[o + 1] = P[o + 1]! * (1 - a) + L[k + 1]! * a;
+            P[o + 2] = P[o + 2]! * (1 - a) + L[k + 2]! * a;
+          }
+        if (row < n) {
+          window.setTimeout(slice, 0);
+          return;
+        }
+        const gg = glRef.current;
+        if (!gg) return;
+        rctx.putImageData(img, 0, 0);
+        gg.gl.activeTexture(gg.gl.TEXTURE3);
+        gg.gl.texImage2D(gg.gl.TEXTURE_2D, 0, gg.gl.RGBA, gg.gl.RGBA, gg.gl.UNSIGNED_BYTE, raw);
+        gg.gl.activeTexture(gg.gl.TEXTURE0);
+        gg.gl.uniform1f(gg.ppole, pole);
+        gg.gl.uniform1f(gg.prad, rad);
+        gg.gl.uniform1f(gg.pon, 1);
+        gg.gl.uniform1f(gg.don, 0);
+        detail.current = null;
+        polarDetail.current = { pole, far: far / 1.3, res };
+        request();
+      };
+      slice();
+    });
+  };
   const buildDetail = () => {
     const g = glRef.current;
     const q = props.current;
@@ -826,9 +1128,11 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     const R = Math.min(w, h) * rot.current.zoom;
     const want = R * dpr * DEG; // pixels de tela por célula, no centro
     if (want <= (g.hiReady ? PX_HI : TEX) * 1.15) {
-      if (detail.current) {
+      if (detail.current || polarDetail.current) {
         g.gl.uniform1f(g.don, 0);
+        g.gl.uniform1f(g.pon, 0);
         detail.current = null;
+        polarDetail.current = null;
         request();
       }
       return;
@@ -841,10 +1145,14 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     let y0 = Infinity;
     let y1 = -Infinity;
     const N = 12;
+    let farN = 0; // maior distância ao polo norte (e ao sul) entre os pontos vistos, em graus
+    let farS = 0;
     for (let i = 0; i <= N; i++)
       for (let j = 0; j <= N; j++) {
         const pt = unproject((w * i) / N, (h * j) / N);
         if (!pt) continue;
+        farN = Math.max(farN, (pt[1] / ROWS) * 180);
+        farS = Math.max(farS, 180 - (pt[1] / ROWS) * 180);
         let dx = pt[0] - center[0];
         dx -= Math.round(dx / COLS) * COLS;
         x0 = Math.min(x0, center[0] + dx);
@@ -860,6 +1168,12 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     // inteira (antes parava em 95% e deixava uma cunha borrada saindo do polo).
     const span = x1 - x0 + mx * 2;
     const full = span > COLS * 0.8;
+    // Sobre um polo, de perto: imagem própria, em volta do polo.
+    // (também perto dele: lá o retângulo fica largo demais em longitude)
+    if (q.bakePolar && Math.min(farN, farS) < 30 && (full || span > COLS * 0.25)) {
+      buildPolar(want, farN < farS ? 1 : -1, Math.min(farN, farS));
+      return;
+    }
     const region = {
       x: full ? 0 : x0 - mx,
       y: Math.max(0, y0 - my),
@@ -868,7 +1182,13 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     };
     region.h = Math.min(ROWS, y1 + my) - region.y;
     let res = Math.min(112, Math.ceil(want));
-    while (res > TEX && region.w * region.h * res * res > 9e6) res--;
+    // (nem maior que a textura que a placa de vídeo aceita: recusada, sai preta)
+    const maxT = maxTexture || 4096;
+    while (
+      res > 1 &&
+      (region.w * region.h * res * res > 9e6 || region.w * res > maxT || region.h * res > maxT)
+    )
+      res--;
     const d = detail.current;
     if (
       d &&
@@ -911,6 +1231,8 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       const u = (((region.x / COLS) % 1) + 1) % 1;
       gg.gl.uniform4f(gg.drect, u, region.y / ROWS, region.w / COLS, region.h / ROWS);
       gg.gl.uniform1f(gg.don, 1);
+      gg.gl.uniform1f(gg.pon, 0);
+      polarDetail.current = null;
       detail.current = { ...region, res };
       request();
     };
@@ -999,7 +1321,9 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     // O trecho de perto era do mapa antigo: sai até ser refeito (por baixo, a
     // textura nítida do planeta inteiro já está atualizada).
     gl.uniform1f(g.don, 0);
+    gl.uniform1f(g.pon, 0);
     detail.current = null;
+    polarDetail.current = null;
     scheduleDetail();
     request();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1080,7 +1404,63 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     const r = overlay.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  /*
+   * Toque: dois dedos aproximam/afastam (pinça) e giram o planeta (arrastando o
+   * meio dos dedos), sem editar. Com uma ferramenta, o primeiro dedo só começa a
+   * editar depois de um instante (ou de andar um pouco); se o segundo dedo chega
+   * antes, nada foi pintado, e se chega depois, o traço é desfeito.
+   */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{
+    d0: number;
+    z0: number;
+    mx: number;
+    my: number;
+    lon: number;
+    lat: number;
+  } | null>(null);
+  const pendingEdit = useRef<{ e: PointerEvent; timer: number } | null>(null);
+  const twoFingers = () => {
+    const [a, b] = [...touches.current.values()];
+    return {
+      d: Math.hypot(a!.x - b!.x, a!.y - b!.y),
+      mx: (a!.x + b!.x) / 2,
+      my: (a!.y + b!.y) / 2,
+    };
+  };
+  const startEdit = (e: PointerEvent) => {
+    const pe = pendingEdit.current;
+    if (pe) window.clearTimeout(pe.timer);
+    pendingEdit.current = null;
+    const d = drag.current;
+    if (!d?.edit || d.started) return;
+    d.started = true;
+    const l = local(e);
+    const cell = unproject(l.x, l.y);
+    if (cell) p.onEdit?.("down", cell[0], cell[1], e);
+  };
   const onDown = (e: PointerEvent) => {
+    if (e.pointerType === "touch") {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size >= 2) {
+        const pe = pendingEdit.current;
+        if (pe) window.clearTimeout(pe.timer);
+        pendingEdit.current = null;
+        if (drag.current?.edit && drag.current.started) p.onEdit?.("cancel", 0, 0, e);
+        drag.current = null;
+        const t = twoFingers();
+        pinch.current = {
+          d0: Math.max(1, t.d),
+          z0: rot.current.zoom,
+          mx: t.mx,
+          my: t.my,
+          lon: rot.current.lon,
+          lat: rot.current.lat,
+        };
+        setSpin(false);
+        return;
+      }
+    }
     (e.target as Element).setPointerCapture(e.pointerId);
     // Com uma ferramenta de edição: o botão esquerdo edita; o direito, o do meio
     // ou Shift + arrastar giram o planeta.
@@ -1092,18 +1472,38 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       lat: rot.current.lat,
       moved: false,
       edit,
+      started: false,
     };
     setSpin(false);
-    if (edit) {
-      const l = local(e);
-      const cell = unproject(l.x, l.y);
-      if (cell) p.onEdit?.("down", cell[0], cell[1], e);
-    }
+    if (!edit) return;
+    if (e.pointerType === "touch")
+      pendingEdit.current = { e, timer: window.setTimeout(() => startEdit(e), 120) };
+    else startEdit(e);
   };
   const onMove = (e: PointerEvent) => {
+    if (touches.current.has(e.pointerId))
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pc = pinch.current;
+    if (pc) {
+      if (touches.current.size >= 2) {
+        const t = twoFingers();
+        const { R } = geom();
+        rot.current.zoom = Math.max(0.25, Math.min(6, (pc.z0 * t.d) / pc.d0));
+        rot.current.lon = pc.lon - (t.mx - pc.mx) / R;
+        rot.current.lat = Math.max(-85 * DEG, Math.min(85 * DEG, pc.lat + (t.my - pc.my) / R));
+        request();
+      }
+      return;
+    }
     const l = local(e);
     cursor.current = l;
     const d = drag.current;
+    // Dedo que andou antes do tempo: começa a editar já (do ponto em que tocou).
+    if (d?.edit && !d.started && pendingEdit.current) {
+      if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 6)
+        startEdit(pendingEdit.current.e);
+      else return;
+    }
     if (d && !d.edit) {
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
@@ -1131,6 +1531,16 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     p.onHover(cell?.[0] ?? null, cell?.[1] ?? null);
   };
   const onUp = (e: PointerEvent) => {
+    touches.current.delete(e.pointerId);
+    if (pinch.current) {
+      // Fim da pinça (quando sai o último dedo): nada de clique nem de edição.
+      if (touches.current.size === 0) pinch.current = null;
+      drag.current = null;
+      scheduleDetail();
+      return;
+    }
+    // Toque rápido com uma ferramenta: edita no ponto (uma pincelada).
+    if (pendingEdit.current) startEdit(pendingEdit.current.e);
     const d = drag.current;
     drag.current = null;
     scheduleDetail();
@@ -1208,6 +1618,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
+        onPointerCancel={onUp}
         onPointerLeave={() => {
           cursor.current = null;
           p.onHover(null, null);
@@ -1251,6 +1662,10 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
           direito) gira o planeta.
         </p>
       )}
+      <div className="globe-scale" ref={scaleEl} aria-label="Escala no centro do globo">
+        <span className="globe-scale-bar" />
+        <span className="globe-scale-label" />
+      </div>
       <div className="globe-tools">
         <button type="button" aria-label="Aproximar" onClick={() => zoom(1.25)}>
           +

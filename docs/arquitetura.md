@@ -493,7 +493,15 @@ direções e bustrofédon).
   duas texturas do planeta (`TEX` = 6 e `PX_HI`, se `MAX_TEXTURE_SIZE` deixar) e usa a nítida
   quando o zoom passa de 1,15 × `TEX` (a comum de longe, sem serrilhado); além de `PX_HI`, quando
   o giro para, assa o trecho visível (prop `bakeAsync`), desenha costa, rios e fronteiras nele com
-  `drawWorld` e sobe como terceira textura (`dtex`, retângulo `drect` em uv), só quando pronta.
+  `drawWorld` e sobe como terceira textura (`dtex`, retângulo `drect` em uv), só quando pronta
+  (a resolução respeita `MAX_TEXTURE_SIZE`). Perto dos polos (ou com o planeta todo à vista), assa
+  também um disco polar em projeção azimutal equidistante (`bakePolarAsync`, `polarCell` em
+  `worldRender.ts`), desenha costa e rios por cima (`drawWorld` com `linesOnly`) e sobe na unidade 3
+  (`ptex`), misturada com a textura comum perto do polo — sem o esticado do equirretangular.
+  Cache: `world/hiCache.ts` guarda o fundo nítido de cada estilo em `.talia/cache/` (WebP); a
+  chave (`bakeKey`) é um hash só do que aquele estilo desenha, e a pasta fica fora do sync. Depois
+  de pintar, só a área pintada (com margem de 6 células) é assada de novo e colada numa cópia do
+  fundo nítido (`partial`), em vez do planeta inteiro.
 - Mundo como a Terra (`template: "terra"`, o padrão, com 29% de terra): `earthLikePieces` sorteia
   continentes em cadeias de pedaços (círculos sobre a esfera) com a disposição da Terra (bloco
   largo no norte com penínsulas, um que cruza o equador, um par norte-sul, um no sul e
@@ -558,7 +566,8 @@ direções e bustrofédon).
   riqueza vêm do valor dos setores, do tamanho e das ligações. Estados: 55% cidades (pela
   população) + 45% campo (`cellPopulation` por bioma), vocação também relativa; PIB = cidades +
   campo. O estilo `economia` de `bakeBase` pinta a cor da vocação de cada estado.
-- Editar terreno (`world/terrain.ts`): `paintTerrain` aplica um pincel (terra, mar, montanha, neve,
+- Editar terreno (`world/terrain.ts`): `paintTerrain` aplica um pincel (com `hard`: miolo de força
+  total até `BRUSH_CORE × hard` do raio e queda suave depois) (terra, mar, montanha, neve,
   lago, elevar, rebaixar, suavizar, aplainar) às alturas, com queda suave e ruído fixo por
   célula; `settleOnLand` leva cidades e centros de povos que ficaram no mar para a terra mais
   perto (ou tira a cidade, e o estado dela). O resto (rios, lagos, biomas, fronteiras) vem do

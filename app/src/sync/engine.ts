@@ -13,6 +13,7 @@ import {
   NOTES_DIR,
   PROJECT_FILE,
   TRASH_DIR,
+  CACHE_DIR,
   slugify,
   ydocPath,
 } from "../vault/paths";
@@ -70,6 +71,7 @@ export function excluded(path: string): boolean {
     path === SYNC_FILE ||
     path === VERSION_INDEX ||
     path.startsWith(TRASH_DIR + "/") ||
+    path.startsWith(CACHE_DIR + "/") ||
     path.endsWith(".talia-tmp") ||
     /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(path)
   );

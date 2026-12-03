@@ -40,7 +40,8 @@ export interface GlobeProps {
   editTool?: string | null;
   brush?: number;
   /** Clique ou arraste com uma ferramenta de edição, num ponto do planeta (células). */
-  onEdit?(phase: "down" | "move" | "up", x: number, y: number, e: PointerEvent): void;
+  /** `cancel`: o traço começado foi desfeito (um segundo dedo virou pinça). */
+  onEdit?(phase: "down" | "move" | "up" | "cancel", x: number, y: number, e: PointerEvent): void;
   /** Imagem do globo pronta para salvar (PNG). */
   onExport?(png: Blob): void;
   /** Clique num ponto do planeta (em células) ou numa cidade. */
@@ -62,6 +63,17 @@ export interface GlobeProps {
     res: number,
     region: { x: number; y: number; w: number; h: number },
   ) => HTMLCanvasElement;
+  /** Nome dos rios principais (índice em `vectors.rivers` → nome). */
+  riverNames?: Map<number, string>;
+  /** Parte do raio do pincel com força cheia (anel de dentro do cursor). */
+  brushCore?: number;
+  /** Disco em volta de um polo (projeção azimutal), em segundo plano. */
+  bakePolar?: (polar: { pole: 1 | -1; rad: number; n: number }) => {
+    promise: Promise<HTMLCanvasElement | null>;
+    cancel(): void;
+  };
+  /** Quilômetros por célula (para a escala do globo). */
+  kmCell?: number;
   /** O mesmo, em segundo plano (workers); sai inteiro ou `null` se cancelado. */
   bakeAsync?: (
     res: number,

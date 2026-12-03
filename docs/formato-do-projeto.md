@@ -40,6 +40,9 @@ A Casa das Marés/                       ← raiz do projeto (nome legível, com
       indice.json                       ← o que está na lixeira e de onde veio
       2026-11-02T20-30-00-000Z-a-carta.md
       2026-11-02T20-30-00-000Z-sc_3f9a1c2b7d4e.yjs
+    cache/
+      mapa-nitido-<estilo>.img          ← imagem nítida do mapa-múndi já assada (WebP)
+      mapa-nitido-<estilo>.json         ← chave do que gerou a imagem
     livro.json                          ← projeto gráfico (capa, lombada, miolo)
     sync.json                           ← estado da sincronização (só neste computador)
 ```
@@ -617,7 +620,7 @@ Exemplo (resumido):
 ### O que vai para o Drive
 
 Tudo da pasta do projeto, **exceto**: `.talia/sync.json`, `.talia/versoes/indice.json`,
-`.talia/lixeira/**`, `*.talia-tmp`, `.DS_Store`, `Thumbs.db` e `desktop.ini`.
+`.talia/lixeira/**`, `.talia/cache/**`, `*.talia-tmp`, `.DS_Store`, `Thumbs.db` e `desktop.ini`.
 
 No Drive, a estrutura é espelhada dentro de `Tália/<título do projeto>/`. A pasta `Tália` tem
 a propriedade de app `taliaRoot = "1"` e a pasta do projeto `taliaProject = <project.id>` — é
@@ -663,7 +666,16 @@ biomas, rios, fronteiras e estradas são recalculados ao abrir (`world/worldgen.
 | `hiddenMarkers` | array  | Opcional. Chaves (`g:tipo:nome`) dos marcadores gerados que o autor tirou ou trocou por um seu                                                                                                                                                                                       |
 | `names`         | objeto | Opcional. Nomes trocados pelo autor: nome gerado → nome escolhido (formações, rios, lagos, províncias e religiões, que o mapa gera e recalcula)                                                                                                                                      |
 | `climate`       | objeto | Opcional ("Configurar mundo"): `equator`, `northPole`, `southPole` (°C ao nível do mar), `precipitation` (% da chuva da Terra) e `winds` (6 direções em graus da bússola, para onde sopra o vento em cada faixa de 30°, de 90°N a 90°S). Sem ele, vale o clima da Terra              |
+| `views`         | array  | Opcional. Vistas salvas (até 30): `name` (até 60 caracteres), `mode` (o estilo do mapa) e `layers` (nome da camada → ligada ou não)                                                                                                                                                  |
 
 Ao abrir, um arquivo da grade antiga (320×200, só uma região) é convertido para o planeta (as alturas são reamostradas e as posições, escaladas); outro tamanho ou formato é ignorado (como se não houvesse mapa); cidades
 fora da grade e estados cuja capital não existe são descartados. No sync, segue a regra dos outros
 arquivos de `.talia/`.
+
+## `.talia/cache/`
+
+Cópias que o app pode refazer a qualquer momento; apagar a pasta não perde nada. Hoje guarda a
+imagem nítida do mapa-múndi de cada estilo: `mapa-nitido-<estilo>.img` (WebP do planeta inteiro,
+16 pixels por célula) e `mapa-nitido-<estilo>.json` (`{ "key": "..." }`, hash do que entra na
+imagem daquele estilo). Ao abrir o mapa, se a chave bate, a imagem é usada sem assar de novo. Não
+vai para o Drive.

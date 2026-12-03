@@ -29,6 +29,20 @@ export type MapMode =
   | "economia"
   | "riqueza";
 
+export const MAP_MODES: MapMode[] = [
+  "satelite",
+  "biomas",
+  "relevo",
+  "altitude",
+  "temperatura",
+  "chuva",
+  "politico",
+  "culturas",
+  "religioes",
+  "economia",
+  "riqueza",
+];
+
 /** Estilos de dados físicos: sem a cor dos estados por cima (só as fronteiras). */
 const DATA_MODES: MapMode[] = ["satelite", "altitude", "temperatura", "chuva"];
 
@@ -480,6 +494,32 @@ function heightAtCubic(h: ArrayLike<number>, x: number, y: number): number {
   return cr(row(y1 - 1), row(y1), row(y1 + 1), row(y1 + 2), ty);
 }
 
+/**
+ * Disco de raio angular `rad` (radianos) em volta de um polo (`pole` 1 = norte,
+ * −1 = sul), numa imagem `n × n` (projeção azimutal equidistante: a distância
+ * ao centro é a distância ao polo; o ângulo é a longitude). `row0`/`rows`: a
+ * faixa de linhas a assar (os workers dividem a imagem em faixas).
+ */
+export interface PolarSpec {
+  pole: 1 | -1;
+  rad: number;
+  n: number;
+  row0: number;
+  rows: number;
+}
+
+/** Pixel (i, j) da imagem polar → célula (x, y) do mapa. */
+export function polarCell(p: { pole: 1 | -1; rad: number; n: number }) {
+  return (i: number, j: number): [number, number] => {
+    const u = ((i + 0.5) / p.n) * 2 - 1;
+    const v = ((j + 0.5) / p.n) * 2 - 1;
+    const c = Math.min(Math.PI * 0.99, Math.hypot(u, v) * p.rad);
+    const lon = Math.atan2(v, u);
+    const lat = p.pole * (Math.PI / 2 - c);
+    return [((lon + Math.PI) / (2 * Math.PI)) * COLS, ((Math.PI / 2 - lat) / Math.PI) * ROWS];
+  };
+}
+
 /** Trecho do mapa (em células) para assar em alta resolução; `x` pode passar da borda. */
 export interface BaseRegion {
   x: number;
@@ -526,13 +566,20 @@ export function bakePixels(
   res = PX,
   faith?: { cells: Int16Array; colors: string[] },
   region?: BaseRegion,
+  /** Disco em volta de um polo (projeção azimutal), em vez do retângulo. */
+  polar?: PolarSpec,
 ): { data: Uint8ClampedArray<ArrayBuffer>; W: number; H: number } {
   // (a folga evita um pixel a mais quando h * res dá 7,0000001)
-  const W = region ? Math.max(1, Math.ceil(region.w * res - 1e-6)) : COLS * res;
-  const H = region ? Math.max(1, Math.ceil(region.h * res - 1e-6)) : ROWS * res;
+  const W = polar ? polar.n : region ? Math.max(1, Math.ceil(region.w * res - 1e-6)) : COLS * res;
+  const H = polar
+    ? polar.rows
+    : region
+      ? Math.max(1, Math.ceil(region.h * res - 1e-6))
+      : ROWS * res;
   const ox = region?.x ?? 0;
   const oy = region?.y ?? 0;
-  const fine = !!region && res > PX * 1.5;
+  const fine = (!!region || !!polar) && res > PX * 1.5;
+  const pc = polar ? polarCell(polar) : null;
   const px = new Uint8ClampedArray(W * H * 4);
   // Alturas efetivas: os lagos aparecem como água (com a margem a meio caminho).
   const h = drawHeights(d);
@@ -542,8 +589,9 @@ export function bakePixels(
   const faithRgb = (faith?.colors ?? []).map(hex);
   for (let py = 0; py < H; py++) {
     for (let pxx = 0; pxx < W; pxx++) {
-      const x = ox + (pxx + 0.5) / res;
-      const y = oy + (py + 0.5) / res;
+      let x = ox + (pxx + 0.5) / res;
+      let y = oy + (py + 0.5) / res;
+      if (pc) [x, y] = pc(pxx, polar!.row0 + py);
       spherePoint(x, y);
       // De perto: interpolação suave e um recorte fino na costa (que a grade de
       // 1° por célula não tem), medido na esfera.

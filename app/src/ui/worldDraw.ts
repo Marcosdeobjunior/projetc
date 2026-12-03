@@ -35,6 +35,11 @@ export interface DrawOptions {
   map: WorldMap;
   derived: Derived;
   base: HTMLCanvasElement;
+  /**
+   * Só as linhas e o que vai por cima do fundo (costa, rios, estradas,
+   * fronteiras), em fundo transparente: o globo reprojeta isso sobre os polos.
+   */
+  linesOnly?: boolean;
   vectors: ReturnType<typeof buildVectors>;
   view: View;
   size: { w: number; h: number };
@@ -56,7 +61,8 @@ export interface DrawOptions {
   /** Máscara do estado selecionado (uma célula por pixel). */
   highlight?: HTMLCanvasElement | null;
   /** Pincel sob o mouse (em células). */
-  brush?: { x: number; y: number; r: number } | null;
+  /** Cursor do pincel; `core`: parte do raio com força cheia (anel de dentro). */
+  brush?: { x: number; y: number; r: number; core?: number } | null;
   /** Escala e rosa dos ventos. */
   furniture?: boolean;
   /** Altura da rosa dos ventos (abaixo do minimapa, quando ele aparece). */
@@ -328,8 +334,10 @@ function compass(ctx: CanvasRenderingContext2D, x: number, y: number, r: number)
 export function drawWorld(ctx: CanvasRenderingContext2D, o: DrawOptions) {
   const { view, size } = o;
   T = THEMES[o.derived.era] ?? THEMES.fantasia;
-  ctx.fillStyle = T.bg;
-  ctx.fillRect(0, 0, size.w, size.h);
+  if (!o.linesOnly) {
+    ctx.fillStyle = T.bg;
+    ctx.fillRect(0, 0, size.w, size.h);
+  }
   const width = COLS * view.s;
   const placed: [number, number, number, number][] = [];
   if (o.single) {
@@ -405,8 +413,8 @@ function drawCopy(
   ctx.scale(view.s, view.s);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(o.base, 0, 0, COLS, ROWS);
-  if (o.detail) {
+  if (!o.linesOnly) ctx.drawImage(o.base, 0, 0, COLS, ROWS);
+  if (o.detail && !o.linesOnly) {
     const r = o.detail.region;
     ctx.drawImage(o.detail.canvas, r.x, r.y, r.w, r.h);
   }
@@ -641,6 +649,13 @@ function drawCopy(
     ctx.setLineDash([px * 4, px * 3]);
     ctx.stroke();
     ctx.setLineDash([]);
+    if (o.brush.core && o.brush.core > 0.05) {
+      ctx.beginPath();
+      ctx.arc(o.brush.x, o.brush.y, o.brush.r * o.brush.core, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = px;
+      ctx.stroke();
+    }
   }
   ctx.restore();
 

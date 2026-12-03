@@ -122,6 +122,9 @@ export function brushFootprint(x: number, y: number, r: number, sphere: boolean)
  * de referência do "Aplainar" (onde o traço começou). `sphere`: pincel medido na
  * superfície do planeta (ao editar no globo; veja `brushFootprint`).
  */
+/** Parte do raio com força cheia quando a borda do pincel é a mais dura. */
+export const BRUSH_CORE = 0.85;
+
 export function paintTerrain(
   h: Uint8Array,
   x: number,
@@ -131,15 +134,22 @@ export function paintTerrain(
   strength = 2,
   level = SEA + 8,
   sphere = false,
+  /**
+   * Borda do pincel: 0 = suave (a força cai desde o centro), até 1 = dura (força
+   * cheia num miolo de `BRUSH_CORE × hard` do raio, caindo só na borda).
+   */
+  hard = 0,
 ): Uint8Array {
   const out = new Uint8Array(h);
   const k = strength / 2;
   const foot = brushFootprint(x, y, r, sphere);
+  const core = BRUSH_CORE * Math.max(0, Math.min(1, hard));
   for (let cy = foot.y0; cy <= foot.y1; cy++)
     for (let cx = foot.x0; cx <= foot.x1; cx++) {
       const d = foot.dist(cx, cy);
       if (d >= 1) continue;
-      const f = (1 - d * d) * (1 - d * d);
+      const t = d <= core ? 0 : (d - core) / (1 - core);
+      const f = (1 - t * t) * (1 - t * t);
       const i = cy * COLS + wrapCol(cx);
       const v = h[i]!;
       const g = grain(cx, cy);

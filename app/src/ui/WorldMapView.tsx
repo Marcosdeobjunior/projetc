@@ -31,6 +31,7 @@ import {
   GLOBAL_TOOLS,
   brushFootprint,
   paintTerrain,
+  BRUSH_CORE,
   settleOnLand,
   type BrushKind,
 } from "../world/terrain";
@@ -74,6 +75,7 @@ import {
 } from "../world/worldgen";
 import {
   bakeBase,
+  MAP_MODES,
   PX,
   PX_HI,
   type BaseRegion,
@@ -89,7 +91,9 @@ import { drawWorld, stateMask, type BurgMeta } from "./worldDraw";
 import { PolarView } from "./PolarView";
 import { AtlasView } from "./AtlasView";
 import { deriveWorldAsync } from "../world/deriveAsync";
-import { bakeAsync, type BakeInput, type BakeJob } from "../world/bakeAsync";
+import { bakeAsync, bakePolarAsync, type BakeInput, type BakeJob } from "../world/bakeAsync";
+import { bakeKey, encodeHi, loadHi, saveHi } from "../world/hiCache";
+import { serial } from "../state/writes";
 import { MarkerGlyph } from "./mapIcons";
 import { MapLegend } from "./MapLegend";
 import { WorldMiniMap } from "./WorldMiniMap";
@@ -154,6 +158,24 @@ const LAYERS = [
 ] as const;
 type Layer = (typeof LAYERS)[number][0];
 
+type CellBox = { x0: number; y0: number; x1: number; y1: number };
+/** Junta dois trechos (em células; a longitude dá a volta no planeta). */
+export function unionBox(a: CellBox | undefined | null, b: CellBox): CellBox {
+  if (!a) return { ...b };
+  // Mesma volta do planeta que o trecho já marcado.
+  const shift = Math.round((a.x0 + a.x1 - b.x0 - b.x1) / 2 / COLS) * COLS;
+  const x0 = Math.min(a.x0, b.x0 + shift);
+  const x1 = Math.max(a.x1, b.x1 + shift);
+  return x1 - x0 >= COLS
+    ? { x0: 0, x1: COLS, y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) }
+    : { x0, x1, y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) };
+}
+
+/** Altura (0–255) em metros, como no texto sob o mouse. */
+const metresOf = (h: number) =>
+  h >= SEA ? Math.round(((h - SEA) / 127) ** 1.6 * 5200) : -Math.round(((SEA - h) / SEA) * 4000);
+const fmtM = (m: number) => `${m.toLocaleString("pt-BR")} m`;
+
 const newSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 /** Abas do painel lateral do mapa: a principal (Mundo) e as demais. */
@@ -166,13 +188,17 @@ const PANEL_TABS = [
 type PanelTab = (typeof PANEL_TABS)[number][0];
 
 interface Snapshot {
+  name: string;
   heights: Uint8Array;
   burgs: Burg[];
   states: WorldMap["states"];
   routes?: Route[];
+  cultures?: WorldMap["cultures"];
   climate?: WorldClimate;
   markers?: UserMarker[];
   hiddenMarkers?: string[];
+  names?: Record<string, string>;
+  views?: WorldMap["views"];
 }
 
 export function WorldMapView({ session }: { session: Session }) {
@@ -409,6 +435,9 @@ function WorldEditor({
   const [brush, setBrush] = useState(8);
   const [brushKind, setBrushKind] = useState<BrushKind>("terra");
   const [strength, setStrength] = useState(2);
+  /** Borda do pincel: 0 suave, 1 média, 2 dura. */
+  const [hardness, setHardness] = useState(0);
+  const hard = hardness / 2;
   // Ferramentas e painel de opções recolhíveis (lembrados neste computador).
   const [toolsOpen, setToolsOpen] = useStoredFlag("talia.mapa.ferramentas2", false);
   // Em tela estreita o painel começa fechado (abre por cima do mapa).
@@ -741,7 +770,14 @@ function WorldEditor({
    * o fundo de todas as vistas; até ficar pronto (e enquanto o mapa muda), vale
    * a imagem comum. Só troca quando está inteiro, de uma vez.
    */
-  const [hi, setHi] = useState<{ canvas: HTMLCanvasElement; input: BakeInput } | null>(null);
+  const [hi, setHi] = useState<{
+    canvas: HTMLCanvasElement;
+    input: BakeInput;
+    /** Só a área pintada foi refeita; o resto do planeta ainda vai ser conferido. */
+    partial?: boolean;
+  } | null>(null);
+  /** Área pintada desde o último fundo nítido (para refazer só ela). */
+  const [paintArea, setPaintArea] = useState<CellBox | null>(null);
   /**
    * Prévia da pintura: cópia do fundo nítido em que só o trecho pintado é
    * refeito. Fica depois de soltar, até o fundo nítido novo ficar pronto.
@@ -753,22 +789,77 @@ function WorldEditor({
   } | null>(null);
   const paintCanvas = useRef<HTMLCanvasElement | null>(null);
   const mapBusy = !!painted || recalculating;
+  const sameLook = (a: BakeInput, b: BakeInput) =>
+    a.mode === b.mode && a.states === b.states && a.texture === b.texture;
   useEffect(() => {
-    if (mapBusy || hi?.input === bakeInput) return;
-    const job = bakeAsync(bakeInput, PX_HI, { x: 0, y: 0, w: COLS, h: ROWS });
-    void job.promise.then((c) => {
-      if (!c) return;
-      setHi({ canvas: c, input: bakeInput });
-      setPaintBase(null);
+    if (mapBusy || (hi?.input === bakeInput && !hi.partial)) return;
+    let cancelled = false;
+    let job: BakeJob | null = null;
+    const input = bakeInput;
+    // Depois de pintar: refaz só a área pintada (com folga para o clima e os
+    // biomas em volta) e cola no fundo nítido que já existe. É o que aparece
+    // logo; o planeta inteiro é conferido depois, em segundo plano.
+    if (hi && hi.input !== input && paintArea && sameLook(hi.input, input)) {
+      const m = 6;
+      const y0 = Math.max(0, Math.floor(paintArea.y0) - m);
+      const y1 = Math.min(ROWS, Math.ceil(paintArea.y1) + m);
+      const x0 = Math.floor(paintArea.x0) - m;
+      const w = Math.min(COLS, Math.ceil(paintArea.x1) + m - x0);
+      job = bakeAsync(input, PX_HI, { x: x0, y: y0, w, h: y1 - y0 }, true);
+      void job.promise.then((c) => {
+        if (!c || cancelled) return;
+        const out = document.createElement("canvas");
+        out.width = hi.canvas.width;
+        out.height = hi.canvas.height;
+        const ctx = out.getContext("2d")!;
+        ctx.drawImage(hi.canvas, 0, 0);
+        for (const k of [-COLS, 0, COLS]) ctx.drawImage(c, (x0 + k) * PX_HI, y0 * PX_HI);
+        setHi({ canvas: out, input, partial: true });
+        setPaintArea(null);
+        setPaintBase(null);
+      });
+      return () => {
+        cancelled = true;
+        job?.cancel();
+      };
+    }
+    // O planeta inteiro: da imagem guardada no projeto, se ela for desta versão
+    // do mapa; senão, assado nos workers (e guardado para a próxima vez).
+    const fs = session.fs;
+    const key = bakeKey(input);
+    const partial = hi?.partial && hi.input === input;
+    void (partial ? Promise.resolve(null) : loadHi(fs, input, key)).then((saved) => {
+      if (cancelled) return;
+      const done = (c: HTMLCanvasElement) => {
+        setHi({ canvas: c, input });
+        setPaintArea(null);
+        setPaintBase(null);
+      };
+      if (saved) return done(saved);
+      job = bakeAsync(input, PX_HI, { x: 0, y: 0, w: COLS, h: ROWS });
+      void job.promise.then((c) => {
+        if (!c || cancelled) return;
+        done(c);
+        void encodeHi(c).then((bytes) => {
+          if (bytes) void serial(() => saveHi(fs, input.mode, key, bytes));
+        });
+      });
     });
-    return () => job.cancel();
+    return () => {
+      cancelled = true;
+      job?.cancel();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bakeInput, mapBusy, hi]);
+  const bakePolar = useMemo(
+    () => (polar: { pole: 1 | -1; rad: number; n: number }) =>
+      bakePolarAsync(bakeInput, polar, true),
+    [bakeInput],
+  );
   const bakeGlobe = useMemo(
     () => (res: number, region: BaseRegion) => bakeAsync(bakeInput, res, region, true),
     [bakeInput],
   );
-  const sameLook = (a: BakeInput, b: BakeInput) =>
-    a.mode === b.mode && a.states === b.states && a.texture === b.texture;
   const sharp =
     paintBase && sameLook(paintBase.input, bakeInput) && paintBase.seed === geoLive.options.seed
       ? paintBase.canvas
@@ -942,7 +1033,7 @@ function WorldEditor({
       selectedRoad: selected?.kind === "road" ? selected.id : null,
       draft: tool === "rota" ? draft : null,
       highlight,
-      brush: painterTool && brushAt ? { ...brushAt, r: brush } : null,
+      brush: painterTool && brushAt ? { ...brushAt, r: brush, core: BRUSH_CORE * hard } : null,
       furniture: true,
       compassY: showMini ? 238 : 100,
       single: true,
@@ -951,6 +1042,7 @@ function WorldEditor({
     });
     if (tool === "medir" && measure.length) drawMeasure(ctx, measure, view);
   }, [
+    hard,
     measure,
     mode,
     detailShown,
@@ -1038,18 +1130,26 @@ function WorldEditor({
   const colorBefore = useRef<Snapshot | null>(null);
   const colorTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const snapshot = (): Snapshot => ({
+    name: map.name,
     heights: map.heights,
     burgs: map.burgs,
     states: map.states,
     routes: map.routes ?? [],
+    cultures: map.cultures,
     climate: map.climate,
     markers: map.markers,
     hiddenMarkers: map.hiddenMarkers,
+    names: map.names,
+    views: map.views,
   });
-  const commit = (next: WorldMap) => {
+  /** Guarda o estado atual como um passo de desfazer. */
+  const pushUndo = () => {
     undo.current = [...undo.current.slice(-29), snapshot()];
     redo.current = [];
     syncHist();
+  };
+  const commit = (next: WorldMap) => {
+    pushUndo();
     // Lugares que saíram do mapa vão para a lixeira (se ninguém mexeu neles).
     const now = new Set([...next.burgs.map((b) => b.noteId), ...next.states.map((s) => s.noteId)]);
     const retire = [...map.burgs.map((b) => b.noteId), ...map.states.map((s) => s.noteId)].filter(
@@ -1060,8 +1160,11 @@ function WorldEditor({
   };
   // Renomear no mapa renomeia a ficha (o nome da ficha é o que vale).
   const renameLinked = async (noteId: string | undefined, name: string) => {
-    if (noteId && session.project.notes.some((n) => n.id === noteId))
+    if (noteId && session.project.notes.some((n) => n.id === noteId)) {
+      // (também pode ser desfeito: o desfazer devolve o nome à ficha)
+      pushUndo();
       await renameDocAndLinks((p) => renameDoc(p, noteId, name), noteId);
+    }
   };
 
   const restore = (from: RefObject<Snapshot[]>, to: RefObject<Snapshot[]>) => {
@@ -1076,9 +1179,24 @@ function WorldEditor({
       climate: s.climate,
       markers: s.markers,
       hiddenMarkers: s.hiddenMarkers,
+      names: s.names,
+      views: s.views,
     });
-    // Desfazer uma exclusão traz o lugar de volta ao Mundo.
-    void useWorldMap.getState().reconcile({ recreate: true });
+    // Cidades e estados ligados a fichas: o nome que vale é o da ficha, então
+    // desfazer uma troca de nome renomeia a ficha de volta.
+    const notes = new Set(session.project.notes.map((n) => n.id));
+    const back: [string, string][] = [];
+    for (const list of [s.burgs, s.states] as { id: string; name: string; noteId?: string }[][])
+      for (const it of list) {
+        const now = [...map.burgs, ...map.states].find((b) => b.id === it.id);
+        if (it.noteId && notes.has(it.noteId) && now && now.name !== it.name)
+          back.push([it.noteId, it.name]);
+      }
+    void (async () => {
+      for (const [id, name] of back) await renameDocAndLinks((p) => renameDoc(p, id, name), id);
+      // Desfazer uma exclusão traz o lugar de volta ao Mundo.
+      await useWorldMap.getState().reconcile({ recreate: true });
+    })();
   };
   /** Conclui a rota desenhada (marítima se começa ou termina na água). */
   const finishRoute = (pts = draft) => {
@@ -1119,6 +1237,9 @@ function WorldEditor({
         e.preventDefault();
         if (e.shiftKey) restore(redo, undo);
         else restore(undo, redo);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        restore(redo, undo);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1158,7 +1279,7 @@ function WorldEditor({
   const paint = (h: Uint8Array, x: number, y: number, level?: number) =>
     // No globo o pincel é medido na esfera (perto dos polos, o círculo da grade
     // plana viraria uma faixa fina fora do lugar).
-    paintTerrain(h, x, y, brush, brushKind, strength, level, !!globePt.current);
+    paintTerrain(h, x, y, brush, brushKind, strength, level, !!globePt.current, hard);
 
   const drag = useRef<{
     x: number;
@@ -1175,6 +1296,10 @@ function WorldEditor({
     level: number;
     /** Células pintadas desde a última prévia (o globo só redesenha esse trecho). */
     box?: { x0: number; y0: number; x1: number; y1: number };
+    /** Tudo o que o traço pintou (para refazer só essa área do fundo nítido). */
+    all?: { x0: number; y0: number; x1: number; y1: number };
+    /** Prévia de antes do traço (volta a ela se o traço for desfeito). */
+    prevPaint: typeof paintBase;
   } | null>(null);
   const [dirty, setDirty] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(
     null,
@@ -1182,21 +1307,19 @@ function WorldEditor({
   /** Junta a área de uma pincelada em (x, y) ao trecho a redesenhar. */
   const grow = (p: NonNullable<typeof painting.current>, x: number, y: number) => {
     const f = brushFootprint(x, y, brush, !!globePt.current);
-    const b = p.box;
-    let x0 = f.x0;
-    let x1 = f.x1;
-    if (b) {
-      // Mesma volta do planeta que o trecho já marcado.
-      const shift = Math.round((b.x0 + b.x1 - x0 - x1) / 2 / COLS) * COLS;
-      x0 = Math.min(b.x0, x0 + shift);
-      x1 = Math.max(b.x1, x1 + shift);
-    }
-    p.box = {
-      x0,
-      x1,
-      y0: Math.min(b?.y0 ?? f.y0, f.y0),
-      y1: Math.max(b?.y1 ?? f.y1, f.y1 + 1),
-    };
+    const g = { x0: f.x0, x1: f.x1, y0: f.y0, y1: f.y1 + 1 };
+    p.box = unionBox(p.box, g);
+    p.all = unionBox(p.all, g);
+  };
+  /** Desfaz o traço em andamento (um segundo dedo virou pinça): nada é gravado. */
+  const cancelPaint = () => {
+    const p = painting.current;
+    if (!p) return;
+    painting.current = null;
+    paintCanvas.current = null;
+    setHeights(null);
+    setDirty(null);
+    setPaintBase(p.prevPaint);
   };
   /** Mostra a prévia da pintura (e diz ao globo qual trecho mudou). */
   const showPaint = (p: NonNullable<typeof painting.current>) => {
@@ -1265,10 +1388,7 @@ function WorldEditor({
       if (touches.current.size >= 2) {
         // Dois dedos: pinça. Desiste do arrasto ou da pintura começados pelo primeiro.
         drag.current = null;
-        if (painting.current) {
-          painting.current = null;
-          setHeights(null);
-        }
+        cancelPaint();
         const p = pinchState();
         const v = viewRef.current;
         pinch.current = { d0: p.d, mx: (p.cx - v.x) / v.s, my: (p.cy - v.y) / v.s, s0: v.s };
@@ -1331,7 +1451,12 @@ function WorldEditor({
       }
     } else {
       const level = Math.max(heights[cellOf(x, y)]!, SEA + 2);
-      const p = { h: paint(heights, x, y, level), last: performance.now(), level };
+      const p = {
+        h: paint(heights, x, y, level),
+        last: performance.now(),
+        level,
+        prevPaint: paintBase,
+      };
       painting.current = p;
       grow(p, x, y);
       showPaint(p);
@@ -1345,10 +1470,14 @@ function WorldEditor({
     const owner = derived.owner[c]! >= 0 ? map.states[derived.owner[c]!] : undefined;
     const st = owner ? fullStateName(owner) : null;
     const cu = map.cultures?.[derived.culture[c]!]?.name;
-    const metres =
-      h >= SEA
-        ? Math.round(((h - SEA) / 127) ** 1.6 * 5200)
-        : -Math.round(((SEA - h) / SEA) * 4000);
+    const metres = metresOf(h);
+    // Pincel do terreno: quanto o ponto sob o centro sobe ou desce numa pincelada.
+    let preview = "";
+    if (painterTool && !painting.current) {
+      const level = Math.max(h, SEA + 2);
+      const after = paint(heights, x, y, level)[c]!;
+      if (after !== h) preview = `Pincel: ${fmtM(metresOf(h))} → ${fmtM(metresOf(after))}`;
+    }
     const lat = 90 - (y / ROWS) * 180;
     const lon = (x / COLS) * 360 - 180;
     const coord = `${Math.abs(lat).toFixed(0)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(0)}°${lon >= 0 ? "L" : "O"}`;
@@ -1366,6 +1495,7 @@ function WorldEditor({
     const prov = society.provinces[society.province[c]!]?.name;
     const rel = society.religions[society.religion[c]!]?.name;
     const lake = derived.lake[c]! >= 0 ? derived.lakes[derived.lake[c]!] : undefined;
+    if (preview) return [preview, coord].join(" · ");
     if (lake && painted === null)
       return [
         renamed(map, lake.name),
@@ -1524,6 +1654,7 @@ function WorldEditor({
     painting.current = null;
     paintCanvas.current = null;
     setDirty(null);
+    if (p?.all) setPaintArea((a) => unionBox(a, p.all!));
     if (p) {
       // O mapa se reorganiza: cidades e povos que ficaram no mar vão para a terra.
       commit(settleOnLand(map, p.h));
@@ -1733,17 +1864,22 @@ function WorldEditor({
             focus={burg ?? null}
             bakeRegion={bakeDetail}
             bakeAsync={bakeGlobe}
+            bakePolar={bakePolar}
+            kmCell={kmPerCell(map)}
             markers={society.markers}
             style={mode}
             features={society.geography.features}
+            riverNames={society.geography.riverNames}
             places={globePlaces}
             editTool={tool === "mover" || tool === "rota" ? null : tool}
             brush={painterTool ? brush : undefined}
+            brushCore={BRUSH_CORE * hard}
             onEdit={(phase, x, y, e) => {
               globePt.current = [x, y];
               try {
                 if (phase === "down") onDown(e);
                 else if (phase === "move") onMove(e);
+                else if (phase === "cancel") cancelPaint();
                 else onUp(e);
               } finally {
                 globePt.current = null;
@@ -1928,6 +2064,19 @@ function WorldEditor({
                 onChange={(e) => setStrength(+e.target.value)}
               />
             </label>
+            <label
+              className="wm-terrain-range"
+              title="Suave: a força cai desde o centro. Dura: força cheia até perto da borda (o anel de dentro do cursor)."
+            >
+              <span>Borda: {["suave", "média", "dura"][hardness]}</span>
+              <input
+                type="range"
+                min={0}
+                max={2}
+                value={hardness}
+                onChange={(e) => setHardness(+e.target.value)}
+              />
+            </label>
             <div className="wm-terrain-global">
               <span className="wm-group-label">Planeta inteiro</span>
               <div className="wm-terrain-global-btns">
@@ -2014,7 +2163,7 @@ function WorldEditor({
             </button>
             <button
               type="button"
-              title="Refazer (Ctrl+Shift+Z)"
+              title="Refazer (Ctrl+Shift+Z ou Ctrl+Y)"
               disabled={!hist.redo}
               onClick={() => restore(redo, undo)}
             >
@@ -2640,6 +2789,83 @@ function WorldEditor({
                       </label>
                     ))}
                   </div>
+                </div>
+                <div className="wm-group wm-views">
+                  <span className="wm-group-label">Vistas salvas</span>
+                  {map.views?.length ? (
+                    <ul>
+                      {map.views.map((v, i) => {
+                        const on =
+                          v.mode === mode &&
+                          LAYERS.every(([k]) => (v.layers[k] ?? layers[k]) === layers[k]);
+                        return (
+                          <li key={i}>
+                            <button
+                              type="button"
+                              className="wm-view-apply"
+                              aria-pressed={on}
+                              title="Usar esta vista (estilo e camadas)"
+                              onClick={() => {
+                                if (MAP_MODES.includes(v.mode as MapMode))
+                                  setMode(v.mode as MapMode);
+                                const next = { ...layers };
+                                for (const [k] of LAYERS)
+                                  if (typeof v.layers[k] === "boolean") next[k] = v.layers[k];
+                                setLayers(next);
+                              }}
+                            >
+                              {v.name}
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              aria-label={`Apagar a vista ${v.name}`}
+                              title="Apagar a vista"
+                              onClick={() =>
+                                commit({
+                                  ...map,
+                                  views: map.views!.filter((_, j) => j !== i),
+                                })
+                              }
+                            >
+                              <Icon name="close" size={12} />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="muted small">
+                      Guarde o estilo e as camadas de agora com um nome, para voltar a eles com um
+                      clique.
+                    </p>
+                  )}
+                  <form
+                    className="wm-view-new"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const input = e.currentTarget.elements.namedItem("vista") as HTMLInputElement;
+                      const name = input.value.trim().slice(0, 60);
+                      if (!name) return;
+                      const views = (map.views ?? []).filter((v) => v.name !== name);
+                      commit({
+                        ...map,
+                        views: [...views, { name, mode, layers: { ...layers } }].slice(-30),
+                      });
+                      input.value = "";
+                    }}
+                  >
+                    <input
+                      name="vista"
+                      className="text-input"
+                      placeholder="Nome da vista (ex.: Político sem relevo)"
+                      aria-label="Nome da vista"
+                      maxLength={60}
+                    />
+                    <button type="submit" className="btn ghost sm">
+                      Salvar vista
+                    </button>
+                  </form>
                 </div>
                 <div className="wm-actions">
                   <button
