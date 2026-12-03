@@ -25,6 +25,10 @@ export interface PlotCard {
   color: CardColor;
   /** Cena ou nota do projeto que o cartão representa (abre com um clique). */
   docId?: string;
+  /** Acontecimento da linha do tempo que o cartão representa (data e nome vêm dele). */
+  eventId?: string;
+  /** Dia da história (o mesmo da linha do tempo) de um cartão sem cena nem acontecimento. */
+  day?: number;
 }
 
 export interface PlotLink {
@@ -49,6 +53,8 @@ const MAX_TITLE = 200;
 const MAX_TEXT = 5000;
 const MAX_LABEL = 80;
 const LIMIT = 1e6;
+/** Mesma faixa de dias da linha do tempo (±1 bilhão de dias). */
+const MAX_DAY = 1e9;
 
 export const newPlotId = (prefix: "cd" | "lk") =>
   `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
@@ -80,6 +86,9 @@ export function sanitizePlot(raw: unknown): PlotBoard {
       color: CARD_COLORS.includes(r.color as CardColor) ? (r.color as CardColor) : "padrao",
     };
     if (isId(r.docId)) card.docId = r.docId;
+    if (isId(r.eventId)) card.eventId = r.eventId;
+    if (typeof r.day === "number" && Number.isInteger(r.day) && Math.abs(r.day) <= MAX_DAY)
+      card.day = r.day;
     cards.push(card);
   }
   const links: PlotLink[] = [];
@@ -226,6 +235,33 @@ export function mergePlot(local: PlotBoard, remote: PlotBoard): PlotBoard {
     cards: [...local.cards, ...remote.cards.filter((c) => !cardIds.has(c.id))],
     links: [...local.links, ...remote.links.filter((l) => !linkIds.has(l.id))],
   });
+}
+
+/**
+ * Põe os cartões com data numa fila, do mais antigo ao mais recente, a partir do
+ * canto do grupo. `dayOf` dá a data de cada cartão (ou null).
+ */
+export function arrangeByDate(
+  b: PlotBoard,
+  ids: Iterable<string>,
+  dayOf: (c: PlotCard) => number | null,
+  gap = 60,
+) {
+  const set = new Set(ids);
+  const dated = b.cards
+    .filter((c) => set.has(c.id) && dayOf(c) !== null)
+    .map((c, i) => ({ c, day: dayOf(c)!, i }))
+    .sort((p, q) => p.day - q.day || p.i - q.i);
+  if (dated.length < 2) return b;
+  const x0 = Math.min(...dated.map((d) => d.c.x));
+  const y0 = Math.min(...dated.map((d) => d.c.y));
+  const pos = new Map<string, { x: number; y: number }>();
+  let x = x0;
+  for (const { c } of dated) {
+    pos.set(c.id, { x, y: y0 });
+    x += c.w + gap;
+  }
+  return { ...b, cards: b.cards.map((c) => (pos.has(c.id) ? { ...c, ...pos.get(c.id)! } : c)) };
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   PLOT_FILE,
   addCard,
   addLink,
+  arrangeByDate,
   boardBounds,
   duplicateCards,
   edgePoint,
@@ -106,6 +107,26 @@ describe("enredo", () => {
     const merged = mergePlot(local, updateCard(remote, a.id, { title: "Outro nome" }));
     expect(merged.cards.map((c) => c.title)).toEqual(["Começo", "Conflito", "Do outro computador"]);
     expect(merged.links).toHaveLength(2);
+  });
+
+  it("guarda a data e ordena os cartões por ela", () => {
+    const { b, a, c } = sample();
+    const dated = updateCard(updateCard(b, a.id, { day: 40 }), c.id, { day: -3 });
+    const extra = addCard(dated, { x: 50, y: 400, title: "Sem data" });
+    const read = sanitizePlot(JSON.parse(JSON.stringify(extra.board)));
+    expect(read.cards.map((x) => x.day)).toEqual([40, -3, undefined]);
+    expect(
+      sanitizePlot({ cards: [{ id: "cd_1", day: 1.5, eventId: "6f1c-ab" }] }).cards[0],
+    ).toMatchObject({
+      eventId: "6f1c-ab",
+    });
+    const ids = extra.board.cards.map((x) => x.id);
+    const row = arrangeByDate(extra.board, ids, (x) => x.day ?? null);
+    expect(row.cards.map((x) => [x.title, x.x, x.y])).toEqual([
+      ["Início", 260, 0],
+      ["Conflito", 0, 0],
+      ["Sem data", 50, 400],
+    ]);
   });
 
   it("calcula os limites e o ponto na borda", () => {

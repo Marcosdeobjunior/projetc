@@ -463,10 +463,18 @@ arquivo para a Lixeira. Veja também [Anexos](#5-anexos-imagens-vídeos-áudios-
 **Enredo** abre um quadro livre para pensar a história: cartões com ideias, cenas e personagens,
 ligados por setas.
 
-- **Criar cartões:** clique duas vezes no fundo, ou use **+ Cartão**. **Cena ou ficha…** cria um
-  cartão ligado a uma cena ou a uma ficha do Mundo (o cartão mostra o tipo e o começo do texto,
-  e o ícone de folha abre o texto). **Montar com as cenas** cria um cartão por cena, em colunas por
-  capítulo, já ligados na ordem do livro.
+- **Criar cartões:** clique duas vezes no fundo, ou use **+ Cartão**. **Personagem, lugar,
+  data…** abre uma lista com abas — Personagens, Lugares, Organizações, Cenas, **Datas**
+  (acontecimentos da linha do tempo), Ideias, Calendários e Idiomas — com busca; um clique põe o
+  item no quadro (✓ marca o que já está lá), e **Criar “…”** cria a ficha no Mundo (ou o
+  acontecimento na linha do tempo) já com o cartão. O cartão de uma cena ou ficha mostra o tipo e o
+  começo do texto, e o ícone de folha abre o texto. **Montar com as cenas** cria um cartão por
+  cena, em colunas por capítulo, já ligados na ordem do livro.
+- **Datas:** no painel do cartão, **Data** escolhe o dia da história — com dia, mês e ano do
+  calendário do mundo, se a linha do tempo usa um, ou "Dia N". Num cartão de cena, a data é a da
+  cena na linha do tempo; num de acontecimento, a do acontecimento (mudar aqui muda lá). A data
+  aparece no cartão, e **Ordenar por data** põe os cartões com data numa fila, do mais antigo ao
+  mais recente (os selecionados, ou todos).
 - **Ligar:** passe o mouse num cartão e puxe a **bolinha** da borda até outro cartão. Soltando no
   vazio, nasce um cartão novo já ligado. Com um cartão selecionado, **Tab** cria o próximo, ligado
   a ele.
@@ -477,7 +485,8 @@ ligados por setas.
 - **Mover e organizar:** arraste os cartões; **Shift + arrastar** no fundo seleciona vários (ou
   Shift + clique); **Ctrl+D** duplica, **Delete** exclui, **Ctrl+Z** / **Ctrl+Shift+Z** (ou
   **Ctrl+Y**) desfazem e refazem.
-- **Navegar:** arraste o fundo para mover; **Ctrl + roda** (ou a pinça, na tela de toque) aproxima;
+- **Navegar:** arraste o fundo para mover; a **roda do mouse** (ou a pinça, na tela de toque)
+  aproxima e afasta no ponto do mouse, e **Shift + roda** anda para os lados;
   **⤢** mostra o quadro inteiro.
 
 O quadro fica em `.talia/enredo.json` e vai junto no sync; se ele mudar em dois computadores, os

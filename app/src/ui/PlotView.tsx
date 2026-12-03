@@ -3,6 +3,7 @@ import type { Session } from "../state/store";
 import { useApp } from "../state/store";
 import { registerFlush, serial } from "../state/writes";
 import { KIND_LABEL } from "../links/context";
+import { NOTE_KINDS, type NoteKind } from "../manuscript/types";
 import {
   CARD_COLORS,
   CARD_W,
@@ -18,12 +19,15 @@ import {
   savePlot,
   updateCard,
   updateLink,
+  arrangeByDate,
   type CardColor,
   type LinkStyle,
   type PlotBoard,
   type PlotCard,
 } from "../plot/board";
 import { Icon } from "./Icon";
+import { useTimeline } from "../state/timeline";
+import { StoryDateInput, formatStoryDay } from "./PlotDate";
 
 /*
  * Enredo: quadro livre (mapa mental) com cartões e ligações. Arraste o fundo
@@ -46,6 +50,12 @@ const STYLE_LABEL: Record<LinkStyle, string> = {
   dupla: "Seta dupla",
   tracejada: "Tracejada",
 };
+type PickTab = "cenas" | "datas" | NoteKind;
+const fold = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 const MIN_S = 0.2;
 const MAX_S = 2.5;
 const DEFAULT_H = 90;
@@ -67,11 +77,35 @@ interface DocInfo {
   id: string;
   title: string;
   hint: string;
+  /** Tipo da ficha (sem ele, é uma cena). */
+  kind?: NoteKind;
 }
+
+/** Cor inicial do cartão de cada tipo de ficha. */
+const KIND_COLOR: Record<NoteKind, CardColor> = {
+  personagens: "vermelho",
+  lugares: "verde",
+  organizacoes: "azul",
+  ideias: "amarelo",
+  calendarios: "roxo",
+  idiomas: "roxo",
+};
 
 export function PlotView({ session }: { session: Session }) {
   const { fs, project, texts } = session;
   const openDoc = useApp((s) => s.openDoc);
+  const createNote = useApp((s) => s.createNote);
+  const [picker, setPicker] = useState<PickTab | null>(null);
+  const [query, setQuery] = useState("");
+  // Datas: as mesmas da linha do tempo (dia da história e calendário do mundo).
+  const timeline = useTimeline((s) => s.data);
+  useEffect(() => {
+    void useTimeline.getState().load();
+  }, [fs]);
+  const calendar = timeline.activeCalendar
+    ? timeline.calendars[timeline.activeCalendar]
+    : undefined;
+  const events = useMemo(() => new Map(timeline.events.map((e) => [e.id, e])), [timeline.events]);
   const [board, setBoard] = useState<PlotBoard | null>(null);
   const [history, setHistory] = useState<{ past: PlotBoard[]; future: PlotBoard[] }>({
     past: [],
@@ -163,9 +197,52 @@ export function PlotView({ session }: { session: Session }) {
       for (const s of c.scenes)
         map.set(s.id, { id: s.id, title: s.title, hint: `Cena · ${c.title}` });
     for (const n of project.notes)
-      map.set(n.id, { id: n.id, title: n.title, hint: KIND_LABEL[n.kind].one });
+      map.set(n.id, { id: n.id, title: n.title, hint: KIND_LABEL[n.kind].one, kind: n.kind });
     return map;
   }, [project]);
+
+  /** Data do cartão: a da cena ou do acontecimento ligado, ou a dele. */
+  const dayOf = useCallback(
+    (c: PlotCard): number | null => {
+      if (c.eventId) return events.get(c.eventId)?.day ?? null;
+      if (c.docId && docs.get(c.docId) && !docs.get(c.docId)!.kind)
+        return timeline.scenes[c.docId]?.day ?? null;
+      return c.day ?? null;
+    },
+    [events, docs, timeline.scenes],
+  );
+  /** Muda a data onde ela mora (linha do tempo, para cenas e acontecimentos). */
+  const setDayOf = (c: PlotCard, day: number | null) => {
+    const tl = useTimeline.getState();
+    if (c.eventId && events.has(c.eventId)) {
+      if (day !== null) void tl.updateEvent(c.eventId, { day });
+    } else if (c.docId && docs.get(c.docId) && !docs.get(c.docId)!.kind) {
+      const prev = timeline.scenes[c.docId];
+      void tl.setScene(c.docId, day === null ? null : { day, days: prev?.days ?? 1 });
+    } else if (board) {
+      commit(updateCard(board, c.id, { day: day ?? undefined }));
+    }
+  };
+
+  /** Fila por data: os selecionados (ou o quadro todo), do mais antigo ao mais novo. */
+  const byDate = () => {
+    if (!board) return;
+    const ids = selected.length > 1 ? selected : board.cards.map((c) => c.id);
+    const next = arrangeByDate(board, ids, dayOf);
+    if (next !== board) commit(next);
+  };
+
+  /** Cartão de um acontecimento da linha do tempo. */
+  const addFromEvent = (eventId: string) => {
+    newCard(freeSpot(), { eventId, color: "roxo" });
+  };
+  const createEvent = async (title: string) => {
+    const id = await useTimeline
+      .getState()
+      .addEvent({ title: title.trim() || "Novo acontecimento", day: 1, days: 1, notes: [] });
+    addFromEvent(id);
+    setQuery("");
+  };
 
   /* ---------- Medidas ---------- */
 
@@ -252,11 +329,47 @@ export function PlotView({ session }: { session: Session }) {
     [board, commit],
   );
 
+  /** Um lugar livre perto do centro da tela (para o cartão novo não cair em cima de outro). */
+  const freeSpot = () => {
+    const c = center();
+    const base = { x: c.x - CARD_W / 2, y: c.y - 40 };
+    const cards = board?.cards ?? [];
+    const hits = (x: number, y: number) =>
+      cards.some(
+        (k) =>
+          x < k.x + k.w + 20 &&
+          x + CARD_W + 20 > k.x &&
+          y < k.y + (heights[k.id] ?? DEFAULT_H) + 20 &&
+          y + 110 > k.y,
+      );
+    for (let ring = 0; ring < 12; ring++)
+      for (let i = -ring; i <= ring; i++)
+        for (const [dx, dy] of [
+          [i, -ring],
+          [i, ring],
+          [-ring, i],
+          [ring, i],
+        ] as const) {
+          const x = base.x + dx * (CARD_W + 30);
+          const y = base.y + dy * 140;
+          if (!hits(x, y)) return { x, y };
+        }
+    return base;
+  };
+
+  /** Cartão de uma cena ou ficha (o título acompanha o nome do texto). */
   const addFromDoc = (docId: string) => {
     const d = docs.get(docId);
     if (!d) return;
-    const c = center();
-    newCard({ x: c.x - CARD_W / 2, y: c.y - 40 }, { docId, title: d.title });
+    newCard(freeSpot(), { docId, color: d.kind ? KIND_COLOR[d.kind] : "padrao" });
+  };
+
+  /** Cria a ficha no Mundo e o cartão ligado a ela. */
+  const createAndAdd = async (kind: NoteKind, title: string) => {
+    const id = await createNote(kind, title.trim() || KIND_LABEL[kind].new);
+    if (!id) return;
+    newCard(freeSpot(), { docId: id, color: KIND_COLOR[kind] });
+    setQuery("");
   };
 
   /** Um cartão por cena, em colunas por capítulo, ligados na ordem da leitura. */
@@ -274,7 +387,6 @@ export function PlotView({ session }: { session: Session }) {
         const made = addCard(next, {
           x: x0 + ci * (CARD_W + 80),
           y: y0 + si * 220,
-          title: s.title,
           docId: s.id,
           color: CARD_COLORS[(ci % (CARD_COLORS.length - 1)) + 1],
         });
@@ -306,7 +418,7 @@ export function PlotView({ session }: { session: Session }) {
   }, [board, selected, commit]);
 
   /** Cria um cartão "filho" à direita do selecionado, já ligado (Tab). */
-  const addChild = useCallback(() => {
+  const addChild = () => {
     if (!board || selected.length !== 1) return;
     const parent = board.cards.find((c) => c.id === selected[0]);
     if (!parent) return;
@@ -317,7 +429,7 @@ export function PlotView({ session }: { session: Session }) {
       parent.id,
     );
     if (card) setEditing(card.id);
-  }, [board, selected, newCard]);
+  };
 
   /* ---------- Teclado ---------- */
 
@@ -333,8 +445,10 @@ export function PlotView({ session }: { session: Session }) {
       else if (mod && k === "d") duplicate();
       else if (mod && k === "a" && board) setSelected(board.cards.map((c) => c.id));
       else if (e.key === "Delete" || e.key === "Backspace") remove();
-      else if (e.key === "Escape") setSelected([]);
-      else if (e.key === "Tab") addChild();
+      else if (e.key === "Escape") {
+        if (picker) setPicker(null);
+        else setSelected([]);
+      } else if (e.key === "Tab") addChild();
       else if (
         e.key === "Enter" &&
         selected.length === 1 &&
@@ -346,19 +460,23 @@ export function PlotView({ session }: { session: Session }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo, duplicate, remove, addChild, board, selected, editing]);
+    // Sem lista de dependências: o atalho sempre usa o quadro e a seleção atuais.
+  });
 
   /* ---------- Ponteiro ---------- */
 
   const onWheel = (e: React.WheelEvent) => {
     const r = wrap.current!.getBoundingClientRect();
-    if (e.ctrlKey || e.metaKey) {
-      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+    if (e.shiftKey) {
+      // Shift + roda: anda para os lados.
+      setView((v) => ({ ...v, x: v.x - (e.deltaX || e.deltaY) }));
     } else {
-      setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+      // A roda aproxima e afasta no ponto do mouse.
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      zoomAt(Math.exp(-dy * 0.0015), e.clientX - r.left, e.clientY - r.top);
     }
   };
-  // A roda com Ctrl não pode dar zoom na página inteira.
+  // A roda (com ou sem Ctrl) não pode rolar nem dar zoom na página inteira.
   const ready = board !== null;
   useEffect(() => {
     const el = wrap.current;
@@ -390,6 +508,7 @@ export function PlotView({ session }: { session: Session }) {
     if (startPinch(e)) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setEditing(null);
+    setPicker(null);
     if (e.shiftKey) {
       const p = toBoard(e.clientX, e.clientY);
       setDrag({ kind: "box", id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, base: selected });
@@ -523,7 +642,7 @@ export function PlotView({ session }: { session: Session }) {
   const onDouble = (e: React.MouseEvent) => {
     if (
       (e.target as HTMLElement).closest(
-        ".plot-card, .plot-link-label, .plot-tools, .plot-inspector",
+        ".plot-card, .plot-link-label, .plot-tools, .plot-inspector, .plot-picker",
       )
     )
       return;
@@ -583,6 +702,24 @@ export function PlotView({ session }: { session: Session }) {
         }
       : null;
 
+  const onBoard = new Set(board.cards.map((c) => c.docId).filter(Boolean));
+  const q = fold(query.trim());
+  const pickerItems = picker
+    ? [...docs.values()].filter(
+        (d) =>
+          picker !== "datas" &&
+          (picker === "cenas" ? !d.kind : d.kind === picker) &&
+          (!q || fold(d.title).includes(q)),
+      )
+    : [];
+  const pickerEvents =
+    picker === "datas"
+      ? [...timeline.events]
+          .filter((e) => !q || fold(e.title).includes(q))
+          .sort((a, b) => a.day - b.day)
+      : [];
+  const onBoardEvents = new Set(board.cards.map((c) => c.eventId).filter(Boolean));
+
   const docOptions = (
     <>
       {project.chapters.map((c) => (
@@ -594,15 +731,18 @@ export function PlotView({ session }: { session: Session }) {
           ))}
         </optgroup>
       ))}
-      {project.notes.length > 0 && (
-        <optgroup label="Fichas do Mundo">
-          {project.notes.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.title} ({KIND_LABEL[n.kind].one})
-            </option>
-          ))}
-        </optgroup>
-      )}
+      {NOTE_KINDS.map((k) => {
+        const notes = project.notes.filter((n) => n.kind === k);
+        return notes.length ? (
+          <optgroup key={k} label={KIND_LABEL[k].many}>
+            {notes.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.title}
+              </option>
+            ))}
+          </optgroup>
+        ) : null;
+      })}
     </>
   );
 
@@ -698,6 +838,8 @@ export function PlotView({ session }: { session: Session }) {
           const r = rectOf(c);
           const doc = c.docId ? docs.get(c.docId) : undefined;
           const missing = c.docId && !doc;
+          const event = c.eventId ? events.get(c.eventId) : undefined;
+          const day = dayOf(c);
           const snippet = !c.text && c.docId ? unlink(texts[c.docId] ?? "").slice(0, 140) : "";
           return (
             <div
@@ -717,6 +859,11 @@ export function PlotView({ session }: { session: Session }) {
                 setEditing(c.id);
               }}
             >
+              {(c.eventId || doc || missing) && !doc && !missing ? (
+                <div className="plot-card-doc">
+                  <span>{event ? "Acontecimento" : "Acontecimento excluído"}</span>
+                </div>
+              ) : null}
               {(doc || missing) && (
                 <div className="plot-card-doc">
                   <span>{doc ? doc.hint : "Texto excluído"}</span>
@@ -754,8 +901,13 @@ export function PlotView({ session }: { session: Session }) {
                   }}
                 />
               ) : (
-                <div className={"plot-card-title" + (c.title || doc ? "" : " empty")}>
-                  {c.title || doc?.title || "Sem título"}
+                <div className={"plot-card-title" + (c.title || doc || event ? "" : " empty")}>
+                  {c.title || doc?.title || event?.title || "Sem título"}
+                </div>
+              )}
+              {day !== null && (
+                <div className="plot-card-date">
+                  <Icon name="calendar" size={12} /> {formatStoryDay(day, calendar)}
                 </div>
               )}
               {(c.text || snippet) && (
@@ -788,22 +940,23 @@ export function PlotView({ session }: { session: Session }) {
           type="button"
           className="btn sm"
           onClick={() => {
-            const c = center();
-            const card = newCard({ x: c.x - CARD_W / 2, y: c.y - 40 });
+            const card = newCard(freeSpot());
             if (card) setEditing(card.id);
           }}
         >
           <Icon name="plus" size={15} /> Cartão
         </button>
-        <select
-          className="plot-select"
-          value=""
-          aria-label="Adicionar cartão de uma cena ou ficha"
-          onChange={(e) => e.target.value && addFromDoc(e.target.value)}
+        <button
+          type="button"
+          className={"btn ghost sm" + (picker ? " on" : "")}
+          aria-expanded={picker !== null}
+          onClick={() => {
+            setQuery("");
+            setPicker(picker ? null : "personagens");
+          }}
         >
-          <option value="">Cena ou ficha…</option>
-          {docOptions}
-        </select>
+          <Icon name="person" size={15} /> Personagem, lugar, data…
+        </button>
         <button
           type="button"
           className="btn ghost sm"
@@ -811,6 +964,14 @@ export function PlotView({ session }: { session: Session }) {
           onClick={fromManuscript}
         >
           <Icon name="book" size={15} /> Montar com as cenas
+        </button>
+        <button
+          type="button"
+          className="btn ghost sm"
+          title="Põe os cartões com data numa fila, do mais antigo ao mais recente (os selecionados, ou todos)"
+          onClick={byDate}
+        >
+          <Icon name="calendar" size={15} /> Ordenar por data
         </button>
         <span className="plot-sep" />
         <button
@@ -900,6 +1061,127 @@ export function PlotView({ session }: { session: Session }) {
         </div>
       )}
 
+      {picker && (
+        <div
+          className="plot-picker"
+          role="dialog"
+          aria-label="Adicionar ao quadro"
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <div className="plot-picker-tabs" role="tablist">
+            {(
+              [
+                "personagens",
+                "lugares",
+                "organizacoes",
+                "cenas",
+                "datas",
+                "ideias",
+                "calendarios",
+                "idiomas",
+              ] as const
+            ).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={picker === t}
+                className={picker === t ? "on" : ""}
+                onClick={() => setPicker(t)}
+              >
+                {t === "cenas" ? "Cenas" : t === "datas" ? "Datas" : KIND_LABEL[t].many}
+              </button>
+            ))}
+          </div>
+          <input
+            className="plot-picker-search"
+            autoFocus
+            value={query}
+            placeholder={
+              picker === "cenas"
+                ? "Buscar cena…"
+                : picker === "datas"
+                  ? "Buscar ou criar acontecimento…"
+                  : `Buscar ou criar ${KIND_LABEL[picker].one.toLowerCase()}…`
+            }
+            aria-label="Buscar"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setPicker(null);
+            }}
+          />
+          <ul className="plot-picker-list">
+            {pickerEvents.map((ev) => (
+              <li key={ev.id}>
+                <button
+                  type="button"
+                  onClick={() => addFromEvent(ev.id)}
+                  title="Adicionar ao quadro"
+                >
+                  <i className="plot-dot c-roxo" />
+                  <span>{ev.title || "Sem título"}</span>
+                  <small>{formatStoryDay(ev.day, calendar)}</small>
+                  {onBoardEvents.has(ev.id) && <Icon name="check" size={13} />}
+                </button>
+              </li>
+            ))}
+            {pickerItems.map((d) => (
+              <li key={d.id}>
+                <button
+                  type="button"
+                  onClick={() => addFromDoc(d.id)}
+                  title={
+                    onBoard.has(d.id)
+                      ? "Já está no quadro (adiciona outro cartão)"
+                      : "Adicionar ao quadro"
+                  }
+                >
+                  <i className={`plot-dot c-${d.kind ? KIND_COLOR[d.kind] : "padrao"}`} />
+                  <span>{d.title}</span>
+                  {picker === "cenas" && (
+                    <small>
+                      {timeline.scenes[d.id]
+                        ? formatStoryDay(timeline.scenes[d.id]!.day, calendar)
+                        : d.hint.replace(/^Cena · /, "")}
+                    </small>
+                  )}
+                  {onBoard.has(d.id) && <Icon name="check" size={13} />}
+                </button>
+              </li>
+            ))}
+            {pickerItems.length === 0 && pickerEvents.length === 0 && (
+              <li className="plot-picker-none">
+                {picker === "cenas"
+                  ? "Nenhuma cena encontrada."
+                  : picker === "datas"
+                    ? `Nenhum acontecimento ${query ? "com esse nome" : "na linha do tempo ainda"}.`
+                    : `Nenhum(a) ${KIND_LABEL[picker].one.toLowerCase()} ${query ? "com esse nome" : "ainda"}.`}
+              </li>
+            )}
+          </ul>
+          {picker === "datas" ? (
+            <button
+              type="button"
+              className="btn sm plot-picker-new"
+              onClick={() => void createEvent(query)}
+            >
+              <Icon name="plus" size={14} />{" "}
+              {query.trim() ? `Criar “${query.trim()}”` : "Novo acontecimento"}
+            </button>
+          ) : picker !== "cenas" ? (
+            <button
+              type="button"
+              className="btn sm plot-picker-new"
+              onClick={() => void createAndAdd(picker, query)}
+            >
+              <Icon name="plus" size={14} />{" "}
+              {query.trim() ? `Criar “${query.trim()}”` : KIND_LABEL[picker].new}
+            </button>
+          ) : null}
+        </div>
+      )}
+
       {(selCard || selLink || selCards.length > 1) && (
         <aside
           className="plot-inspector"
@@ -913,7 +1195,11 @@ export function PlotView({ session }: { session: Session }) {
                 Título
                 <input
                   value={selCard.title}
-                  placeholder={selCard.docId ? docs.get(selCard.docId)?.title : "Sem título"}
+                  placeholder={
+                    (selCard.docId && docs.get(selCard.docId)?.title) ||
+                    (selCard.eventId && events.get(selCard.eventId)?.title) ||
+                    "Sem título"
+                  }
                   maxLength={200}
                   onChange={(e) =>
                     commit(
@@ -953,6 +1239,21 @@ export function PlotView({ session }: { session: Session }) {
                     />
                   ))}
                 </div>
+              </div>
+              <div className="plot-field">
+                <span>Data</span>
+                <StoryDateInput
+                  key={selCard.id}
+                  day={dayOf(selCard)}
+                  calendar={calendar}
+                  canClear={!selCard.eventId}
+                  onChange={(d) => setDayOf(selCard, d)}
+                />
+                {selCard.eventId ? (
+                  <small className="muted">A data do acontecimento na linha do tempo.</small>
+                ) : selCard.docId && docs.get(selCard.docId) && !docs.get(selCard.docId)!.kind ? (
+                  <small className="muted">A mesma data da cena na linha do tempo.</small>
+                ) : null}
               </div>
               <label>
                 Cena ou ficha ligada
@@ -1091,8 +1392,8 @@ export function PlotView({ session }: { session: Session }) {
         </aside>
       )}
       <p className="plot-help">
-        Arraste o fundo para mover · Ctrl + roda aproxima · Shift + arrastar seleciona vários ·
-        Delete exclui
+        Arraste o fundo para mover · Roda aproxima · Shift + arrastar seleciona vários · Delete
+        exclui
       </p>
     </div>
   );

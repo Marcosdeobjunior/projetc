@@ -306,15 +306,17 @@ Quadro do **Enredo** (mapa mental; `plot/board.ts`). Só existe depois do primei
 }
 ```
 
-| Campo            | Descrição                                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------- |
-| `cards[].x`, `y` | Canto superior esquerdo, em pixels do quadro (zoom 100%), de −1 000 000 a 1 000 000             |
-| `cards[].w`      | Largura (120 a 600; padrão 200)                                                                 |
-| `cards[].title`  | Título (até 200 caracteres); vazio com `docId` mostra o nome da cena ou ficha                   |
-| `cards[].text`   | Anotações (até 5000 caracteres)                                                                 |
-| `cards[].color`  | `padrao`, `amarelo`, `vermelho`, `verde`, `azul` ou `roxo`                                      |
-| `cards[].docId`  | Opcional: id da cena ou nota que o cartão representa                                            |
-| `links[]`        | `from`/`to` (ids de cartões), `label` (até 80), `style` (`seta`, `linha`, `dupla`, `tracejada`) |
+| Campo             | Descrição                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cards[].x`, `y`  | Canto superior esquerdo, em pixels do quadro (zoom 100%), de −1 000 000 a 1 000 000                                                              |
+| `cards[].w`       | Largura (120 a 600; padrão 200)                                                                                                                  |
+| `cards[].title`   | Título (até 200 caracteres); vazio com `docId` mostra o nome da cena ou ficha                                                                    |
+| `cards[].text`    | Anotações (até 5000 caracteres)                                                                                                                  |
+| `cards[].color`   | `padrao`, `amarelo`, `vermelho`, `verde`, `azul` ou `roxo`                                                                                       |
+| `cards[].docId`   | Opcional: id da cena ou nota que o cartão representa                                                                                             |
+| `cards[].eventId` | Opcional: id de um acontecimento de `linha-do-tempo.json` (o cartão mostra o nome e a data dele)                                                 |
+| `cards[].day`     | Opcional: dia da história (inteiro, como na linha do tempo) de um cartão sem cena nem acontecimento; o de uma cena fica em `linha-do-tempo.json` |
+| `links[]`         | `from`/`to` (ids de cartões), `label` (até 80), `style` (`seta`, `linha`, `dupla`, `tracejada`)                                                  |
 
 Lido com `sanitizePlot`: ids inválidos ou repetidos, ligações de um cartão a ele mesmo ou para
 cartões que não existem são ignorados; arquivo danificado é lido como quadro vazio. No sync, se
