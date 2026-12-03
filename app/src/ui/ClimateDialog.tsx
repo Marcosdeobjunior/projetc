@@ -220,80 +220,84 @@ export function ClimateDialog({
               </p>
             </div>
             <div className="climate-globe">
-              <svg viewBox="0 0 330 285" role="img" aria-label="Temperatura por latitude">
-                <defs>
-                  <clipPath id="climate-clip">
-                    <circle cx={cx} cy={cy} r={R} />
-                  </clipPath>
-                  <radialGradient id="climate-shade" cx="0.38" cy="0.35" r="0.75">
-                    <stop offset="0" stopColor="#fff" stopOpacity="0.25" />
-                    <stop offset="1" stopColor="#000" stopOpacity="0.28" />
-                  </radialGradient>
-                </defs>
-                <g clipPath="url(#climate-clip)">
-                  {stripes}
-                  {meridians}
-                  {parallels}
-                  <line
-                    x1={cx}
-                    x2={cx}
-                    y1={cy - R}
-                    y2={cy + R}
-                    stroke="#3a4fd0"
-                    strokeWidth="1.2"
-                  />
-                  <line
-                    x1={cx - R}
-                    x2={cx + R}
-                    y1={cy}
-                    y2={cy}
-                    stroke="#d03a3a"
-                    strokeWidth="1.4"
-                  />
-                  <circle cx={cx} cy={cy} r={R} fill="url(#climate-shade)" />
-                </g>
-                <circle cx={cx} cy={cy} r={R} fill="none" stroke="#333" strokeWidth="1" />
-                {[60, 30, 0, -30, -60].map((lat) => (
-                  <text
-                    key={lat}
-                    x={cx - R - 8}
-                    y={yOf(lat) + 4}
-                    textAnchor="end"
-                    className="climate-lat"
-                  >
-                    {Math.abs(lat)}°{lat > 0 ? "N" : lat < 0 ? "S" : ""}
-                  </text>
-                ))}
-                <text x={cx} y={14} textAnchor="middle" className="climate-lat">
-                  {draft.northPole}°C
-                </text>
-                <text x={cx} y={cy + R + 16} textAnchor="middle" className="climate-lat">
-                  {draft.southPole}°C
-                </text>
-              </svg>
-              {/* Ventos: um botão por faixa de 30°; clique gira 45° (Shift gira para o outro lado). */}
-              <div className="climate-winds" aria-label="Ventos">
-                {draft.winds.map((w, k) => {
-                  const lat = 75 - k * 30;
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      style={{ top: `${(yOf(lat) / 285) * 100}%` }}
-                      title={`Vento de ${BANDS[k]}: sopra para ${windName(w)} (clique para girar)`}
-                      aria-label={`Vento de ${BANDS[k]}: sopra para ${windName(w)}`}
-                      onClick={(e) => {
-                        const winds = [...draft.winds];
-                        winds[k] = (w + (e.shiftKey ? 315 : 45)) % 360;
-                        change({ winds });
-                      }}
+              <div className="climate-globe-art">
+                <svg viewBox="0 0 330 285" role="img" aria-label="Temperatura por latitude">
+                  <defs>
+                    <clipPath id="climate-clip">
+                      <circle cx={cx} cy={cy} r={R} />
+                    </clipPath>
+                    <radialGradient id="climate-shade" cx="0.38" cy="0.35" r="0.75">
+                      <stop offset="0" stopColor="#fff" stopOpacity="0.25" />
+                      <stop offset="1" stopColor="#000" stopOpacity="0.28" />
+                    </radialGradient>
+                  </defs>
+                  <g clipPath="url(#climate-clip)">
+                    {stripes}
+                    {meridians}
+                    {parallels}
+                    <line
+                      x1={cx}
+                      x2={cx}
+                      y1={cy - R}
+                      y2={cy + R}
+                      stroke="#3a4fd0"
+                      strokeWidth="1.2"
+                    />
+                    <line
+                      x1={cx - R}
+                      x2={cx + R}
+                      y1={cy}
+                      y2={cy}
+                      stroke="#d03a3a"
+                      strokeWidth="1.4"
+                    />
+                    <circle cx={cx} cy={cy} r={R} fill="url(#climate-shade)" />
+                  </g>
+                  <circle cx={cx} cy={cy} r={R} fill="none" stroke="#333" strokeWidth="1" />
+                  {[60, 30, 0, -30, -60].map((lat) => (
+                    <text
+                      key={lat}
+                      x={cx - R - 8}
+                      y={yOf(lat) + 4}
+                      textAnchor="end"
+                      className="climate-lat"
                     >
-                      <svg viewBox="-10 -10 20 20" style={{ transform: `rotate(${w}deg)` }}>
-                        <path d="M0 8 V-7 M-4 -3 L0 -7 L4 -3" />
-                      </svg>
-                    </button>
-                  );
-                })}
+                      {Math.abs(lat)}°{lat > 0 ? "N" : lat < 0 ? "S" : ""}
+                    </text>
+                  ))}
+                  <text x={cx} y={14} textAnchor="middle" className="climate-lat">
+                    {draft.northPole}°C
+                  </text>
+                  <text x={cx} y={cy + R + 16} textAnchor="middle" className="climate-lat">
+                    {draft.southPole}°C
+                  </text>
+                </svg>
+                {/* Ventos: um botão por faixa de 30°; clique gira 45° (Shift gira para o outro lado). */}
+                <div className="climate-winds" aria-label="Ventos">
+                  {draft.winds.map((w, k) => {
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        style={{
+                          // Espaçados por igual entre os polos (perto deles o globo achata as faixas).
+                          top: `${((yOf(80) + ((yOf(-80) - yOf(80)) * (k + 0.5)) / 6) / 285) * 100}%`,
+                        }}
+                        title={`Vento de ${BANDS[k]}: sopra para ${windName(w)} (clique para girar)`}
+                        aria-label={`Vento de ${BANDS[k]}: sopra para ${windName(w)}`}
+                        onClick={(e) => {
+                          const winds = [...draft.winds];
+                          winds[k] = (w + (e.shiftKey ? 315 : 45)) % 360;
+                          change({ winds });
+                        }}
+                      >
+                        <svg viewBox="-10 -10 20 20" style={{ transform: `rotate(${w}deg)` }}>
+                          <path d="M0 8 V-7 M-4 -3 L0 -7 L4 -3" />
+                        </svg>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <button
                 type="button"

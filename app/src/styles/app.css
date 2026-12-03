@@ -13432,3 +13432,10 @@ tr:hover .lx-actions .icon-btn,
   width: 100%;
   box-sizing: border-box;
 }
+/* Ventos: os botões ficam sobre o desenho (não sobre "Restaurar ventos"). */
+.climate-globe-art {
+  position: relative;
+}
+.climate-reset {
+  margin-top: 10px;
+}
