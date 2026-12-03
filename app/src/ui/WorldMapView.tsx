@@ -289,7 +289,7 @@ function GenerateForm({
           />
         </label>
         <label className="wm-row">
-          <span>Tamanho do planeta</span>
+          <span title="Tamanho do planeta">Tamanho</span>
           <Select
             value={String(o.size ?? 1)}
             options={PLANET_SIZES.map((p) => ({ value: String(p.value), label: p.label }))}

@@ -13416,3 +13416,19 @@ tr:hover .lx-actions .icon-btn,
 .wm-legend h3 {
   margin-bottom: 10px;
 }
+/* Tipo de mundo e tamanho do planeta: rótulos na mesma linha e campos alinhados. */
+.wm-form-grid {
+  align-items: end;
+}
+.wm-form-grid > .wm-row {
+  min-width: 0;
+}
+.wm-form-grid > .wm-row > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wm-form-grid > .wm-row > * {
+  width: 100%;
+  box-sizing: border-box;
+}
