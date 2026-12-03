@@ -922,6 +922,10 @@ Em conflito, `mergePlot` (`plot/board.ts`) junta cartões e ligações pelo id: 
 lado tem; quando os dois têm o mesmo id, vale o local. Sem base, uma exclusão feita só de um lado
 volta (nada se perde).
 
+A posição e o zoom do quadro não vão no arquivo nem no sync: ficam em
+`localStorage["talia.enredo.vista.<projectId>"]` (por computador). Sem eles, `PlotView` centraliza
+nos cartões (`fit`) ao carregar o quadro.
+
 ### 11.5 Quando sincroniza
 
 - ao abrir o projeto (`attach` no mount do `Workspace`);

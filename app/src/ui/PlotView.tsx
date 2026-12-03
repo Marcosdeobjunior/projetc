@@ -74,6 +74,19 @@ const inPanel = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(PA
 const clampS = (s: number) => Math.min(MAX_S, Math.max(MIN_S, s));
 
 type View = { x: number; y: number; s: number };
+
+/** Onde o quadro estava da última vez, por projeto (só neste computador). */
+const VIEW_KEY = (projectId: string) => `talia.enredo.vista.${projectId}`;
+function readView(projectId: string): View | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY(projectId)) ?? "null") as Partial<View>;
+    if (!v || ![v.x, v.y, v.s].every((n) => typeof n === "number" && Number.isFinite(n)))
+      return null;
+    return { x: v.x!, y: v.y!, s: clampS(v.s!) };
+  } catch {
+    return null;
+  }
+}
 type Drag =
   | { kind: "pan"; id: number; sx: number; sy: number; vx: number; vy: number; moved: boolean }
   | { kind: "move"; id: number; sx: number; sy: number; dx: number; dy: number; card: string }
@@ -432,7 +445,9 @@ export function PlotView({ session }: { session: Session }) {
     past: [],
     future: [],
   });
-  const [view, setView] = useState<View>({ x: 80, y: 80, s: 1 });
+  // Volta para onde o usuário deixou; sem isso, centraliza no quadro ao carregar.
+  const [view, setView] = useState<View>(() => readView(project.id) ?? { x: 80, y: 80, s: 1 });
+  const needFit = useRef(readView(project.id) === null);
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -667,6 +682,23 @@ export function PlotView({ session }: { session: Session }) {
     },
     [board, heights],
   );
+
+  useEffect(() => {
+    if (!board || !needFit.current || !wrap.current) return;
+    needFit.current = false;
+    fit(board);
+  }, [board, fit]);
+  useEffect(() => {
+    if (needFit.current) return;
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(VIEW_KEY(project.id), JSON.stringify(view));
+      } catch {
+        // Sem armazenamento: só não lembra a posição.
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [view, project.id]);
 
   const zoomAt = useCallback((factor: number, sx?: number, sy?: number) => {
     setView((v) => {

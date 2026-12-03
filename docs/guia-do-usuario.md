@@ -502,7 +502,8 @@ ligados por setas.
   **Ctrl+Y**) desfazem e refazem.
 - **Navegar:** arraste o fundo para mover; a **roda do mouse** (ou a pinça, na tela de toque)
   aproxima e afasta no ponto do mouse, e **Shift + roda** anda para os lados;
-  **⤢** mostra o quadro inteiro.
+  **⤢** mostra o quadro inteiro. Ao voltar ao Enredo, o quadro abre onde você o deixou (posição e
+  zoom, neste computador); na primeira vez, abre centralizado nos cartões.
 
 O quadro fica em `.talia/enredo.json` e vai junto no sync; se ele mudar em dois computadores, os
 cartões e ligações dos dois são juntados.

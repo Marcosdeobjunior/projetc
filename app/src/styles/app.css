@@ -13896,8 +13896,13 @@ tr:hover .lx-actions .icon-btn,
   color: var(--fg);
   font: 13px var(--font-ui);
 }
+/* Tamanho fixo: o texto longo rola dentro da caixa. */
 .plot-inspector textarea {
-  resize: vertical;
+  height: 120px;
+  min-height: 120px;
+  max-height: 120px;
+  resize: none;
+  overflow-y: auto;
   font-family: var(--font-text);
   line-height: 1.45;
 }
