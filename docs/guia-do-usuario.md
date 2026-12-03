@@ -477,12 +477,13 @@ ligados por setas.
   **Criar na linha do tempo**) cria a ficha com o título do cartão e liga os dois.
 - **Imagem:** o cartão de uma ficha com imagem mostra a imagem dela; qualquer cartão pode ter a
   sua (painel → **Imagem**, um anexo do projeto ou "Escolher arquivo…", que copia para `anexos/`).
-- **Novo cartão pelo botão direito:** no fundo, **Novo cartão aqui…** abre os tipos num
-  **círculo em volta do mouse**, com ícones; passando o mouse num ícone, ele se abre com o nome.
-  Um clique cria o cartão daquele tipo no ponto clicado. Esc fecha.
+- **Botão direito no fundo:** as ações rápidas aparecem num **círculo em volta do mouse**, com
+  ícones (novo cartão, personagem/lugar/data, ordenar por data, ver tudo); passando o mouse num
+  ícone, ele se abre com o nome. **Novo cartão aqui** troca o círculo pelos tipos de cartão, e um
+  clique cria o cartão daquele tipo no ponto clicado. Esc ou um clique fora fecha.
 - **Botão direito:** no cartão — renomear, novo cartão ligado, abrir texto, duplicar, imagem, tipo,
-  cor e **excluir** (vale para todos os selecionados); na ligação — inverter, estilo e excluir; no
-  fundo — novo cartão ali, adicionar ficha ou data, ordenar por data e ver tudo.
+  cor e **excluir** (vale para todos os selecionados); na ligação — inverter, estilo e excluir. O
+  menu rola com a roda do mouse quando não cabe na tela.
 - **Datas:** no painel do cartão, **Data** escolhe o dia da história — com dia, mês e ano do
   calendário do mundo, se a linha do tempo usa um, ou "Dia N". Num cartão de cena, a data é a da
   cena na linha do tempo; num de acontecimento, a do acontecimento (mudar aqui muda lá). A data

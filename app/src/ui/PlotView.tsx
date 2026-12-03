@@ -187,24 +187,36 @@ const TYPE_ICON: Record<CardType, string> = {
  * Tipos do cartão novo em círculo em volta do mouse; o nome aparece ao passar o
  * mouse (ou com o foco do teclado). Esc ou clique fora fecha.
  */
-function RadialTypes({
+interface RadialItem {
+  key: string;
+  label: string;
+  icon: string;
+  color: CardColor;
+}
+
+/** Botões em círculo em volta do mouse: só ícones; o nome aparece ao passar o mouse. */
+function Radial({
   x,
   y,
+  label,
+  items,
   onPick,
   onClose,
 }: {
   x: number;
   y: number;
-  onPick(t: CardType): void;
+  label: string;
+  items: RadialItem[];
+  onPick(key: string): void;
   onClose(): void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // Longe das bordas da janela, para o círculo caber inteiro.
-  const R = 78;
+  const R = items.length > 5 ? 78 : 64;
   const cx = Math.max(R + 70, Math.min(x, window.innerWidth - R - 70));
   const cy = Math.max(R + 30, Math.min(y, window.innerHeight - R - 30));
   useEffect(() => {
-    // O foco fica no círculo (Tab passa pelos tipos) sem abrir o nome de nenhum.
+    // O foco fica no círculo (Tab passa pelos itens) sem abrir o nome de nenhum.
     ref.current?.focus();
     const away = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
@@ -223,33 +235,48 @@ function RadialTypes({
       className="plot-radial"
       role="menu"
       tabIndex={-1}
-      aria-label="Tipo do cartão novo"
+      aria-label={label}
       style={{ left: cx, top: cy }}
       onPointerDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
       <span className="plot-radial-center" aria-hidden="true" />
-      {QUICK_TYPES.map((t, i) => {
-        const a = -Math.PI / 2 + (i * 2 * Math.PI) / QUICK_TYPES.length;
+      {items.map((it, i) => {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / items.length;
         const left = Math.cos(a) * R;
         return (
           <button
-            key={t}
+            key={it.key}
             type="button"
             role="menuitem"
-            className={`plot-radial-item c-${TYPE_COLOR[t]}` + (left < -1 ? " left" : "")}
+            className={`plot-radial-item c-${it.color}` + (left < -1 ? " left" : "")}
             style={{ left, top: Math.sin(a) * R }}
-            aria-label={TYPE_LABEL[t]}
-            onClick={() => onPick(t)}
+            aria-label={it.label}
+            onClick={() => onPick(it.key)}
           >
-            <Icon name={TYPE_ICON[t]} size={17} />
-            <span>{TYPE_LABEL[t]}</span>
+            <Icon name={it.icon} size={17} />
+            <span>{it.label}</span>
           </button>
         );
       })}
     </div>
   );
 }
+
+const TYPE_ITEMS: RadialItem[] = QUICK_TYPES.map((t) => ({
+  key: t,
+  label: TYPE_LABEL[t],
+  icon: TYPE_ICON[t],
+  color: TYPE_COLOR[t],
+}));
+
+/** Ações do botão direito no fundo do quadro. */
+const BG_ITEMS: RadialItem[] = [
+  { key: "new", label: "Novo cartão aqui", icon: "plus", color: "azul" },
+  { key: "picker", label: "Personagem, lugar, data…", icon: "person", color: "verde" },
+  { key: "byDate", label: "Ordenar por data", icon: "calendar", color: "amarelo" },
+  { key: "fit", label: "Ver tudo", icon: "expand", color: "roxo" },
+];
 
 /** Menu do botão direito do quadro (cartão, ligação ou fundo). */
 function PlotMenu({
@@ -283,11 +310,15 @@ function PlotMenu({
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", key);
-    window.addEventListener("wheel", onClose, { passive: true });
+    // A roda rola o menu por dentro; fora dele, fecha (o quadro vai se mexer).
+    const wheel = (e: WheelEvent) => {
+      if (!el?.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("wheel", wheel, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", away, true);
       window.removeEventListener("keydown", key);
-      window.removeEventListener("wheel", onClose);
+      window.removeEventListener("wheel", wheel);
     };
   }, [x, y, onClose]);
   const run = (act?: string, arg?: string) => {
@@ -305,12 +336,12 @@ function PlotMenu({
     >
       {items.map((it, i) =>
         it.section ? (
-          <div key={i} className="ctx-label">
+          <div key={i} className="plot-menu-section">
             {it.section}
           </div>
         ) : it.types !== undefined ? (
           it.types ? (
-            <div key={i} className="plot-types menu">
+            <div key={i} className="plot-types in-menu">
               {QUICK_TYPES.map((t) => (
                 <button
                   key={t}
@@ -320,6 +351,7 @@ function PlotMenu({
                   className={`c-${TYPE_COLOR[t]}` + (it.current === t ? " on" : "")}
                   onClick={() => run("type", t)}
                 >
+                  <Icon name={TYPE_ICON[t]} size={13} />
                   {TYPE_LABEL[t]}
                 </button>
               ))}
@@ -330,7 +362,7 @@ function PlotMenu({
             </div>
           )
         ) : it.colors ? (
-          <div key={i} className="plot-colors menu">
+          <div key={i} className="plot-colors in-menu">
             {CARD_COLORS.map((col) => (
               <button
                 key={col}
@@ -381,6 +413,8 @@ export function PlotView({ session }: { session: Session }) {
     x: number;
     y: number;
     at: { x: number; y: number };
+    /** "acoes": o que fazer no fundo; "tipos": o tipo do cartão novo. */
+    mode: "acoes" | "tipos";
   } | null>(null);
   const addAttachments = useApp((s) => s.addAttachments);
   const imageInput = useRef<HTMLInputElement>(null);
@@ -1036,13 +1070,8 @@ export function PlotView({ session }: { session: Session }) {
   /** Itens do menu do botão direito (só dados; as ações ficam em `menuAction`). */
   const menuItems = (m: Menu): MenuItem[] => {
     const t = m.target;
-    if (t.kind === "bg")
-      return [
-        { label: "Novo cartão aqui…", icon: "plus", act: "new" },
-        { label: "Personagem, lugar, data…", icon: "person", act: "picker" },
-        { label: "Ordenar por data", icon: "calendar", act: "byDate" },
-        { label: "Ver tudo", icon: "expand", act: "fit" },
-      ];
+    // O fundo usa o círculo de ações (Radial), não este menu.
+    if (t.kind === "bg") return [];
     if (t.kind === "link") {
       const l = board.links.find((x) => x.id === t.id);
       if (!l) return [];
@@ -1104,7 +1133,7 @@ export function PlotView({ session }: { session: Session }) {
   const menuAction = (m: Menu, act: string, arg?: string) => {
     const t = m.target;
     if (t.kind === "bg") {
-      if (act === "new") setRadial({ x: m.x, y: m.y, at: t.at });
+      if (act === "new") setRadial({ x: m.x, y: m.y, at: t.at, mode: "tipos" });
       else if (act === "picker") setPicker("personagens");
       else if (act === "byDate") byDate();
       else if (act === "fit") fit();
@@ -1245,10 +1274,12 @@ export function PlotView({ session }: { session: Session }) {
         )
           return;
         e.preventDefault();
-        setMenu({
+        setMenu(null);
+        setRadial({
           x: e.clientX,
           y: e.clientY,
-          target: { kind: "bg", at: toBoard(e.clientX, e.clientY) },
+          at: toBoard(e.clientX, e.clientY),
+          mode: "acoes",
         });
       }}
       onPointerDown={onBackgroundDown}
@@ -1641,12 +1672,27 @@ export function PlotView({ session }: { session: Session }) {
       />
 
       {radial && (
-        <RadialTypes
+        <Radial
+          key={radial.mode}
           x={radial.x}
           y={radial.y}
+          label={radial.mode === "tipos" ? "Tipo do cartão novo" : "Ações do quadro"}
+          items={radial.mode === "tipos" ? TYPE_ITEMS : BG_ITEMS}
           onClose={() => setRadial(null)}
-          onPick={(type) => {
+          onPick={(key) => {
+            if (radial.mode === "acoes") {
+              if (key === "new") setRadial({ ...radial, mode: "tipos" });
+              else {
+                setRadial(null);
+                menuAction(
+                  { x: radial.x, y: radial.y, target: { kind: "bg", at: radial.at } },
+                  key,
+                );
+              }
+              return;
+            }
             setRadial(null);
+            const type = key as CardType;
             const card = newCard(
               { x: radial.at.x - CARD_W / 2, y: radial.at.y - 30 },
               { type: type === "livre" ? undefined : type, color: TYPE_COLOR[type] },
