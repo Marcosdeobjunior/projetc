@@ -13449,3 +13449,10 @@ tr:hover .lx-actions .icon-btn,
 .wm-export-layers input[type="checkbox"] {
   accent-color: var(--accent);
 }
+.wm-export .segmented button {
+  justify-content: center;
+  text-align: center;
+}
+.wm-export .field-hint {
+  text-align: center;
+}
