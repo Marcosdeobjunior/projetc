@@ -140,6 +140,8 @@ app/
       links.ts            findWikiLinks, titleIndex, mentionMatcher, buildGraph, egoGraph,
                           renameLinksInText, linkEdits
       context.ts          KIND_LABEL, suggestLinks, createLinkContext (ponte editor ↔ store)
+    plot/board.ts         Enredo: PlotBoard (enredo.json), sanitizePlot, addCard/addLink/
+                          moveCards/removeItems/duplicateCards, mergePlot, edgePoint
     search/search.ts      fold (sem acento/maiúscula, mesmo tamanho), findAll, snippet, searchProject
     sync/
       engine.ts           decide (três vias), hashLocal, planSync, applySync, sync.json
@@ -170,7 +172,7 @@ app/
       comments.ts         useComments: comentários da cena aberta, painel e destaque
     ui/                   Telas: Home, Workspace (trilho + painel do Manuscrito), VaultSwitcher,
                           ManuscriptTree, WorldView (Mundo), GalleryView (Anexos), SearchPanel,
-                          GraphView, graphCanvas, MiniMap, Settings,
+                          GraphView, graphCanvas, MiniMap, PlotView (Enredo), Settings,
                           HistoryView, TrashView, ExportView, BookDesignView, Book3D, DocPreview,
                           InlineEdit, Icon
     styles/               app.css (tema claro/escuro por CSS variables), fonts.css (@fontsource)
@@ -913,6 +915,12 @@ changed)`), onde `changed` são os textos alterados de cada lado nesta rodada �
   computadores criaram "Cena 2" no mesmo capítulo: um vira `cena-2-2.md`).
 - Sem `projectBase` (primeira sync de um projeto que já existia dos dois lados), a base é o
   local sem capítulos e notas — ou seja, tudo é tratado como "criado" e unido.
+
+### 11.4.1 Junção de `enredo.json`
+
+Em conflito, `mergePlot` (`plot/board.ts`) junta cartões e ligações pelo id: entra o que só um
+lado tem; quando os dois têm o mesmo id, vale o local. Sem base, uma exclusão feita só de um lado
+volta (nada se perde).
 
 ### 11.5 Quando sincroniza
 

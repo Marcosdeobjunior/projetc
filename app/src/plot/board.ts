@@ -1,0 +1,248 @@
+import type { VaultFs } from "../platform/types";
+
+/*
+ * Enredo: um quadro livre (mapa mental) com cartões e ligações entre eles.
+ * Fica em `.talia/enredo.json`. Funções puras: a tela só chama estas e grava.
+ */
+
+export const PLOT_FILE = ".talia/enredo.json";
+
+export const CARD_COLORS = ["padrao", "amarelo", "vermelho", "verde", "azul", "roxo"] as const;
+export type CardColor = (typeof CARD_COLORS)[number];
+
+export const LINK_STYLES = ["seta", "linha", "dupla", "tracejada"] as const;
+export type LinkStyle = (typeof LINK_STYLES)[number];
+
+export interface PlotCard {
+  id: string;
+  /** Canto superior esquerdo, em pixels do quadro (zoom 100%). */
+  x: number;
+  y: number;
+  /** Largura em pixels do quadro. */
+  w: number;
+  title: string;
+  text: string;
+  color: CardColor;
+  /** Cena ou nota do projeto que o cartão representa (abre com um clique). */
+  docId?: string;
+}
+
+export interface PlotLink {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+  style: LinkStyle;
+}
+
+export interface PlotBoard {
+  format: 1;
+  cards: PlotCard[];
+  links: PlotLink[];
+}
+
+export const EMPTY_BOARD: PlotBoard = { format: 1, cards: [], links: [] };
+export const CARD_W = 200;
+const MAX_CARDS = 2000;
+const MAX_LINKS = 4000;
+const MAX_TITLE = 200;
+const MAX_TEXT = 5000;
+const MAX_LABEL = 80;
+const LIMIT = 1e6;
+
+export const newPlotId = (prefix: "cd" | "lk") =>
+  `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+const num = (v: unknown, min: number, max: number, def: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
+const ID = /^[A-Za-z0-9_-]{1,40}$/;
+const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
+
+/** Confere cada campo (o arquivo pode ter sido editado fora do app ou chegado pelo Drive). */
+export function sanitizePlot(raw: unknown): PlotBoard {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const cards: PlotCard[] = [];
+  const ids = new Set<string>();
+  for (const c of Array.isArray(o.cards) ? o.cards : []) {
+    if (cards.length >= MAX_CARDS) break;
+    if (!c || typeof c !== "object") continue;
+    const r = c as Record<string, unknown>;
+    if (!isId(r.id) || ids.has(r.id)) continue;
+    ids.add(r.id);
+    const card: PlotCard = {
+      id: r.id,
+      x: Math.round(num(r.x, -LIMIT, LIMIT, 0)),
+      y: Math.round(num(r.y, -LIMIT, LIMIT, 0)),
+      w: Math.round(num(r.w, 120, 600, CARD_W)),
+      title: str(r.title, MAX_TITLE),
+      text: str(r.text, MAX_TEXT),
+      color: CARD_COLORS.includes(r.color as CardColor) ? (r.color as CardColor) : "padrao",
+    };
+    if (isId(r.docId)) card.docId = r.docId;
+    cards.push(card);
+  }
+  const links: PlotLink[] = [];
+  const linkIds = new Set<string>();
+  for (const l of Array.isArray(o.links) ? o.links : []) {
+    if (links.length >= MAX_LINKS) break;
+    if (!l || typeof l !== "object") continue;
+    const r = l as Record<string, unknown>;
+    if (!isId(r.id) || linkIds.has(r.id)) continue;
+    if (!isId(r.from) || !isId(r.to) || r.from === r.to) continue;
+    if (!ids.has(r.from) || !ids.has(r.to)) continue;
+    linkIds.add(r.id);
+    links.push({
+      id: r.id,
+      from: r.from,
+      to: r.to,
+      label: str(r.label, MAX_LABEL),
+      style: LINK_STYLES.includes(r.style as LinkStyle) ? (r.style as LinkStyle) : "seta",
+    });
+  }
+  return { format: 1, cards, links };
+}
+
+export function parsePlot(text: string | null): PlotBoard {
+  if (!text) return EMPTY_BOARD;
+  try {
+    return sanitizePlot(JSON.parse(text));
+  } catch {
+    return EMPTY_BOARD;
+  }
+}
+
+export const serializePlot = (b: PlotBoard) => JSON.stringify(b, null, 1) + "\n";
+
+export async function loadPlot(fs: VaultFs): Promise<PlotBoard> {
+  return parsePlot(await fs.readText(PLOT_FILE));
+}
+
+export async function savePlot(fs: VaultFs, board: PlotBoard) {
+  await fs.writeText(PLOT_FILE, serializePlot(board));
+}
+
+/* ---------- Mudanças (cada uma devolve um quadro novo) ---------- */
+
+export function addCard(b: PlotBoard, card: Partial<PlotCard> & { x: number; y: number }) {
+  const c: PlotCard = {
+    id: newPlotId("cd"),
+    w: CARD_W,
+    title: "",
+    text: "",
+    color: "padrao",
+    ...card,
+  };
+  return { board: { ...b, cards: [...b.cards, c] }, card: c };
+}
+
+export function updateCard(b: PlotBoard, id: string, patch: Partial<Omit<PlotCard, "id">>) {
+  return { ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, ...patch } : c)) };
+}
+
+export function moveCards(b: PlotBoard, ids: Iterable<string>, dx: number, dy: number) {
+  const set = new Set(ids);
+  if (!set.size || (!dx && !dy)) return b;
+  return {
+    ...b,
+    cards: b.cards.map((c) =>
+      set.has(c.id) ? { ...c, x: Math.round(c.x + dx), y: Math.round(c.y + dy) } : c,
+    ),
+  };
+}
+
+/** Tira cartões e ligações; ligações de um cartão tirado saem junto. */
+export function removeItems(b: PlotBoard, ids: Iterable<string>) {
+  const set = new Set(ids);
+  const cards = b.cards.filter((c) => !set.has(c.id));
+  const left = new Set(cards.map((c) => c.id));
+  const links = b.links.filter((l) => !set.has(l.id) && left.has(l.from) && left.has(l.to));
+  return { ...b, cards, links };
+}
+
+/** Liga dois cartões. Não liga um cartão a ele mesmo nem repete a mesma ligação. */
+export function addLink(b: PlotBoard, from: string, to: string) {
+  if (from === to) return { board: b, link: null };
+  const has = (id: string) => b.cards.some((c) => c.id === id);
+  if (!has(from) || !has(to)) return { board: b, link: null };
+  const dup = b.links.find(
+    (l) => (l.from === from && l.to === to) || (l.from === to && l.to === from),
+  );
+  if (dup) return { board: b, link: dup };
+  const link: PlotLink = { id: newPlotId("lk"), from, to, label: "", style: "seta" };
+  return { board: { ...b, links: [...b.links, link] }, link };
+}
+
+export function updateLink(b: PlotBoard, id: string, patch: Partial<Omit<PlotLink, "id">>) {
+  return { ...b, links: b.links.map((l) => (l.id === id ? { ...l, ...patch } : l)) };
+}
+
+/** Duplica cartões (e as ligações entre eles), um pouco deslocados. */
+export function duplicateCards(b: PlotBoard, ids: Iterable<string>, offset = 24) {
+  const set = new Set(ids);
+  const map = new Map<string, string>();
+  const copies: PlotCard[] = [];
+  for (const c of b.cards) {
+    if (!set.has(c.id)) continue;
+    const id = newPlotId("cd");
+    map.set(c.id, id);
+    copies.push({ ...c, id, x: c.x + offset, y: c.y + offset });
+  }
+  const links = b.links
+    .filter((l) => map.has(l.from) && map.has(l.to))
+    .map((l) => ({ ...l, id: newPlotId("lk"), from: map.get(l.from)!, to: map.get(l.to)! }));
+  return {
+    board: { ...b, cards: [...b.cards, ...copies], links: [...b.links, ...links] },
+    ids: copies.map((c) => c.id),
+  };
+}
+
+/** Retângulo que contém todos os cartões (altura estimada), ou null se o quadro está vazio. */
+export function boardBounds(b: PlotBoard, heights: Record<string, number> = {}) {
+  if (!b.cards.length) return null;
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const c of b.cards) {
+    x0 = Math.min(x0, c.x);
+    y0 = Math.min(y0, c.y);
+    x1 = Math.max(x1, c.x + c.w);
+    y1 = Math.max(y1, c.y + (heights[c.id] ?? 90));
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/**
+ * Junta duas versões do quadro (sync: mudou nos dois computadores). Cartões e
+ * ligações são juntados pelo id; quando os dois lados têm o mesmo, vale o local.
+ * Nada some: o que só um lado tem entra.
+ */
+export function mergePlot(local: PlotBoard, remote: PlotBoard): PlotBoard {
+  const cardIds = new Set(local.cards.map((c) => c.id));
+  const linkIds = new Set(local.links.map((l) => l.id));
+  return sanitizePlot({
+    format: 1,
+    cards: [...local.cards, ...remote.cards.filter((c) => !cardIds.has(c.id))],
+    links: [...local.links, ...remote.links.filter((l) => !linkIds.has(l.id))],
+  });
+}
+
+/**
+ * Ponto onde a reta do centro do cartão até `toward` cruza a borda dele (para a
+ * ligação começar e terminar na borda, e não no meio do cartão).
+ */
+export function edgePoint(
+  r: { x: number; y: number; w: number; h: number },
+  toward: { x: number; y: number },
+) {
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  const dx = toward.x - cx;
+  const dy = toward.y - cy;
+  if (!dx && !dy) return { x: cx, y: cy };
+  const sx = dx ? r.w / 2 / Math.abs(dx) : Infinity;
+  const sy = dy ? r.h / 2 / Math.abs(dy) : Infinity;
+  const s = Math.min(sx, sy);
+  return { x: cx + dx * s, y: cy + dy * s };
+}

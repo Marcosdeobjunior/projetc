@@ -8,6 +8,7 @@ import { ManuscriptTree } from "./ManuscriptTree";
 import { GraphView } from "./GraphView";
 import { WorldMapView } from "./WorldMapView";
 import { WorldView } from "./WorldView";
+import { PlotView } from "./PlotView";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { InlineEdit } from "./InlineEdit";
 import { Settings, type SettingsTab } from "./Settings";
@@ -267,6 +268,7 @@ export function Workspace({ session }: { session: Session }) {
               [
                 ["attachments", "image", "Anexos", "Galeria de imagens, vídeos e arquivos"],
                 ["world", "globe", "Mundo", "Personagens, lugares e ideias do projeto"],
+                ["plot", "graph", "Enredo", "Mapa mental do enredo: cartões, cenas e ligações"],
                 ["map", "planet", "Mapa", "Mapa-múndi: gere e edite o mapa do seu mundo"],
                 [
                   "design",
@@ -361,17 +363,19 @@ export function Workspace({ session }: { session: Session }) {
                   ? "Elo"
                   : view === "world"
                     ? "Mundo"
-                    : view === "map"
-                      ? "Mapa-múndi"
-                      : view === "design"
-                        ? "Diagramação"
-                        : view === "attachments"
-                          ? "Anexos"
-                          : view === "history"
-                            ? "Histórico de versões"
-                            : view === "trash"
-                              ? "Lixeira"
-                              : "Configurações"}
+                    : view === "plot"
+                      ? "Enredo"
+                      : view === "map"
+                        ? "Mapa-múndi"
+                        : view === "design"
+                          ? "Diagramação"
+                          : view === "attachments"
+                            ? "Anexos"
+                            : view === "history"
+                              ? "Histórico de versões"
+                              : view === "trash"
+                                ? "Lixeira"
+                                : "Configurações"}
               </span>
             </div>
           ) : active ? (
@@ -423,6 +427,8 @@ export function Workspace({ session }: { session: Session }) {
             <GraphView session={session} />
           ) : view === "world" ? (
             <WorldView session={session} />
+          ) : view === "plot" ? (
+            <PlotView session={session} />
           ) : view === "map" ? (
             <WorldMapView session={session} />
           ) : view === "design" ? (

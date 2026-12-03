@@ -180,7 +180,9 @@ A barra é um **trilho estreito** com as seções do projeto. Do alto para baixo
    abre a primeira cena) e mostra o painel. O app lembra se ele ficou aberto.
 4. **Anexos** — abre a [galeria](#33-anexos) com os arquivos do projeto.
 5. **Mundo** — personagens, lugares, ideias, calendários, idiomas e organizações (as notas) em cartões.
-6. No rodapé, **Música** (o player), **Configurações** e **Lixeira**.
+6. **Enredo** — um [mapa mental](#35-enredo-mapa-mental) da história, com cartões e ligações.
+7. **Mapa** e **Diagramação** — o mapa-múndi e o projeto gráfico do livro.
+8. No rodapé, **Música** (o player), **Configurações** e **Lixeira**.
 
 No celular, com o painel do Manuscrito aberto, o trilho mostra só os ícones.
 
@@ -455,6 +457,31 @@ arquivo para a Lixeira. Veja também [Anexos](#5-anexos-imagens-vídeos-áudios-
   menu.
 
 ---
+
+### 3.5 Enredo (mapa mental)
+
+**Enredo** abre um quadro livre para pensar a história: cartões com ideias, cenas e personagens,
+ligados por setas.
+
+- **Criar cartões:** clique duas vezes no fundo, ou use **+ Cartão**. **Cena ou ficha…** cria um
+  cartão ligado a uma cena ou a uma ficha do Mundo (o cartão mostra o tipo e o começo do texto,
+  e o ícone de folha abre o texto). **Montar com as cenas** cria um cartão por cena, em colunas por
+  capítulo, já ligados na ordem do livro.
+- **Ligar:** passe o mouse num cartão e puxe a **bolinha** da borda até outro cartão. Soltando no
+  vazio, nasce um cartão novo já ligado. Com um cartão selecionado, **Tab** cria o próximo, ligado
+  a ele.
+- **Editar:** clique duas vezes num cartão para mudar o título. Com um cartão selecionado, o painel
+  da direita tem título, **anotações**, **cor**, a cena ou ficha ligada e a largura. Clicando numa
+  ligação, dá para escrever um **rótulo** ("causa", "revela"…), trocar o estilo (seta, linha, seta
+  dupla, tracejada) ou inverter o sentido.
+- **Mover e organizar:** arraste os cartões; **Shift + arrastar** no fundo seleciona vários (ou
+  Shift + clique); **Ctrl+D** duplica, **Delete** exclui, **Ctrl+Z** / **Ctrl+Shift+Z** (ou
+  **Ctrl+Y**) desfazem e refazem.
+- **Navegar:** arraste o fundo para mover; **Ctrl + roda** (ou a pinça, na tela de toque) aproxima;
+  **⤢** mostra o quadro inteiro.
+
+O quadro fica em `.talia/enredo.json` e vai junto no sync; se ele mudar em dois computadores, os
+cartões e ligações dos dois são juntados.
 
 ## 4. O editor
 

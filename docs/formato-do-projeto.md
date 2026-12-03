@@ -30,6 +30,7 @@ A Casa das Marés/                       ← raiz do projeto (nome legível, com
     comentarios/
       sc_3f9a1c2b7d4e.json              ← comentários de uma cena/nota (só se houver)
     linha-do-tempo.json                 ← dias da história das cenas e acontecimentos
+    enredo.json                         ← quadro do Enredo (cartões e ligações)
     idiomas/
       nt_8c2d0e1f9a3b.json              ← idioma inventado de uma nota de idioma (só se houver)
     escrita.json                        ← palavras escritas por dia e meta diária
@@ -271,6 +272,54 @@ comentário; ao excluir o último, ele é removido.
   arquivo danificado é lido como sem comentários (não é apagado).
 - Vai para o Drive como qualquer arquivo (em conflito, fica a versão local e a remota vai para a
   lixeira).
+
+---
+
+## `.talia/enredo.json`
+
+Quadro do **Enredo** (mapa mental; `plot/board.ts`). Só existe depois do primeiro cartão.
+
+```json
+{
+  "format": 1,
+  "cards": [
+    {
+      "id": "cd_1a2b3c4d5e6f",
+      "x": 0,
+      "y": 0,
+      "w": 200,
+      "title": "A carta",
+      "text": "",
+      "color": "amarelo",
+      "docId": "sc_3f9a1c2b7d4e"
+    }
+  ],
+  "links": [
+    {
+      "id": "lk_9f8e7d6c5b4a",
+      "from": "cd_1a2b3c4d5e6f",
+      "to": "cd_0f1e2d3c4b5a",
+      "label": "revela",
+      "style": "seta"
+    }
+  ]
+}
+```
+
+| Campo            | Descrição                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `cards[].x`, `y` | Canto superior esquerdo, em pixels do quadro (zoom 100%), de −1 000 000 a 1 000 000             |
+| `cards[].w`      | Largura (120 a 600; padrão 200)                                                                 |
+| `cards[].title`  | Título (até 200 caracteres); vazio com `docId` mostra o nome da cena ou ficha                   |
+| `cards[].text`   | Anotações (até 5000 caracteres)                                                                 |
+| `cards[].color`  | `padrao`, `amarelo`, `vermelho`, `verde`, `azul` ou `roxo`                                      |
+| `cards[].docId`  | Opcional: id da cena ou nota que o cartão representa                                            |
+| `links[]`        | `from`/`to` (ids de cartões), `label` (até 80), `style` (`seta`, `linha`, `dupla`, `tracejada`) |
+
+Lido com `sanitizePlot`: ids inválidos ou repetidos, ligações de um cartão a ele mesmo ou para
+cartões que não existem são ignorados; arquivo danificado é lido como quadro vazio. No sync, se
+mudou nos dois computadores, os dois quadros são juntados pelo id (vale o local quando os dois
+têm o mesmo cartão ou ligação).
 
 ---
 

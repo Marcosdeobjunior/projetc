@@ -68,6 +68,7 @@ export interface Session {
     | "editor"
     | "graph"
     | "world"
+    | "plot"
     | "map"
     | "design"
     | "attachments"
