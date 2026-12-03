@@ -127,3 +127,25 @@ describe("ferramentas novas de terreno", () => {
     expect(land(applyGlobal(h, "mar-desce"))).toBeGreaterThan(land(h));
   });
 });
+
+describe("pincel no globo (esfera)", () => {
+  it("perto do polo pinta um círculo na superfície, também do outro lado do polo", () => {
+    const h = new Uint8Array(COLS * ROWS).fill(SEA - 30);
+    // Centro a 87°N, longitude 0 (coluna 180); raio de 6° passa por cima do polo.
+    const out = paintTerrain(h, 180, 3, 6, "terra", 3, SEA + 8, true);
+    const changed = (cx: number, cy: number) => out[cy * COLS + cx] !== h[cy * COLS + cx];
+    expect(changed(180, 3)).toBe(true);
+    // Mesma latitude, 40° de longitude de distância: ~2° de arco, dentro do pincel.
+    expect(changed(220, 3)).toBe(true);
+    // Do outro lado do polo (longitude 180°, a 88°N): ~5° de arco, ainda dentro.
+    expect(changed(0, 2)).toBe(true);
+    // Longe (80°N, mesmo meridiano): ~7° de arco, fora.
+    expect(changed(180, 10)).toBe(false);
+  });
+
+  it("no plano o pincel continua um círculo na grade", () => {
+    const h = new Uint8Array(COLS * ROWS).fill(SEA - 30);
+    const out = paintTerrain(h, 180, 3, 6, "terra", 3);
+    expect(out[3 * COLS + 220]).toBe(h[3 * COLS + 220]);
+  });
+});

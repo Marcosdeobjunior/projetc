@@ -648,11 +648,19 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         const [lon, lat] = toLonLat(cell[0], cell[1]);
         ctx.beginPath();
         let first = true;
-        for (let k = 0; k <= 48; k++) {
-          const a = (k / 48) * Math.PI * 2;
-          const rr = q.brush * DEG;
-          const pl = lat + Math.sin(a) * rr;
-          const pn = lon + (Math.cos(a) * rr) / Math.max(0.15, Math.cos(lat));
+        // Círculo geodésico (o mesmo que a pincelada pinta, também sobre os polos).
+        const rr = q.brush * DEG;
+        for (let k = 0; k <= 64; k++) {
+          const a = (k / 64) * Math.PI * 2;
+          const pl = Math.asin(
+            Math.sin(lat) * Math.cos(rr) + Math.cos(lat) * Math.sin(rr) * Math.cos(a),
+          );
+          const pn =
+            lon +
+            Math.atan2(
+              Math.sin(a) * Math.sin(rr) * Math.cos(lat),
+              Math.cos(rr) - Math.sin(lat) * Math.sin(pl),
+            );
           const s = project(pn, pl);
           if (!s) continue;
           if (first) ctx.moveTo(s.x, s.y);

@@ -72,8 +72,55 @@ const grain = (x: number, y: number) =>
   0.25 * Math.sin(x * 4.1 - y * 3.7);
 
 /**
+ * Área de uma pincelada: as células a examinar (colunas podem dar a volta) e a
+ * distância de cada uma ao centro, em raios (0 no centro, 1 na borda).
+ * - Plano: círculo na grade (o que se vê no mapa plano).
+ * - Esfera (editar no globo): círculo de verdade na superfície, com `r` em graus
+ *   de arco. Perto dos polos ele abrange muitas colunas e pode passar por cima do
+ *   polo, como o círculo do pincel desenhado no globo.
+ */
+export function brushFootprint(x: number, y: number, r: number, sphere: boolean) {
+  if (!sphere)
+    return {
+      x0: Math.floor(x - r),
+      x1: Math.ceil(x + r),
+      y0: Math.max(0, Math.floor(y - r)),
+      y1: Math.min(ROWS - 1, Math.ceil(y + r)),
+      dist: (cx: number, cy: number) => Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / r,
+    };
+  const rad = Math.PI / 180;
+  // Célula (x, y) → latitude/longitude em graus (grade de 1° por célula).
+  const lat0 = (90 - (y * 180) / ROWS) * rad;
+  const lon0 = ((x * 360) / COLS) * rad;
+  const rr = ((r * 180) / ROWS) * rad;
+  const top = y - r; // linhas além do polo: o círculo passa por cima dele
+  const bottom = y + r;
+  const overPole = top <= 0 || bottom >= ROWS;
+  // Meia largura em colunas: maior na latitude mais perto do polo dentro do círculo.
+  const edgeLat = Math.min(Math.PI / 2, Math.abs(lat0) + rr);
+  const half = overPole
+    ? COLS / 2
+    : Math.min(COLS / 2, Math.ceil(r / Math.max(1e-3, Math.cos(edgeLat))) + 1);
+  return {
+    x0: Math.floor(x - half),
+    x1: overPole ? Math.floor(x - half) + COLS - 1 : Math.ceil(x + half),
+    y0: Math.max(0, Math.floor(top)),
+    y1: Math.min(ROWS - 1, Math.ceil(bottom)),
+    dist: (cx: number, cy: number) => {
+      const lat = (90 - ((cy + 0.5) * 180) / ROWS) * rad;
+      const dl = (((cx + 0.5) * 360) / COLS) * rad - lon0;
+      const s1 = Math.sin((lat - lat0) / 2);
+      const s2 = Math.sin(dl / 2);
+      const a = s1 * s1 + Math.cos(lat) * Math.cos(lat0) * s2 * s2;
+      return (2 * Math.asin(Math.min(1, Math.sqrt(a)))) / rr;
+    },
+  };
+}
+
+/**
  * Uma pincelada em (x, y) com raio `r` (células) e força 1–3. `level` é a altura
- * de referência do "Aplainar" (onde o traço começou).
+ * de referência do "Aplainar" (onde o traço começou). `sphere`: pincel medido na
+ * superfície do planeta (ao editar no globo; veja `brushFootprint`).
  */
 export function paintTerrain(
   h: Uint8Array,
@@ -83,12 +130,14 @@ export function paintTerrain(
   kind: BrushKind,
   strength = 2,
   level = SEA + 8,
+  sphere = false,
 ): Uint8Array {
   const out = new Uint8Array(h);
   const k = strength / 2;
-  for (let cy = Math.max(0, Math.floor(y - r)); cy <= Math.min(ROWS - 1, Math.ceil(y + r)); cy++)
-    for (let cx = Math.floor(x - r); cx <= Math.ceil(x + r); cx++) {
-      const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / r;
+  const foot = brushFootprint(x, y, r, sphere);
+  for (let cy = foot.y0; cy <= foot.y1; cy++)
+    for (let cx = foot.x0; cx <= foot.x1; cx++) {
+      const d = foot.dist(cx, cy);
       if (d >= 1) continue;
       const f = (1 - d * d) * (1 - d * d);
       const i = cy * COLS + wrapCol(cx);
@@ -169,14 +218,9 @@ export function paintTerrain(
       out[i] = Math.max(0, Math.min(255, Math.round(n)));
     }
   if (kind === "erosao") {
-    const box = {
-      x0: Math.floor(x - r),
-      x1: Math.ceil(x + r),
-      y0: Math.max(0, Math.floor(y - r)),
-      y1: Math.min(ROWS - 1, Math.ceil(y + r)),
-    };
+    const { dist, ...box } = foot;
     erode(out, 3 + strength * 2, box, (cx, cy) => {
-      const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / r;
+      const d = dist(cx, cy);
       return d >= 1 ? 0 : (1 - d * d) * (1 - d * d);
     });
   }
@@ -185,9 +229,9 @@ export function paintTerrain(
     // (o lago enche até transbordar pela borda).
     let floor = 0;
     const ring: number[] = [];
-    for (let cy = Math.max(0, Math.floor(y - r)); cy <= Math.min(ROWS - 1, Math.ceil(y + r)); cy++)
-      for (let cx = Math.floor(x - r); cx <= Math.ceil(x + r); cx++) {
-        const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y) / r;
+    for (let cy = foot.y0; cy <= foot.y1; cy++)
+      for (let cx = foot.x0; cx <= foot.x1; cx++) {
+        const d = foot.dist(cx, cy);
         if (d >= 1) continue;
         const i = cy * COLS + wrapCol(cx);
         if (out[i]! < SEA) continue;

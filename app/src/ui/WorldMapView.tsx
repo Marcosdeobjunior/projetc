@@ -1142,7 +1142,9 @@ function WorldEditor({
       : undefined;
 
   const paint = (h: Uint8Array, x: number, y: number, level?: number) =>
-    paintTerrain(h, x, y, brush, brushKind, strength, level);
+    // No globo o pincel é medido na esfera (perto dos polos, o círculo da grade
+    // plana viraria uma faixa fina fora do lugar).
+    paintTerrain(h, x, y, brush, brushKind, strength, level, !!globePt.current);
 
   const drag = useRef<{
     x: number;
