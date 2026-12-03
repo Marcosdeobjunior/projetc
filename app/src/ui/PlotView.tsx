@@ -68,6 +68,9 @@ const unlink = (t: string) =>
   t.replace(/\[\[([^[\]|\n]+?)(?:\|([^[\]\n]*))?\]\]/g, (_, a: string, b?: string) =>
     (b ?? a).trim(),
   );
+/** Painéis por cima do quadro, onde a roda rola o conteúdo em vez de dar zoom. */
+const PANELS = ".plot-picker, .plot-inspector, .plot-tools, .plot-zoom, .plot-empty, .plot-menu";
+const inPanel = (t: EventTarget | null) => !!(t as Element | null)?.closest?.(PANELS);
 const clampS = (s: number) => Math.min(MAX_S, Math.max(MIN_S, s));
 
 type View = { x: number; y: number; s: number };
@@ -710,6 +713,8 @@ export function PlotView({ session }: { session: Session }) {
   /* ---------- Ponteiro ---------- */
 
   const onWheel = (e: React.WheelEvent) => {
+    // Nos painéis (lista para adicionar, painel do cartão…) a roda rola o painel.
+    if (inPanel(e.target)) return;
     const r = wrap.current!.getBoundingClientRect();
     if (e.shiftKey) {
       // Shift + roda: anda para os lados.
@@ -725,7 +730,9 @@ export function PlotView({ session }: { session: Session }) {
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const stop = (e: WheelEvent) => e.preventDefault();
+    const stop = (e: WheelEvent) => {
+      if (!inPanel(e.target)) e.preventDefault();
+    };
     el.addEventListener("wheel", stop, { passive: false });
     return () => el.removeEventListener("wheel", stop);
   }, [ready]);
