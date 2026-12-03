@@ -1192,11 +1192,10 @@ function WorldEditor({
         return;
       }
     }
-    try {
-      canvas.current!.setPointerCapture(e.pointerId);
-    } catch {
-      // (vindo do globo: o canvas plano está escondido)
-    }
+    // Vindo do globo, o ponteiro fica com o globo: se o plano (escondido) o
+    // capturasse, o resto do traço seria lido em coordenadas do plano e pintado
+    // em outro lugar do mapa.
+    if (!globePt.current) canvas.current!.setPointerCapture(e.pointerId);
     const [x, y] = toMap(e);
     if (tool === "mover") {
       const m = markerAt(x, y);
