@@ -173,12 +173,18 @@ function shape(cells: number[]): { x: number; y: number; angle: number; long: nu
   return { x: (((mx % COLS) + COLS) % COLS) + 0.5, y: my + 0.5, angle, long: Math.sqrt(l1 / l2) };
 }
 
-/** A célula do grupo mais perto do centro (o nome fica sobre a formação, não fora dela). */
-function anchor(cells: number[], s: { x: number; y: number }): number {
+/**
+ * A célula do grupo mais perto do centro (o nome fica sobre a formação, não fora
+ * dela). Com `inland` (distância até a água de cada célula), prefere células
+ * longe da água: o nome de uma península não fica por cima do mar ou do lago ao lado.
+ */
+function anchor(cells: number[], s: { x: number; y: number }, inland?: Uint8Array): number {
   let best = cells[0]!;
   let bd = Infinity;
   for (const c of cells) {
-    const d = Math.hypot(dCol(xOf(c) + 0.5, s.x), yOf(c) + 0.5 - s.y);
+    const d =
+      Math.hypot(dCol(xOf(c) + 0.5, s.x), yOf(c) + 0.5 - s.y) -
+      (inland ? Math.min(inland[c]!, 4) * 1.5 : 0);
     if (d < bd) {
       bd = d;
       best = c;
@@ -198,6 +204,30 @@ export function deriveGeography(
   const land = d.land;
   const sea = (c: number) => c >= 0 && !land[c] && d.lake[c]! < 0;
   const features: GeoFeature[] = [];
+  // Distância de cada célula de terra até a água (mar ou lago), até 6.
+  const inland = new Uint8Array(N).fill(6);
+  {
+    let q: number[] = [];
+    for (let c = 0; c < N; c++)
+      if (!land[c]) {
+        inland[c] = 0;
+        q.push(c);
+      }
+    for (let k = 1; k < 6 && q.length; k++) {
+      const next: number[] = [];
+      for (const c of q)
+        for (const [dx, dy] of N8) {
+          const y = yOf(c) + dy;
+          if (y < 0 || y >= ROWS) continue;
+          const j = y * COLS + ((xOf(c) + dx + COLS) % COLS);
+          if (inland[j]! > k) {
+            inland[j] = k;
+            next.push(j);
+          }
+        }
+      q = next;
+    }
+  }
   const featureAt = new Int16Array(N).fill(-1);
   const add = (
     kind: FeatureKind,
@@ -207,7 +237,7 @@ export function deriveGeography(
     own = true,
   ): GeoFeature => {
     const s = shape(cells);
-    const c = anchor(cells, s);
+    const c = anchor(cells, s, FEATURE_KINDS[kind].water ? undefined : inland);
     const f: GeoFeature = {
       kind,
       name,

@@ -218,8 +218,33 @@ export function drawHeights(d: Derived): Float32Array {
     }
     if (n) out[i] = Math.min(e[i]!, 2 * level - sum / n);
   }
+  polarSmooth(out);
   drawHeightsCache.set(d, out);
   return out;
+}
+
+/**
+ * Perto dos polos as células da grade são estreitíssimas no chão (a 85° uma
+ * célula tem 1/11 da largura da altura), e o relevo desenhado virava cunhas
+ * saindo do polo. Média leste-oeste em cada linha, na largura que dá a mesma
+ * escala nas duas direções (nada muda abaixo de ~60°).
+ */
+function polarSmooth(a: Float32Array) {
+  const row = new Float32Array(COLS);
+  for (let y = 0; y < ROWS; y++) {
+    const lat = (0.5 - (y + 0.5) / ROWS) * Math.PI;
+    const hw = Math.min(COLS / 2 - 1, Math.round((1 / Math.cos(lat) - 1) / 2));
+    if (hw < 1) continue;
+    const r = y * COLS;
+    // Soma corrida (a linha dá a volta).
+    let sum = 0;
+    for (let k = -hw; k <= hw; k++) sum += a[r + ((k + COLS) % COLS)]!;
+    for (let x = 0; x < COLS; x++) {
+      row[x] = sum / (2 * hw + 1);
+      sum += a[r + ((x + hw + 1) % COLS)]! - a[r + ((x - hw + COLS) % COLS)]!;
+    }
+    a.set(row, r);
+  }
 }
 
 /** Alturas para o sombreamento: cada lago vira terra plana no nível da margem. */
@@ -254,6 +279,7 @@ function shadeHeights(d: Derived): Float32Array {
       }
       if (n) out[i] = sum / n;
     }
+  polarSmooth(out);
   shadeHeightsCache.set(d, out);
   return out;
 }
@@ -377,6 +403,81 @@ function vnoise(x: number, y: number): number {
   return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
 }
 
+/** Ruído de valor 3D, suave, em [0, 1]. */
+function vnoise3(x: number, y: number, z: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const tx = x - xi;
+  const ty = y - yi;
+  const tz = z - zi;
+  const h = (a: number, b: number, c: number) => {
+    let n = (a * 374761393 + b * 668265263 + c * 1442695041) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const sx = tx * tx * (3 - 2 * tx);
+  const sy = ty * ty * (3 - 2 * ty);
+  const sz = tz * tz * (3 - 2 * tz);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  return l(
+    l(l(h(xi, yi, zi), h(xi + 1, yi, zi), sx), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), sx), sy),
+    l(
+      l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), sx),
+      l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), sx),
+      sy,
+    ),
+    sz,
+  );
+}
+
+/*
+ * Ruído medido na superfície do planeta (e não na grade plana): perto dos polos
+ * a grade espreme as colunas, e o ruído plano virava listras saindo do polo.
+ * `spherePoint` guarda o ponto atual (uma conta de seno e cosseno por pixel);
+ * `sn(f, seed)` dá o ruído com `f` ondas por célula (medidas no equador).
+ */
+const R_CELLS = COLS / (2 * Math.PI);
+let SPX = 0;
+let SPY = 0;
+let SPZ = 0;
+/** Cosseno da latitude do ponto atual (para medir distâncias leste-oeste). */
+let SPCOS = 1;
+function spherePoint(x: number, y: number) {
+  const lon = (x / COLS) * 2 * Math.PI;
+  const lat = (0.5 - y / ROWS) * Math.PI;
+  SPCOS = Math.cos(lat);
+  SPX = SPCOS * Math.cos(lon) * R_CELLS;
+  SPY = SPCOS * Math.sin(lon) * R_CELLS;
+  SPZ = Math.sin(lat) * R_CELLS;
+}
+function sn(f: number, seed = 0): number {
+  return vnoise3(SPX * f + seed * 7.31, SPY * f + seed * 3.17, SPZ * f + seed * 5.53);
+}
+
+/** Altura interpolada (Catmull-Rom): sem os "losangos" da bilinear de muito perto. */
+function heightAtCubic(h: ArrayLike<number>, x: number, y: number): number {
+  const fx = (((x - 0.5) % COLS) + COLS) % COLS;
+  const fy = Math.max(0, Math.min(ROWS - 1.001, y - 0.5));
+  const x1 = fx | 0;
+  const y1 = fy | 0;
+  const tx = fx - x1;
+  const ty = fy - y1;
+  const cr = (a: number, b: number, c: number, d: number, t: number) =>
+    b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  const row = (yy: number) => {
+    const r = Math.max(0, Math.min(ROWS - 1, yy)) * COLS;
+    return cr(
+      h[r + ((x1 - 1 + COLS) % COLS)]!,
+      h[r + x1]!,
+      h[r + ((x1 + 1) % COLS)]!,
+      h[r + ((x1 + 2) % COLS)]!,
+      tx,
+    );
+  };
+  return cr(row(y1 - 1), row(y1), row(y1 + 1), row(y1 + 2), ty);
+}
+
 /** Trecho do mapa (em células) para assar em alta resolução; `x` pode passar da borda. */
 export interface BaseRegion {
   x: number;
@@ -421,7 +522,15 @@ export function bakeBase(
     for (let pxx = 0; pxx < W; pxx++) {
       const x = ox + (pxx + 0.5) / res;
       const y = oy + (py + 0.5) / res;
-      const v = heightAt(h, x, y);
+      spherePoint(x, y);
+      // De perto: interpolação suave e um recorte fino na costa (que a grade de
+      // 1° por célula não tem), medido na esfera.
+      let v = fine ? heightAtCubic(h, x, y) : heightAt(h, x, y);
+      if (fine) {
+        const k = Math.max(0, 1 - Math.abs(v - SEA) / 9);
+        if (k > 0)
+          v += k * ((sn(4, 21) - 0.5) * 3.2 + (sn(11, 22) - 0.5) * 1.6 + (sn(30, 23) - 0.5) * 0.8);
+      }
       const cell =
         Math.max(0, Math.min(ROWS - 1, Math.floor(y))) * COLS +
         (((Math.floor(x) % COLS) + COLS) % COLS);
@@ -430,10 +539,8 @@ export function bakeBase(
       // temperatura é interpolada.
       let cl = cell;
       if (fine) {
-        const jx = (vnoise(x * 1.3, y * 1.3) - 0.5) * 0.9 + (vnoise(x * 4.1, y * 4.1) - 0.5) * 0.35;
-        const jy =
-          (vnoise(x * 1.3 + 17, y * 1.3 + 5) - 0.5) * 0.9 +
-          (vnoise(x * 4.1 + 9, y * 4.1) - 0.5) * 0.35;
+        const jx = ((sn(1.3, 1) - 0.5) * 0.9 + (sn(4.1, 2) - 0.5) * 0.35) / Math.max(0.15, SPCOS);
+        const jy = (sn(1.3, 3) - 0.5) * 0.9 + (sn(4.1, 4) - 0.5) * 0.35;
         const yy = Math.max(0, Math.min(ROWS - 1, Math.floor(y + jy)));
         cl = yy * COLS + (((Math.floor(x + jx) % COLS) + COLS) % COLS);
         if (!d.land[cl] && d.land[cell]) cl = cell;
@@ -457,11 +564,11 @@ export function bakeBase(
         if (saltK > 0) rgb = lerp3(rgb, SALT_LAKE, 0.55 * saltK);
         // De perto: leve ondulação na água e espuma junto à costa.
         if (fine) {
-          const f = 1 + (vnoise(x * 9 + y * 3, y * 9) - 0.5) * 0.05;
+          const f = 1 + (sn(9, 5) - 0.5) * 0.05;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
           if (v > SEA - 4 && d.lake[cell]! < 0) {
             const near = (v - (SEA - 4)) / 4;
-            const foam = Math.max(0, vnoise(x * 16, y * 16 + v * 0.1) - 0.45) * 2;
+            const foam = Math.max(0, sn(16, 6) - 0.45) * 2;
             rgb = lerp3(rgb, [235, 244, 248], Math.min(0.55, near * foam * 0.7));
           }
         }
@@ -476,7 +583,7 @@ export function bakeBase(
           const tc = fieldAt(d.tempC, x, y);
           const ice = Math.max(0, Math.min(1, (-2 - tc) / 6));
           if (ice > 0) {
-            const grain = fine ? 0.94 + vnoise(x * 6, y * 6) * 0.08 : 1;
+            const grain = fine ? 0.94 + sn(6, 7) * 0.08 : 1;
             rgb = lerp3(
               rgb,
               [SEA_ICE[0] * grain, SEA_ICE[1] * grain, SEA_ICE[2] * grain],
@@ -491,8 +598,8 @@ export function bakeBase(
         else if (mode === "temperatura") rgb = ramp(TEMP_STOPS, fieldAt(d.tempC, x, y));
         else if (mode === "chuva") rgb = ramp(RAIN_STOPS, fieldAt(d.moist, x, y));
         else if (mode === "satelite") {
-          const jx = Math.sin(x * 1.9 + y * 0.7) * 0.45 + Math.sin(y * 3.1 - x * 0.4) * 0.3;
-          const jy = Math.sin(y * 1.7 - x * 0.9) * 0.45 + Math.sin(x * 2.9 + y * 0.5) * 0.3;
+          const jx = ((sn(0.6, 8) - 0.5) * 0.9 + (sn(1.8, 9) - 0.5) * 0.6) / Math.max(0.15, SPCOS);
+          const jy = (sn(0.6, 10) - 0.5) * 0.9 + (sn(1.8, 11) - 0.5) * 0.6;
           const t = tintAt(x + jx, y + jy, (c) => (d.land[c] ? SAT_RGB[d.biome[c]!] : undefined));
           rgb = t ? t.rgb : SAT_RGB[4]!;
           // Rocha nas encostas, neve no alto e nos lugares gelados.
@@ -504,7 +611,7 @@ export function bakeBase(
           const white = Math.max(snow, cold);
           if (white > 0) rgb = lerp3(rgb, [238, 242, 245], white * 0.9);
           // Variação natural (manchas de vegetação, solo exposto).
-          const n = vnoise(x * 2.2, y * 2.2) * 0.6 + vnoise(x * 7, y * 7) * 0.4;
+          const n = sn(2.2, 12) * 0.6 + sn(7, 13) * 0.4;
           const f = 0.9 + n * 0.2;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
         } else if (
@@ -517,8 +624,8 @@ export function bakeBase(
           rgb = POLITICAL_LAND;
         else {
           // Bordas orgânicas entre biomas: desloca um pouco o ponto de amostra.
-          const jx = Math.sin(x * 1.9 + y * 0.7) * 0.45 + Math.sin(y * 3.1 - x * 0.4) * 0.3;
-          const jy = Math.sin(y * 1.7 - x * 0.9) * 0.45 + Math.sin(x * 2.9 + y * 0.5) * 0.3;
+          const jx = ((sn(0.6, 8) - 0.5) * 0.9 + (sn(1.8, 9) - 0.5) * 0.6) / Math.max(0.15, SPCOS);
+          const jy = (sn(0.6, 10) - 0.5) * 0.9 + (sn(1.8, 11) - 0.5) * 0.6;
           rgb = biomeAt(d, x + jx, y + jy);
         }
         if (mode === "biomas") {
@@ -536,13 +643,13 @@ export function bakeBase(
           // Textura: florestas com copas (pontilhado), campos e desertos lisos.
           // De perto, as copas aparecem aos poucos na borda da mata (sem degrau).
           const forest = fine
-            ? shareAt(x + (vnoise(x * 3, y * 3) - 0.5) * 0.6, y, (c) => {
+            ? shareAt(x + ((sn(3, 14) - 0.5) * 0.6) / Math.max(0.15, SPCOS), y, (c) => {
                 const bb = d.land[c] ? d.biome[c]! : 0;
                 return bb >= 5 && bb <= 9;
               })
             : 0;
           if (fine && forest > 0) {
-            const c = vnoise(x * 24, y * 24);
+            const c = sn(24, 25);
             const k = 1 - forest * (0.16 - 0.24 * c * c);
             rgb = [rgb[0] * k, rgb[1] * k, rgb[2] * k];
           } else if (!fine && b >= 5 && b <= 9) {
@@ -559,23 +666,25 @@ export function bakeBase(
         if (fine && (mode === "satelite" || mode === "biomas")) {
           const b = d.land[cl] ? d.biome[cl]! : 0;
           if (b === 1 || b === 2) {
-            const dune = Math.sin((x * 0.8 + y * 0.35) * 18 + vnoise(x * 2, y * 2) * 7);
+            const dune = Math.sin((x * 0.8 + y * 0.35) * 18 + sn(2, 15) * 7);
             const f = 1 + dune * 0.06 * bakeSettings.texture;
             rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
           } else if (b === 11) {
-            const ridge = 1 - Math.abs(vnoise(x * 6, y * 6) * 2 - 1);
+            const ridge = 1 - Math.abs(sn(6, 16) * 2 - 1);
             if (ridge > 0.92) {
               const f = 1 - (ridge - 0.92) * 2.2;
               rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f * 1.02];
             }
           } else if (mode === "satelite" && b >= 5 && b <= 9) {
-            const c = vnoise(x * 24, y * 24);
+            const c = sn(24, 25);
             const k = 1 - (0.14 - 0.22 * c * c) * bakeSettings.texture;
             rgb = [rgb[0] * k, rgb[1] * k, rgb[2] * k];
           }
         }
         // Sombreamento: luz principal do noroeste e luz ambiente; mais forte nas serras.
-        const gx = heightAt(sh, x + 0.6, y) - heightAt(sh, x - 0.6, y);
+        // (leste-oeste medido no chão: perto dos polos as colunas são estreitas)
+        const ex = Math.min(8, 0.6 / Math.max(0.075, SPCOS));
+        const gx = ((heightAt(sh, x + ex, y) - heightAt(sh, x - ex, y)) * 0.6) / ex;
         const gy = heightAt(sh, x, y + 0.6) - heightAt(sh, x, y - 0.6);
         const flat =
           mode === "politico" ||
@@ -598,10 +707,8 @@ export function bakeBase(
         ) {
           // (no planeta inteiro, só o grão mais largo, mais fraco)
           const n = fine
-            ? vnoise(x * 5, y * 5) * 0.5 +
-              vnoise(x * 13, y * 13) * 0.3 +
-              vnoise(x * 37, y * 37) * 0.2
-            : vnoise(x * 3, y * 3) * 0.6 + vnoise(x * 7, y * 7) * 0.4;
+            ? sn(5, 17) * 0.5 + sn(13, 18) * 0.3 + sn(37, 19) * 0.2
+            : sn(3, 20) * 0.6 + sn(7, 24) * 0.4;
           const amp = (0.08 + e * 0.12) * bakeSettings.texture * (fine ? 1 : 0.5);
           const f = 1 + (n - 0.5) * amp * 2;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];

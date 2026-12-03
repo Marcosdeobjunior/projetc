@@ -1,6 +1,6 @@
 import { hashSeed, rng } from "./geom";
 import { makeMarkovNamer, NAME_BASES } from "./names";
-import { deriveGeography, type Geography } from "./geography";
+import { deriveGeography, FEATURE_KINDS, type Geography } from "./geography";
 import {
   cellOf,
   COLS,
@@ -91,6 +91,19 @@ export interface Society {
   religion: Int16Array;
   religions: Religion[];
   markers: Marker[];
+  /**
+   * Nomes que o mapa gera e que o autor pode trocar (`map.names`): o gerado, o
+   * atual e onde fica (em células; religiões sem lugar fixo usam a origem).
+   */
+  names: NamedThing[];
+}
+
+export interface NamedThing {
+  kind: string;
+  generated: string;
+  name: string;
+  x: number;
+  y: number;
 }
 
 /** Como se chama a subdivisão em cada forma de governo. */
@@ -662,7 +675,72 @@ export function deriveSociety(map: WorldMap, d: Derived): Society {
       legend: u.legend,
     });
 
-  return { geography, province, provinces, religion, religions, markers: finalMarkers };
+  // Tudo o que tem nome gerado (para a lista de nomes e o clique no mapa).
+  const list: NamedThing[] = [];
+  const cx = (c: number) => (c % COLS) + 0.5;
+  const cy = (c: number) => Math.floor(c / COLS) + 0.5;
+  for (const f of geography.features)
+    list.push({
+      kind: FEATURE_KINDS[f.kind].label,
+      generated: f.name,
+      name: f.name,
+      x: f.x,
+      y: f.y,
+    });
+  for (const [k, name] of geography.riverNames) {
+    const r = d.rivers[k];
+    const c = r?.cells[Math.floor(r.cells.length / 2)];
+    if (c !== undefined) list.push({ kind: "Rio", generated: name, name, x: cx(c), y: cy(c) });
+  }
+  for (const lk of d.lakes)
+    if (lk.name && lk.cells.length)
+      list.push({
+        kind: lk.salty ? "Lago salgado" : "Lago",
+        generated: lk.name,
+        name: lk.name,
+        x: cx(lk.cells[0]!),
+        y: cy(lk.cells[0]!),
+      });
+  for (const p of provinces) {
+    const seat = map.burgs.find((b) => b.id === p.seat);
+    list.push({
+      kind: "Província",
+      generated: p.name,
+      name: p.name,
+      x: seat?.x ?? 0,
+      y: seat?.y ?? 0,
+    });
+  }
+  for (const r of religions)
+    list.push({
+      kind: "Religião",
+      generated: r.name,
+      name: r.name,
+      x: cx(r.origin),
+      y: cy(r.origin),
+    });
+  // Nomes trocados pelo autor (as formações em cache ficam com os gerados).
+  const names = map.names;
+  if (names && Object.keys(names).length) {
+    for (const t of list) t.name = names[t.generated] ?? t.generated;
+    const rn = (n: string) => names[n] ?? n;
+    geography = {
+      ...geography,
+      features: geography.features.map((f) => (names[f.name] ? { ...f, name: rn(f.name) } : f)),
+      riverNames: new Map([...geography.riverNames].map(([k, n]) => [k, rn(n)])),
+    };
+    for (const p of provinces) p.name = rn(p.name);
+    for (const r of religions) r.name = rn(r.name);
+  }
+  return {
+    geography,
+    province,
+    provinces,
+    religion,
+    religions,
+    markers: finalMarkers,
+    names: list,
+  };
 }
 
 /** Ícone de um marcador (o próprio, ou o do tipo). */

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cellOf, COLS, DEFAULT_OPTIONS, deriveWorld, generateWorld } from "./worldgen";
+import {
+  cellOf,
+  COLS,
+  DEFAULT_OPTIONS,
+  deriveWorld,
+  generateWorld,
+  parseWorld,
+  serializeWorld,
+} from "./worldgen";
 import { deriveSociety } from "./society";
 import { generateVillage } from "./village";
 import { insidePoly } from "./geom";
@@ -80,4 +88,32 @@ describe("sociedade", () => {
     // Determinístico.
     expect(deriveSociety(m, d).markers.map((x) => x.name)).toEqual(s.markers.map((x) => x.name));
   }, 60000);
+});
+
+describe("nomes trocados pelo autor", () => {
+  it("formações, rios, lagos, províncias e religiões usam o nome escolhido e ele é salvo", () => {
+    const m = generateWorld({ ...DEFAULT_OPTIONS, seed: 21 });
+    const d = deriveWorld(m);
+    const s0 = deriveSociety(m, d);
+    const feat = s0.names.find((t) => t.kind === "Península" || t.kind === "Golfo")!;
+    const river = s0.names.find((t) => t.kind === "Rio")!;
+    const prov = s0.names.find((t) => t.kind === "Província")!;
+    expect(feat && river && prov).toBeTruthy();
+    const names = {
+      [feat.generated]: "Ponta do Autor",
+      [river.generated]: "Rio do Autor",
+      [prov.generated]: "Província do Autor",
+    };
+    const s1 = deriveSociety({ ...m, names }, d);
+    expect(s1.geography.features.some((f) => f.name === "Ponta do Autor")).toBe(true);
+    expect([...s1.geography.riverNames.values()]).toContain("Rio do Autor");
+    expect(s1.provinces.some((p) => p.name === "Província do Autor")).toBe(true);
+    // A lista guarda o nome gerado, para poder voltar a ele.
+    expect(s1.names.find((t) => t.name === "Rio do Autor")?.generated).toBe(river.generated);
+    // Sem os nomes, volta tudo ao gerado (o cache das formações não foi alterado).
+    expect(deriveSociety(m, d).geography.features.some((f) => f.name === "Ponta do Autor")).toBe(
+      false,
+    );
+    expect(parseWorld(serializeWorld({ ...m, names }))?.names).toEqual(names);
+  });
 });

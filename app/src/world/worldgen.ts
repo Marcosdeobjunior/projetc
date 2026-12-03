@@ -239,7 +239,16 @@ export interface WorldMap {
   markers?: UserMarker[];
   /** Marcadores gerados que o autor tirou (ou trocou por um seu), pela chave. */
   hiddenMarkers?: string[];
+  /**
+   * Nomes trocados pelo autor: nome gerado → nome escolhido (formações, rios,
+   * lagos, províncias e religiões, que o mapa gera e recalcula).
+   */
+  names?: Record<string, string>;
 }
+
+/** Nome como o autor quer (o gerado, se ele não trocou). */
+export const renamed = (map: { names?: Record<string, string> }, generated: string) =>
+  map.names?.[generated] ?? generated;
 
 /** Marcador do autor: tipo (vulcão, ruínas…), ícone próprio opcional, nome e lenda. */
 export interface UserMarker {
@@ -2130,6 +2139,7 @@ export function serializeWorld(map: WorldMap): string {
         ...(map.climate ? { climate: map.climate } : {}),
         ...(map.markers?.length ? { markers: map.markers } : {}),
         ...(map.hiddenMarkers?.length ? { hiddenMarkers: map.hiddenMarkers } : {}),
+        ...(map.names && Object.keys(map.names).length ? { names: map.names } : {}),
       },
       null,
       1,
@@ -2289,6 +2299,12 @@ export function parseWorld(raw: string): WorldMap | null {
           .filter((k): k is string => typeof k === "string" && k.length <= 200)
           .slice(0, 5000)
       : [];
+    const names: Record<string, string> = {};
+    if (d.names && typeof d.names === "object" && !Array.isArray(d.names))
+      for (const [k, v] of Object.entries(d.names as Record<string, unknown>).slice(0, 5000)) {
+        const name = str(v, 120).trim();
+        if (k.length <= 120 && name) names[k] = name;
+      }
     return {
       name: str(d.name, 80) || "Mundo",
       options,
@@ -2300,6 +2316,7 @@ export function parseWorld(raw: string): WorldMap | null {
       ...(climate ? { climate } : {}),
       ...(markers.length ? { markers } : {}),
       ...(hiddenMarkers.length ? { hiddenMarkers } : {}),
+      ...(Object.keys(names).length ? { names } : {}),
     };
   } catch {
     return null;

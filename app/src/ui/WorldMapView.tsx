@@ -70,6 +70,7 @@ import {
   type WorldOptions,
   kmPerCell,
   PLANET_SIZES,
+  renamed,
 } from "../world/worldgen";
 import {
   bakeBase,
@@ -426,7 +427,7 @@ function WorldEditor({
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
   const [selected, setSelected] = useState<{
-    kind: "burg" | "state" | "route" | "road" | "marker";
+    kind: "burg" | "state" | "route" | "road" | "marker" | "name";
     id: string;
   } | null>(null);
   // Rota sendo desenhada (pontos de passagem em células).
@@ -494,7 +495,7 @@ function WorldEditor({
   const socKey =
     map.states.map((s) => s.form ?? "").join("|") +
     map.burgs.map((b) => b.name).join("|") +
-    JSON.stringify([map.markers ?? [], map.hiddenMarkers ?? []]);
+    JSON.stringify([map.markers ?? [], map.hiddenMarkers ?? [], map.names ?? {}]);
   const society = useMemo(
     () =>
       deriveSociety(
@@ -504,6 +505,7 @@ function WorldEditor({
           burgs: map.burgs,
           markers: map.markers,
           hiddenMarkers: map.hiddenMarkers,
+          names: map.names,
         },
         derived,
       ),
@@ -549,10 +551,14 @@ function WorldEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [painted],
   );
-  const vectors = useMemo(
-    () => (painted ? { ...fullVectors, coast: coastPath(painted) } : fullVectors),
-    [painted, fullVectors],
-  );
+  const vectors = useMemo(() => {
+    const v = painted ? { ...fullVectors, coast: coastPath(painted) } : fullVectors;
+    // Lagos que o autor renomeou.
+    return map.names
+      ? { ...v, lakeLabels: v.lakeLabels.map((l) => ({ ...l, name: renamed(map, l.name) })) }
+      : v;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [painted, fullVectors, map.names]);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -1321,7 +1327,12 @@ function WorldEditor({
     const rel = society.religions[society.religion[c]!]?.name;
     const lake = derived.lake[c]! >= 0 ? derived.lakes[derived.lake[c]!] : undefined;
     if (lake && painted === null)
-      return [lake.name, lake.salty ? "água salgada, sem saída" : "água doce", st, coord]
+      return [
+        renamed(map, lake.name),
+        lake.salty ? "água salgada, sem saída" : "água doce",
+        st,
+        coord,
+      ]
         .filter(Boolean)
         .join(" · ");
     return [
@@ -1451,9 +1462,11 @@ function WorldEditor({
         const b = burgAt(x, y);
         const route = b ? undefined : routeAt(x, y);
         const road = b || route ? undefined : roadAt(x, y);
+        const named = b || route || road ? undefined : nameAt(x, y);
         if (b) setSelected({ kind: "burg", id: b.id });
         else if (route) setSelected({ kind: "route", id: route.id });
         else if (road) setSelected({ kind: "road", id: road.name });
+        else if (named) setSelected({ kind: "name", id: named.generated });
         else {
           const o = derived.owner[cellOf(x, y)]!;
           setSelected(o >= 0 && map.states[o] ? { kind: "state", id: map.states[o]!.id } : null);
@@ -1519,6 +1532,35 @@ function WorldEditor({
     flyTo(pl.x, pl.y, s);
   };
 
+  /** Troca o nome de algo que o mapa gera (vazio ou igual ao gerado: volta ao gerado). */
+  const setName = (generated: string, name: string) => {
+    const clean = name.trim();
+    const names = { ...map.names };
+    if (!clean || clean === generated) delete names[generated];
+    else names[generated] = clean;
+    if ((map.names?.[generated] ?? "") === (names[generated] ?? "")) return;
+    commit({ ...map, names: Object.keys(names).length ? names : undefined });
+  };
+  /** Nome no mapa plano sob o clique (formações, lagos e rios com o nome à vista). */
+  const nameAt = (x: number, y: number) => {
+    if (!layers.rotulos && !layers.geografia) return undefined;
+    let best: (typeof society.names)[number] | undefined;
+    let bd = Infinity;
+    for (const t of society.names) {
+      if (t.kind === "Província" || t.kind === "Religião") continue;
+      const dx = Math.abs(dCol(t.x, x)) * view.s;
+      const dy = Math.abs(t.y - y) * view.s;
+      if (dx > Math.max(24, t.name.length * 3.6) || dy > 9) continue;
+      const dd = dx / 4 + dy;
+      if (dd < bd) {
+        bd = dd;
+        best = t;
+      }
+    }
+    return best;
+  };
+  const [nameQuery, setNameQuery] = useState("");
+
   /* ----- Painel ----- */
 
   const burg = selected?.kind === "burg" ? map.burgs.find((b) => b.id === selected.id) : undefined;
@@ -1530,6 +1572,13 @@ function WorldEditor({
   const routeInfo = route ? vectors.routes.find((r) => r.id === route.id) : undefined;
   const road =
     selected?.kind === "road" ? vectors.namedRoads.find((r) => r.name === selected.id) : undefined;
+  const selectedName =
+    selected?.kind === "name" ? society.names.find((t) => t.generated === selected.id) : undefined;
+  const selectedFeature = selectedName
+    ? society.geography.features.find(
+        (f) => f.name === selectedName.name && f.x === selectedName.x && f.y === selectedName.y,
+      )
+    : undefined;
   /** Dar nome (ou mudar o tipo) de uma estrada gerada a transforma numa rota sua. */
   const adoptRoad = (patch: Partial<Route>) => {
     if (!road) return;
@@ -2138,6 +2187,29 @@ function WorldEditor({
               </button>
             ))}
           </nav>
+          {selectedName && (
+            <section className="profile-card wm-sel">
+              <h3>{selectedName.kind}</h3>
+              <input
+                className="text-input"
+                aria-label={`Nome (${selectedName.kind.toLowerCase()})`}
+                key={selectedName.generated + selectedName.name}
+                defaultValue={selectedName.name}
+                onBlur={(e) => setName(selectedName.generated, e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              />
+              {selectedFeature && <p className="wm-meta">{selectedFeature.legend}</p>}
+              {selectedName.name !== selectedName.generated && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  onClick={() => setName(selectedName.generated, "")}
+                >
+                  Voltar ao nome gerado ({selectedName.generated})
+                </button>
+              )}
+            </section>
+          )}
           {road && (
             <section className="profile-card wm-sel">
               <h3>{ROUTE_TYPES.find((rt) => rt.value === road.type)?.label ?? "Estrada"}</h3>
@@ -2631,6 +2703,77 @@ function WorldEditor({
                   <p className="wm-meta">Todos os lugares do Mundo já estão no mapa.</p>
                 </section>
               )}
+              <section className="profile-card wm-names">
+                <h3>Nomes do mapa</h3>
+                <p className="field-hint">
+                  Formações, rios, lagos, províncias e religiões que o mapa criou. Troque o nome
+                  aqui (ou clique no nome no mapa plano); deixe vazio para voltar ao gerado. Cidades
+                  e reinos se renomeiam na ficha deles.
+                </p>
+                <input
+                  className="text-input"
+                  type="search"
+                  placeholder="Buscar nome ou tipo…"
+                  aria-label="Buscar nos nomes do mapa"
+                  value={nameQuery}
+                  onChange={(e) => setNameQuery(e.target.value)}
+                />
+                {(() => {
+                  const q = nameQuery.trim().toLowerCase();
+                  const all = society.names.filter(
+                    (t) =>
+                      !q ||
+                      t.name.toLowerCase().includes(q) ||
+                      t.kind.toLowerCase().includes(q) ||
+                      t.generated.toLowerCase().includes(q),
+                  );
+                  const shown = all.slice(0, 80);
+                  return (
+                    <>
+                      <ul>
+                        {shown.map((t) => (
+                          <li key={t.kind + t.generated}>
+                            <span className="wm-names-kind">{t.kind}</span>
+                            <input
+                              className="text-input"
+                              aria-label={`Nome: ${t.name}`}
+                              key={t.name}
+                              defaultValue={t.name}
+                              placeholder={t.generated}
+                              onBlur={(e) => setName(t.generated, e.target.value)}
+                              onKeyDown={(e) =>
+                                e.key === "Enter" && (e.target as HTMLInputElement).blur()
+                              }
+                            />
+                            {t.kind !== "Religião" && (
+                              <button
+                                type="button"
+                                className="btn ghost sm"
+                                aria-label={`Ir até ${t.name}`}
+                                title="Ir até lá"
+                                onClick={() =>
+                                  flyTo(
+                                    t.x,
+                                    t.y,
+                                    Math.max(view.s, Math.min(14, fitScale(size) * 5)),
+                                  )
+                                }
+                              >
+                                <Icon name="pin" size={13} />
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      {all.length > shown.length && (
+                        <p className="wm-meta">
+                          Mostrando {shown.length} de {all.length}. Busque para achar os outros.
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
+              </section>
             </>
           )}
           {panelTab === "legendas" && (

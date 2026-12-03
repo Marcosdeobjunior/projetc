@@ -489,7 +489,14 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     gl.uniform1f(g.cloudFade, Math.max(0, Math.min(1, 1.6 - rot.current.zoom * 0.55)));
     gl.uniform1f(g.time, clock.current / 1000);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    scheduleDetail();
+    // Só quando a vista muda: com as nuvens (ou o giro) o globo redesenha a cada
+    // quadro, e adiar a cada quadro impedia o trecho nítido de perto de sair.
+    const r = rot.current;
+    const viewKey = `${r.lon.toFixed(5)}:${r.lat.toFixed(5)}:${r.zoom.toFixed(4)}:${w}x${h}`;
+    if (viewKey !== lastView.current) {
+      lastView.current = viewKey;
+      scheduleDetail();
+    }
     drawOverlay(o.getContext("2d")!, dpr, w, h);
   };
 
@@ -734,6 +741,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
    * por cima na mesma escala.
    */
   const detail = useRef<{ x: number; y: number; w: number; h: number; res: number } | null>(null);
+  const lastView = useRef("");
   const detailJob = useRef<{ cancel: boolean } | null>(null);
   const detailTimer = useRef(0);
   const scheduleDetail = () => {
@@ -780,10 +788,14 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     if (!Number.isFinite(x0)) return;
     const mx = (x1 - x0) * 0.15 + 0.5;
     const my = (y1 - y0) * 0.15 + 0.5;
+    // Vendo um polo, a tela pega quase todas as longitudes: o trecho dá a volta
+    // inteira (antes parava em 95% e deixava uma cunha borrada saindo do polo).
+    const span = x1 - x0 + mx * 2;
+    const full = span > COLS * 0.8;
     const region = {
-      x: x0 - mx,
+      x: full ? 0 : x0 - mx,
       y: Math.max(0, y0 - my),
-      w: Math.min(COLS * 0.95, x1 - x0 + mx * 2),
+      w: full ? COLS : span,
       h: 0,
     };
     region.h = Math.min(ROWS, y1 + my) - region.y;
