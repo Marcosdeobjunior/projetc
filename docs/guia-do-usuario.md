@@ -477,6 +477,23 @@ ligados por setas.
   **Criar na linha do tempo**) cria a ficha com o título do cartão e liga os dois.
 - **Imagem:** o cartão de uma ficha com imagem mostra a imagem dela; qualquer cartão pode ter a
   sua (painel → **Imagem**, um anexo do projeto ou "Escolher arquivo…", que copia para `anexos/`).
+- **Grupos:** um grupo é uma moldura com nome que guarda outros cartões. Para criar:
+  - **Grupo** na barra.
+  - **Novo grupo aqui** no círculo do botão direito.
+  - Selecionar vários cartões e usar **Agrupar** (ou **Ctrl+G**).
+
+  Como usar:
+  - Arraste um cartão para dentro do grupo e ele entra; o grupo fica destacado enquanto o cartão
+    está por cima e cresce para caber o que recebe. Arrastado para fora, o cartão sai.
+  - Mover o grupo leva tudo o que está dentro.
+  - Mude o tamanho pela alça do canto inferior direito.
+  - Duplo clique no vazio do grupo cria um cartão dentro dele.
+  - O grupo tem ligações próprias (bolinha e **+** da borda), e os cartões de dentro continuam
+    com as suas.
+  - No botão direito do grupo:
+    - **Desfazer grupo** tira só a moldura.
+    - **Excluir** apaga o grupo com o conteúdo (**Ctrl+Z** desfaz).
+  - No botão direito de um cartão de dentro, **Tirar do grupo** o coloca do lado de fora.
 - **Botão direito no fundo:** as ações rápidas aparecem num **círculo em volta do mouse**, com
   ícones (novo cartão, personagem/lugar/data, ordenar por data, ver tudo); passando o mouse num
   ícone, ele se abre com o nome. **Novo cartão aqui** troca o círculo pelos tipos de cartão, e um

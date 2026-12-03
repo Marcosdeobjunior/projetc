@@ -21,6 +21,17 @@ import {
   updateLink,
   arrangeByDate,
   CARD_TYPES,
+  GROUP_W,
+  GROUP_H,
+  GROUP_PAD,
+  GROUP_TOP,
+  depths,
+  fitGroups,
+  groupAt,
+  groupCards,
+  heightOf,
+  reparent,
+  withContents,
   type CardType,
   type CardColor,
   type LinkStyle,
@@ -62,7 +73,6 @@ const fold = (t: string) =>
     .toLowerCase();
 const MIN_S = 0.2;
 const MAX_S = 2.5;
-const DEFAULT_H = 90;
 /** [[Nome]] → Nome, [[Nome|texto]] → texto (no trecho do texto mostrado no cartão). */
 const unlink = (t: string) =>
   t.replace(/\[\[([^[\]|\n]+?)(?:\|([^[\]\n]*))?\]\]/g, (_, a: string, b?: string) =>
@@ -91,7 +101,18 @@ type Drag =
   | { kind: "pan"; id: number; sx: number; sy: number; vx: number; vy: number; moved: boolean }
   | { kind: "move"; id: number; sx: number; sy: number; dx: number; dy: number; card: string }
   | { kind: "link"; id: number; from: string; x: number; y: number }
-  | { kind: "box"; id: number; x0: number; y0: number; x1: number; y1: number; base: string[] };
+  | { kind: "box"; id: number; x0: number; y0: number; x1: number; y1: number; base: string[] }
+  | {
+      kind: "size";
+      id: number;
+      card: string;
+      sx: number;
+      sy: number;
+      w0: number;
+      h0: number;
+      w: number;
+      h: number;
+    };
 
 interface DocInfo {
   id: string;
@@ -287,6 +308,7 @@ const TYPE_ITEMS: RadialItem[] = QUICK_TYPES.map((t) => ({
 const BG_ITEMS: RadialItem[] = [
   { key: "new", label: "Novo cartão aqui", icon: "plus", color: "azul" },
   { key: "picker", label: "Personagem, lugar, data…", icon: "person", color: "verde" },
+  { key: "group", label: "Novo grupo aqui", icon: "folder", color: "padrao" },
   { key: "byDate", label: "Ordenar por data", icon: "calendar", color: "amarelo" },
   { key: "fit", label: "Ver tudo", icon: "expand", color: "roxo" },
 ];
@@ -715,15 +737,59 @@ export function PlotView({ session }: { session: Session }) {
   const newCard = useCallback(
     (at: { x: number; y: number }, extra: Partial<PlotCard> = {}, linkFrom?: string) => {
       if (!board) return null;
-      const made = addCard(board, { x: Math.round(at.x), y: Math.round(at.y), ...extra });
+      // Um cartão criado dentro de um grupo fica nele.
+      const inGroup =
+        extra.parent ??
+        (extra.group ? undefined : groupAt(board, { x: at.x + CARD_W / 2, y: at.y + 30 })?.id);
+      const made = addCard(board, {
+        x: Math.round(at.x),
+        y: Math.round(at.y),
+        ...extra,
+        ...(inGroup ? { parent: inGroup } : {}),
+      });
       let next = made.board;
       if (linkFrom) next = addLink(next, linkFrom, made.card.id).board;
-      commit(next);
+      commit(inGroup ? fitGroups(next, heights) : next);
       setSelected([made.card.id]);
       return made.card;
     },
-    [board, commit],
+    [board, commit, heights],
   );
+
+  /** Grupo novo, vazio, com o título em edição. */
+  const newGroup = (at: { x: number; y: number }) => {
+    const g = newCard(
+      { x: at.x - GROUP_W / 2, y: at.y - 30 },
+      { group: true, w: GROUP_W, h: GROUP_H, title: "Grupo" },
+    );
+    if (g) setEditing(g.id);
+  };
+  /** Põe os cartões selecionados num grupo novo (Ctrl+G). */
+  const groupSelected = (ids: string[] = selected) => {
+    if (!board) return;
+    const cards = ids.filter((id) => board.cards.some((c) => c.id === id));
+    if (!cards.length) return;
+    const g = groupCards(board, cards, heights);
+    if (!g.card) return;
+    commit(g.board);
+    setSelected([g.card.id]);
+    setEditing(g.card.id);
+  };
+  /** Cartão novo dentro do grupo, embaixo do que já tem. */
+  const addInside = (gid: string) => {
+    if (!board) return;
+    const g = board.cards.find((c) => c.id === gid);
+    if (!g) return;
+    const kids = board.cards.filter((c) => c.parent === gid);
+    const y = kids.length
+      ? Math.max(...kids.map((k) => k.y + heightOf(k, heights))) + 20
+      : g.y + GROUP_TOP;
+    const card = newCard({ x: g.x + GROUP_PAD, y }, { parent: gid });
+    if (card) {
+      setEditing(card.id);
+      setChoosing(card.id);
+    }
+  };
 
   /** Um lugar livre perto do centro da tela (para o cartão novo não cair em cima de outro). */
   const freeSpot = () => {
@@ -735,7 +801,7 @@ export function PlotView({ session }: { session: Session }) {
         (k) =>
           x < k.x + k.w + 20 &&
           x + CARD_W + 20 > k.x &&
-          y < k.y + (heights[k.id] ?? DEFAULT_H) + 20 &&
+          y < k.y + heightOf(k, heights) + 20 &&
           y + 110 > k.y,
       );
     for (let ring = 0; ring < 12; ring++)
@@ -799,7 +865,8 @@ export function PlotView({ session }: { session: Session }) {
 
   const remove = useCallback(() => {
     if (!board || !selected.length) return;
-    commit(removeItems(board, selected));
+    // Um grupo sai com o que está dentro (Ctrl+Z desfaz; "Desfazer grupo" mantém os cartões).
+    commit(removeItems(board, withContents(board, selected)));
     setSelected([]);
     setEditing(null);
   }, [board, selected, commit]);
@@ -832,7 +899,7 @@ export function PlotView({ session }: { session: Session }) {
         (k) =>
           x < k.x + k.w + 20 &&
           x + CARD_W + 20 > k.x &&
-          yy < k.y + (heights[k.id] ?? DEFAULT_H) + 20 &&
+          yy < k.y + heightOf(k, heights) + 20 &&
           yy + 100 > k.y,
       );
       if (!hit) break;
@@ -858,6 +925,7 @@ export function PlotView({ session }: { session: Session }) {
       else if (mod && ((k === "z" && e.shiftKey) || k === "y")) redo();
       else if (mod && k === "d") duplicate();
       else if (mod && k === "a" && board) setSelected(board.cards.map((c) => c.id));
+      else if (mod && k === "g") groupSelected();
       else if (e.key === "Delete" || e.key === "Backspace") remove();
       else if (e.key === "Escape") {
         if (radial) setRadial(null);
@@ -968,6 +1036,25 @@ export function PlotView({ session }: { session: Session }) {
     });
   };
 
+  const onSizeDown = (e: React.PointerEvent, card: PlotCard) => {
+    e.stopPropagation();
+    e.preventDefault();
+    wrap.current!.setPointerCapture(e.pointerId);
+    setSelected([card.id]);
+    const h = heightOf(card);
+    setDrag({
+      kind: "size",
+      id: e.pointerId,
+      card: card.id,
+      sx: e.clientX,
+      sy: e.clientY,
+      w0: card.w,
+      h0: h,
+      w: card.w,
+      h,
+    });
+  };
+
   const onHandleDown = (e: React.PointerEvent, card: PlotCard) => {
     e.stopPropagation();
     e.preventDefault();
@@ -1005,6 +1092,12 @@ export function PlotView({ session }: { session: Session }) {
       if (moved !== drag.moved) setDrag({ ...drag, moved });
     } else if (drag.kind === "move") {
       setDrag({ ...drag, dx: (e.clientX - drag.sx) / view.s, dy: (e.clientY - drag.sy) / view.s });
+    } else if (drag.kind === "size") {
+      setDrag({
+        ...drag,
+        w: Math.max(160, drag.w0 + (e.clientX - drag.sx) / view.s),
+        h: Math.max(120, drag.h0 + (e.clientY - drag.sy) / view.s),
+      });
     } else {
       const p = toBoard(e.clientX, e.clientY);
       if (drag.kind === "link") setDrag({ ...drag, x: p.x, y: p.y });
@@ -1027,10 +1120,19 @@ export function PlotView({ session }: { session: Session }) {
     } else if (drag.kind === "move") {
       if (Math.hypot(drag.dx, drag.dy) * view.s > 2) {
         const ids = selected.includes(drag.card) ? selected : [drag.card];
-        commit(moveCards(board, ids, drag.dx, drag.dy));
+        // Solto dentro de um grupo, entra nele; fora, sai.
+        commit(reparent(moveCards(board, ids, drag.dx, drag.dy), ids, heights));
       } else if (!e.shiftKey) {
         setSelected([drag.card]);
       }
+    } else if (drag.kind === "size") {
+      // Nunca menor que o que está dentro.
+      commit(
+        fitGroups(
+          updateCard(board, drag.card, { w: Math.round(drag.w), h: Math.round(drag.h) }),
+          heights,
+        ),
+      );
     } else if (drag.kind === "link") {
       const target = cardAt(e.clientX, e.clientY);
       if (target && target !== drag.from) {
@@ -1055,9 +1157,7 @@ export function PlotView({ session }: { session: Session }) {
       const y0 = Math.min(drag.y0, drag.y1);
       const y1 = Math.max(drag.y0, drag.y1);
       const inside = board.cards
-        .filter(
-          (c) => c.x < x1 && c.x + c.w > x0 && c.y < y1 && c.y + (heights[c.id] ?? DEFAULT_H) > y0,
-        )
+        .filter((c) => c.x < x1 && c.x + c.w > x0 && c.y < y1 && c.y + heightOf(c, heights) > y0)
         .map((c) => c.id);
       setSelected([...new Set([...drag.base, ...inside])]);
     }
@@ -1084,14 +1184,52 @@ export function PlotView({ session }: { session: Session }) {
 
   const moving =
     drag?.kind === "move"
-      ? new Set(selected.includes(drag.card) ? selected : [drag.card])
+      ? withContents(board, selected.includes(drag.card) ? selected : [drag.card])
       : new Set<string>();
+  const sizing = drag?.kind === "size" ? drag : null;
   const rectOf = (c: PlotCard) => ({
     x: c.x + (moving.has(c.id) && drag?.kind === "move" ? drag.dx : 0),
     y: c.y + (moving.has(c.id) && drag?.kind === "move" ? drag.dy : 0),
-    w: c.w,
-    h: heights[c.id] ?? DEFAULT_H,
+    w: sizing?.card === c.id ? sizing.w : c.w,
+    h: sizing?.card === c.id ? sizing.h : heightOf(c, heights),
   });
+  // Grupo que vai receber o cartão arrastado (fica destacado).
+  const dropInto = (() => {
+    if (drag?.kind !== "move" || Math.hypot(drag.dx, drag.dy) * view.s <= 2) return null;
+    const c = board.cards.find((x) => x.id === drag.card);
+    if (!c) return null;
+    const p = { x: c.x + drag.dx + c.w / 2, y: c.y + drag.dy + 30 };
+    return groupAt(board, p, moving)?.id ?? null;
+  })();
+  const depth = depths(board);
+  const groups = board.cards
+    .filter((c) => c.group)
+    .sort((a, b) => depth.get(a.id)! - depth.get(b.id)!);
+  const plain = board.cards.filter((c) => !c.group);
+  const titleInput = (c: PlotCard) => (
+    <input
+      className="plot-card-edit"
+      autoFocus
+      defaultValue={c.title}
+      placeholder={c.group ? "Nome do grupo" : "Título do cartão"}
+      aria-label={c.group ? "Nome do grupo" : "Título do cartão"}
+      onFocus={(e) => e.currentTarget.select()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onBlur={(e) => {
+        commit(updateCard(board, c.id, { title: e.currentTarget.value.slice(0, 200) }));
+        setEditing(null);
+        setChoosing(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+        if (e.key === "Tab" && !c.group) {
+          e.preventDefault();
+          e.currentTarget.blur();
+          window.setTimeout(addChild, 0);
+        }
+      }}
+    />
+  );
   const byId = new Map(board.cards.map((c) => [c.id, c]));
   const sel = new Set(selected);
   const one = selected.length === 1 ? selected[0]! : null;
@@ -1121,9 +1259,32 @@ export function PlotView({ session }: { session: Session }) {
     const c = byId.get(t.id);
     if (!c) return [];
     const many = selCards.length > 1 && selCards.includes(c.id) ? selCards.length : 1;
+    if (c.group && many === 1) {
+      const n = withContents(board, [c.id]).size - 1;
+      return [
+        { label: "Renomear", icon: "edit", act: "rename" },
+        { label: "Novo cartão dentro", icon: "plus", act: "inside" },
+        { label: "Novo cartão ligado", icon: "link", hint: "Tab", act: "child" },
+        { label: "Duplicar com o conteúdo", icon: "copy", hint: "Ctrl+D", act: "duplicate" },
+        ...(c.parent ? [{ label: "Tirar do grupo", icon: "back", act: "out" }] : []),
+        { label: "Desfazer grupo (manter cartões)", icon: "folder", act: "ungroup" },
+        { section: "Cor" },
+        { colors: true, current: c.color },
+        {
+          label: n ? `Excluir grupo e ${n === 1 ? "1 cartão" : `${n} cartões`}` : "Excluir grupo",
+          icon: "trash",
+          hint: "Delete",
+          danger: true,
+          act: "delete",
+        },
+      ];
+    }
     const type = typeOf(c);
     const linked = !!(c.docId || c.eventId);
     return [
+      ...(many > 1
+        ? [{ label: `Agrupar ${many} cartões`, icon: "folder", hint: "Ctrl+G", act: "group" }]
+        : []),
       ...(many === 1
         ? [
             { label: "Renomear", icon: "edit", act: "rename" },
@@ -1146,6 +1307,7 @@ export function PlotView({ session }: { session: Session }) {
           ]
         : []),
       { label: "Duplicar", icon: "copy", hint: "Ctrl+D", act: "duplicate" },
+      ...(c.parent && many === 1 ? [{ label: "Tirar do grupo", icon: "back", act: "out" }] : []),
       { label: "Imagem…", icon: "image", act: "image" },
       ...(c.image ? [{ label: "Tirar imagem", icon: "close", act: "noImage" }] : []),
       { section: "Tipo" },
@@ -1167,6 +1329,7 @@ export function PlotView({ session }: { session: Session }) {
     if (t.kind === "bg") {
       if (act === "new") setRadial({ x: m.x, y: m.y, at: t.at, mode: "tipos" });
       else if (act === "picker") setPicker("personagens");
+      else if (act === "group") newGroup(t.at);
       else if (act === "byDate") byDate();
       else if (act === "fit") fit();
       return;
@@ -1189,7 +1352,17 @@ export function PlotView({ session }: { session: Session }) {
       setSelected([c.id]);
       setEditing(c.id);
     } else if (act === "child") addChild();
-    else if (act === "open" && c.docId) openDoc(c.docId);
+    else if (act === "inside") addInside(c.id);
+    else if (act === "group") groupSelected(many);
+    else if (act === "ungroup") {
+      commit(removeItems(board, [c.id]));
+      setSelected(board.cards.filter((k) => k.parent === c.id).map((k) => k.id));
+    } else if (act === "out" && c.parent) {
+      // Para fora, à direita do grupo (ou para o grupo de cima).
+      const g = byId.get(c.parent)!;
+      const moved = moveCards(board, [c.id], g.x + g.w + 40 - c.x, 0);
+      commit(fitGroups(updateCard(moved, c.id, { parent: g.parent }), heights));
+    } else if (act === "open" && c.docId) openDoc(c.docId);
     else if (act === "promote") void promote(c);
     else if (act === "duplicate") {
       const d = duplicateCards(board, many);
@@ -1215,7 +1388,7 @@ export function PlotView({ session }: { session: Session }) {
     } else if (act === "color")
       commit(many.reduce((b, id) => updateCard(b, id, { color: arg as CardColor }), board));
     else if (act === "delete") {
-      commit(removeItems(board, many));
+      commit(removeItems(board, withContents(board, many)));
       setSelected([]);
     }
   };
@@ -1331,6 +1504,82 @@ export function PlotView({ session }: { session: Session }) {
         className="plot-layer"
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
       >
+        {groups.map((g) => {
+          const r = rectOf(g);
+          const count = board.cards.filter((c) => c.parent === g.id).length;
+          return (
+            <div
+              key={g.id}
+              data-id={g.id}
+              className={
+                `plot-card plot-group c-${g.color}` +
+                (sel.has(g.id) ? " on" : "") +
+                (moving.has(g.id) ? " moving" : "") +
+                (dropInto === g.id ? " drop" : "")
+              }
+              style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
+              onPointerDown={(e) => onCardDown(e, g)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!selected.includes(g.id)) setSelected([g.id]);
+                setMenu({ x: e.clientX, y: e.clientY, target: { kind: "card", id: g.id } });
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                if ((e.target as HTMLElement).closest(".plot-group-head")) {
+                  setSelected([g.id]);
+                  setEditing(g.id);
+                  return;
+                }
+                // Duplo clique no vazio do grupo: cartão novo ali dentro.
+                const p = toBoard(e.clientX, e.clientY);
+                const card = newCard({ x: p.x - CARD_W / 2, y: p.y - 30 }, { parent: g.id });
+                if (card) {
+                  setEditing(card.id);
+                  setChoosing(card.id);
+                }
+              }}
+            >
+              <div className="plot-group-head">
+                <Icon name="folder" size={14} />
+                {editing === g.id ? (
+                  titleInput(g)
+                ) : (
+                  <span className={"plot-group-title" + (g.title ? "" : " empty")}>
+                    {g.title || "Grupo sem nome"}
+                  </span>
+                )}
+                <small>{count === 1 ? "1 cartão" : `${count} cartões`}</small>
+              </div>
+              {!count && <div className="plot-group-hint">Arraste cartões para cá</div>}
+              <span
+                className="plot-handle"
+                title="Arraste até um cartão para ligar o grupo a ele"
+                onPointerDown={(e) => onHandleDown(e, g)}
+              />
+              <button
+                type="button"
+                className="plot-plus"
+                title="Novo cartão ligado ao grupo"
+                aria-label="Novo cartão ligado ao grupo"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelected([g.id]);
+                  addChildOf(g.id);
+                }}
+              >
+                <Icon name="plus" size={12} />
+              </button>
+              <span
+                className="plot-group-size"
+                title="Arraste para mudar o tamanho"
+                onPointerDown={(e) => onSizeDown(e, g)}
+              />
+            </div>
+          );
+        })}
         <svg className="plot-links" aria-hidden="true">
           <defs>
             <marker
@@ -1404,7 +1653,7 @@ export function PlotView({ session }: { session: Session }) {
               {l.label || "rótulo"}
             </button>
           ))}
-        {board.cards.map((c) => {
+        {plain.map((c) => {
           const r = rectOf(c);
           const doc = c.docId ? docs.get(c.docId) : undefined;
           const missing = c.docId && !doc;
@@ -1483,27 +1732,7 @@ export function PlotView({ session }: { session: Session }) {
                 </div>
               )}
               {editing === c.id ? (
-                <input
-                  className="plot-card-edit"
-                  autoFocus
-                  defaultValue={c.title}
-                  placeholder="Título do cartão"
-                  aria-label="Título do cartão"
-                  onFocus={(e) => e.currentTarget.select()}
-                  onBlur={(e) => {
-                    commit(updateCard(board, c.id, { title: e.currentTarget.value.slice(0, 200) }));
-                    setEditing(null);
-                    setChoosing(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
-                    if (e.key === "Tab") {
-                      e.preventDefault();
-                      e.currentTarget.blur();
-                      window.setTimeout(addChild, 0);
-                    }
-                  }}
-                />
+                titleInput(c)
               ) : (
                 <div className={"plot-card-title" + (c.title || doc || event ? "" : " empty")}>
                   {c.title || doc?.title || event?.title || "Sem título"}
@@ -1566,6 +1795,18 @@ export function PlotView({ session }: { session: Session }) {
           }}
         >
           <Icon name="plus" size={15} /> Cartão
+        </button>
+        <button
+          type="button"
+          className="btn ghost sm"
+          title={
+            selCards.length > 1
+              ? "Põe os cartões selecionados num grupo (Ctrl+G)"
+              : "Um grupo: uma moldura que guarda outros cartões"
+          }
+          onClick={() => (selCards.length > 1 ? groupSelected(selCards) : newGroup(center()))}
+        >
+          <Icon name="folder" size={15} /> {selCards.length > 1 ? "Agrupar" : "Grupo"}
         </button>
         <button
           type="button"
@@ -1862,7 +2103,7 @@ export function PlotView({ session }: { session: Session }) {
         >
           {selCard ? (
             <>
-              <h3>Cartão</h3>
+              <h3>{selCard.group ? "Grupo" : "Cartão"}</h3>
               <label>
                 Título
                 <input
@@ -1912,133 +2153,182 @@ export function PlotView({ session }: { session: Session }) {
                   ))}
                 </div>
               </div>
-              <label>
-                Tipo
-                <select
-                  value={typeOf(selCard)}
-                  disabled={!!(selCard.docId || selCard.eventId)}
-                  title={
-                    selCard.docId || selCard.eventId
-                      ? "Vem da cena, ficha ou acontecimento ligado"
-                      : undefined
-                  }
-                  onChange={(e) => setType(selCard, e.target.value as CardType)}
-                >
-                  {CARD_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {TYPE_LABEL[t]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!selCard.docId &&
-                !selCard.eventId &&
-                (isNoteKind(typeOf(selCard)) || typeOf(selCard) === "acontecimento") && (
+              {selCard.group ? (
+                <div className="plot-actions">
+                  <button type="button" className="btn sm" onClick={() => addInside(selCard.id)}>
+                    Novo cartão dentro
+                  </button>
                   <button
                     type="button"
                     className="btn ghost sm"
-                    onClick={() => void promote(selCard)}
-                    title="Cria a ficha (ou o acontecimento) com o título do cartão e liga os dois"
+                    onClick={() =>
+                      menuAction(
+                        { x: 0, y: 0, target: { kind: "card", id: selCard.id } },
+                        "ungroup",
+                      )
+                    }
+                    title="Tira o grupo e deixa os cartões onde estão"
                   >
-                    <Icon name="plus" size={14} />
-                    {typeOf(selCard) === "acontecimento"
-                      ? "Criar na linha do tempo"
-                      : `Criar ${TYPE_LABEL[typeOf(selCard)].toLowerCase()} no Mundo`}
+                    Desfazer grupo
                   </button>
-                )}
-              <label>
-                Imagem
-                <select
-                  value={selCard.image ?? ""}
-                  onChange={(e) => {
-                    if (e.target.value === "__file") return imageInput.current?.click();
-                    commit(updateCard(board, selCard.id, { image: e.target.value || undefined }));
-                  }}
-                >
-                  <option value="">
-                    {imageOf({ ...selCard, image: undefined }) ? "A da ficha" : "Nenhuma"}
-                  </option>
-                  {session.attachments
-                    .filter((a) => attachmentKind(a) === "image")
-                    .map((a) => (
-                      <option key={a} value={`${ATTACHMENTS_DIR}/${a}`}>
-                        {a}
+                  <button type="button" className="btn ghost sm" onClick={duplicate} title="Ctrl+D">
+                    Duplicar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost sm plot-danger"
+                    onClick={remove}
+                    title="Exclui o grupo e o que está dentro (Delete)"
+                  >
+                    Excluir
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <label>
+                    Tipo
+                    <select
+                      value={typeOf(selCard)}
+                      disabled={!!(selCard.docId || selCard.eventId)}
+                      title={
+                        selCard.docId || selCard.eventId
+                          ? "Vem da cena, ficha ou acontecimento ligado"
+                          : undefined
+                      }
+                      onChange={(e) => setType(selCard, e.target.value as CardType)}
+                    >
+                      {CARD_TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {TYPE_LABEL[t]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {!selCard.docId &&
+                    !selCard.eventId &&
+                    (isNoteKind(typeOf(selCard)) || typeOf(selCard) === "acontecimento") && (
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => void promote(selCard)}
+                        title="Cria a ficha (ou o acontecimento) com o título do cartão e liga os dois"
+                      >
+                        <Icon name="plus" size={14} />
+                        {typeOf(selCard) === "acontecimento"
+                          ? "Criar na linha do tempo"
+                          : `Criar ${TYPE_LABEL[typeOf(selCard)].toLowerCase()} no Mundo`}
+                      </button>
+                    )}
+                  <label>
+                    Imagem
+                    <select
+                      value={selCard.image ?? ""}
+                      onChange={(e) => {
+                        if (e.target.value === "__file") return imageInput.current?.click();
+                        commit(
+                          updateCard(board, selCard.id, { image: e.target.value || undefined }),
+                        );
+                      }}
+                    >
+                      <option value="">
+                        {imageOf({ ...selCard, image: undefined }) ? "A da ficha" : "Nenhuma"}
                       </option>
-                    ))}
-                  {selCard.image &&
-                    !session.attachments.includes(
-                      selCard.image.slice(ATTACHMENTS_DIR.length + 1),
-                    ) && <option value={selCard.image}>(arquivo não encontrado)</option>}
-                  <option value="__file">Escolher arquivo…</option>
-                </select>
-              </label>
-              <div className="plot-field">
-                <span>Data</span>
-                <StoryDateInput
-                  key={selCard.id}
-                  day={dayOf(selCard)}
-                  calendar={calendar}
-                  canClear={!selCard.eventId}
-                  onChange={(d) => setDayOf(selCard, d)}
-                />
-                {selCard.eventId ? (
-                  <small className="muted">A data do acontecimento na linha do tempo.</small>
-                ) : selCard.docId && docs.get(selCard.docId) && !docs.get(selCard.docId)!.kind ? (
-                  <small className="muted">A mesma data da cena na linha do tempo.</small>
-                ) : null}
-              </div>
-              <label>
-                Cena ou ficha ligada
-                <select
-                  value={selCard.docId ?? ""}
-                  onChange={(e) =>
-                    commit(updateCard(board, selCard.id, { docId: e.target.value || undefined }))
-                  }
-                >
-                  <option value="">Nenhuma</option>
-                  {selCard.docId && !docs.has(selCard.docId) && (
-                    <option value={selCard.docId}>(texto excluído)</option>
-                  )}
-                  {docOptions}
-                </select>
-              </label>
-              <label>
-                Largura
-                <input
-                  type="range"
-                  min={140}
-                  max={420}
-                  step={10}
-                  value={selCard.w}
-                  onChange={(e) =>
-                    commit(
-                      updateCard(board, selCard.id, { w: Number(e.target.value) }),
-                      `w:${selCard.id}`,
-                    )
-                  }
-                />
-              </label>
-              <div className="plot-actions">
-                {selCard.docId && docs.has(selCard.docId) && (
-                  <button type="button" className="btn sm" onClick={() => openDoc(selCard.docId!)}>
-                    Abrir texto
-                  </button>
-                )}
-                <button type="button" className="btn ghost sm" onClick={addChild} title="Tab">
-                  Novo ligado
-                </button>
-                <button type="button" className="btn ghost sm" onClick={duplicate} title="Ctrl+D">
-                  Duplicar
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost sm plot-danger"
-                  onClick={remove}
-                  title="Delete"
-                >
-                  Excluir
-                </button>
-              </div>
+                      {session.attachments
+                        .filter((a) => attachmentKind(a) === "image")
+                        .map((a) => (
+                          <option key={a} value={`${ATTACHMENTS_DIR}/${a}`}>
+                            {a}
+                          </option>
+                        ))}
+                      {selCard.image &&
+                        !session.attachments.includes(
+                          selCard.image.slice(ATTACHMENTS_DIR.length + 1),
+                        ) && <option value={selCard.image}>(arquivo não encontrado)</option>}
+                      <option value="__file">Escolher arquivo…</option>
+                    </select>
+                  </label>
+                  <div className="plot-field">
+                    <span>Data</span>
+                    <StoryDateInput
+                      key={selCard.id}
+                      day={dayOf(selCard)}
+                      calendar={calendar}
+                      canClear={!selCard.eventId}
+                      onChange={(d) => setDayOf(selCard, d)}
+                    />
+                    {selCard.eventId ? (
+                      <small className="muted">A data do acontecimento na linha do tempo.</small>
+                    ) : selCard.docId &&
+                      docs.get(selCard.docId) &&
+                      !docs.get(selCard.docId)!.kind ? (
+                      <small className="muted">A mesma data da cena na linha do tempo.</small>
+                    ) : null}
+                  </div>
+                  <label>
+                    Cena ou ficha ligada
+                    <select
+                      value={selCard.docId ?? ""}
+                      onChange={(e) =>
+                        commit(
+                          updateCard(board, selCard.id, { docId: e.target.value || undefined }),
+                        )
+                      }
+                    >
+                      <option value="">Nenhuma</option>
+                      {selCard.docId && !docs.has(selCard.docId) && (
+                        <option value={selCard.docId}>(texto excluído)</option>
+                      )}
+                      {docOptions}
+                    </select>
+                  </label>
+                  <label>
+                    Largura
+                    <input
+                      type="range"
+                      min={140}
+                      max={420}
+                      step={10}
+                      value={selCard.w}
+                      onChange={(e) =>
+                        commit(
+                          updateCard(board, selCard.id, { w: Number(e.target.value) }),
+                          `w:${selCard.id}`,
+                        )
+                      }
+                    />
+                  </label>
+                  <div className="plot-actions">
+                    {selCard.docId && docs.has(selCard.docId) && (
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => openDoc(selCard.docId!)}
+                      >
+                        Abrir texto
+                      </button>
+                    )}
+                    <button type="button" className="btn ghost sm" onClick={addChild} title="Tab">
+                      Novo ligado
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={duplicate}
+                      title="Ctrl+D"
+                    >
+                      Duplicar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost sm plot-danger"
+                      onClick={remove}
+                      title="Delete"
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                </>
+              )}
             </>
           ) : selLink ? (
             <>

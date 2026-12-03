@@ -13653,6 +13653,79 @@ tr:hover .lx-actions .icon-btn,
   box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.6);
   cursor: grab;
 }
+/* Grupo: moldura atrás dos cartões e das ligações, com título em cima. */
+.plot-group {
+  padding: 0;
+  border-style: dashed;
+  border-width: 1.5px;
+  border-top-width: 4px;
+  border-top-style: solid;
+  background: color-mix(in srgb, var(--c) 6%, transparent);
+  box-shadow: none;
+}
+.plot-group.drop {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--accent);
+}
+.plot-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  color: var(--c);
+}
+.plot-group-head svg {
+  flex: none;
+}
+.plot-group-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 15px/1.3 var(--font-text);
+  color: var(--fg);
+}
+.plot-group-title.empty {
+  color: var(--faint);
+  font-style: italic;
+  font-weight: 400;
+}
+.plot-group-head small {
+  margin-left: auto;
+  flex: none;
+  color: var(--faint);
+  font-size: 11px;
+}
+.plot-group-head .plot-card-edit {
+  flex: 1;
+  min-width: 0;
+}
+.plot-group-hint {
+  position: absolute;
+  inset: 44px 0 0;
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+  font-size: 13px;
+  pointer-events: none;
+}
+.plot-group-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    color-mix(in srgb, var(--c) 70%, transparent) 50% 60%,
+    transparent 60% 72%,
+    color-mix(in srgb, var(--c) 70%, transparent) 72% 82%,
+    transparent 82%
+  );
+  border-bottom-right-radius: 9px;
+}
 .plot-card.on {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

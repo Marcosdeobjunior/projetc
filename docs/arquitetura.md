@@ -141,7 +141,8 @@ app/
                           renameLinksInText, linkEdits
       context.ts          KIND_LABEL, suggestLinks, createLinkContext (ponte editor ↔ store)
     plot/board.ts         Enredo: PlotBoard (enredo.json), sanitizePlot, addCard/addLink/
-                          moveCards/removeItems/duplicateCards, mergePlot, edgePoint
+                          moveCards/removeItems/duplicateCards, mergePlot, edgePoint;
+                          grupos: withContents, groupAt, reparent, fitGroups, groupCards
     search/search.ts      fold (sem acento/maiúscula, mesmo tamanho), findAll, snippet, searchProject
     sync/
       engine.ts           decide (três vias), hashLocal, planSync, applySync, sync.json
