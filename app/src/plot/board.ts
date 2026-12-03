@@ -10,6 +10,21 @@ export const PLOT_FILE = ".talia/enredo.json";
 export const CARD_COLORS = ["padrao", "amarelo", "vermelho", "verde", "azul", "roxo"] as const;
 export type CardColor = (typeof CARD_COLORS)[number];
 
+/** Tipo do cartão (o de um cartão ligado a cena, ficha ou acontecimento vem dele). */
+export const CARD_TYPES = [
+  "livre",
+  "personagens",
+  "lugares",
+  "organizacoes",
+  "ideias",
+  "calendarios",
+  "idiomas",
+  "capitulo",
+  "cena",
+  "acontecimento",
+] as const;
+export type CardType = (typeof CARD_TYPES)[number];
+
 export const LINK_STYLES = ["seta", "linha", "dupla", "tracejada"] as const;
 export type LinkStyle = (typeof LINK_STYLES)[number];
 
@@ -29,6 +44,10 @@ export interface PlotCard {
   eventId?: string;
   /** Dia da história (o mesmo da linha do tempo) de um cartão sem cena nem acontecimento. */
   day?: number;
+  /** Tipo escolhido pelo autor (sem ele, "livre"). */
+  type?: CardType;
+  /** Imagem do cartão: `anexos/<arquivo>`. */
+  image?: string;
 }
 
 export interface PlotLink {
@@ -63,6 +82,8 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
 const num = (v: unknown, min: number, max: number, def: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
+/** Só arquivos direto em anexos/ (sem subir de pasta). */
+const IMAGE = /^anexos\/[^/\\]{1,200}$/;
 const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
 
 /** Confere cada campo (o arquivo pode ter sido editado fora do app ou chegado pelo Drive). */
@@ -87,6 +108,10 @@ export function sanitizePlot(raw: unknown): PlotBoard {
     };
     if (isId(r.docId)) card.docId = r.docId;
     if (isId(r.eventId)) card.eventId = r.eventId;
+    if (CARD_TYPES.includes(r.type as CardType) && r.type !== "livre")
+      card.type = r.type as CardType;
+    if (typeof r.image === "string" && IMAGE.test(r.image) && !r.image.includes(".."))
+      card.image = r.image;
     if (typeof r.day === "number" && Number.isInteger(r.day) && Math.abs(r.day) <= MAX_DAY)
       card.day = r.day;
     cards.push(card);

@@ -20,6 +20,8 @@ import {
   updateCard,
   updateLink,
   arrangeByDate,
+  CARD_TYPES,
+  type CardType,
   type CardColor,
   type LinkStyle,
   type PlotBoard,
@@ -28,6 +30,8 @@ import {
 import { Icon } from "./Icon";
 import { useTimeline } from "../state/timeline";
 import { StoryDateInput, formatStoryDay } from "./PlotDate";
+import { attachmentKind, attachmentUrl, ATTACHMENTS_DIR } from "../editor/attachments";
+import { noteImages } from "../manuscript/tree";
 
 /*
  * Enredo: quadro livre (mapa mental) com cartões e ligações. Arraste o fundo
@@ -81,6 +85,64 @@ interface DocInfo {
   kind?: NoteKind;
 }
 
+/** Nome de cada tipo de cartão. */
+const TYPE_LABEL: Record<CardType, string> = {
+  livre: "Livre",
+  personagens: "Personagem",
+  lugares: "Lugar",
+  organizacoes: "Organização",
+  ideias: "Ideia",
+  calendarios: "Calendário",
+  idiomas: "Idioma",
+  capitulo: "Capítulo",
+  cena: "Cena",
+  acontecimento: "Acontecimento",
+};
+const TYPE_COLOR: Record<CardType, CardColor> = {
+  livre: "padrao",
+  personagens: "vermelho",
+  lugares: "verde",
+  organizacoes: "azul",
+  ideias: "amarelo",
+  calendarios: "roxo",
+  idiomas: "roxo",
+  capitulo: "amarelo",
+  cena: "amarelo",
+  acontecimento: "roxo",
+};
+/** Tipos oferecidos ao criar um cartão (na ordem dos botões). */
+const QUICK_TYPES: CardType[] = [
+  "livre",
+  "personagens",
+  "lugares",
+  "organizacoes",
+  "capitulo",
+  "cena",
+  "acontecimento",
+  "ideias",
+];
+const isNoteKind = (t: CardType): t is NoteKind => (NOTE_KINDS as readonly string[]).includes(t);
+
+/** Imagem de anexos/ carregada como blob: (ou nada, se o arquivo não existe). */
+function CardImage({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState<{ src: string; url: string | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void attachmentUrl(src).then((url) => alive && setLoaded({ src, url }));
+    return () => {
+      alive = false;
+    };
+  }, [src]);
+  const url = loaded?.src === src ? loaded.url : null;
+  return url ? <img className="plot-card-img" src={url} alt="" draggable={false} /> : null;
+}
+
+type Menu = {
+  x: number;
+  y: number;
+  target: { kind: "card" | "link"; id: string } | { kind: "bg"; at: { x: number; y: number } };
+};
+
 /** Cor inicial do cartão de cada tipo de ficha. */
 const KIND_COLOR: Record<NoteKind, CardColor> = {
   personagens: "vermelho",
@@ -91,12 +153,147 @@ const KIND_COLOR: Record<NoteKind, CardColor> = {
   idiomas: "roxo",
 };
 
+interface MenuItem {
+  label?: string;
+  icon?: string;
+  hint?: string;
+  danger?: boolean;
+  checked?: boolean;
+  act?: string;
+  arg?: string;
+  section?: string;
+  types?: boolean;
+  current?: string;
+  colors?: boolean;
+}
+
+/** Menu do botão direito do quadro (cartão, ligação ou fundo). */
+function PlotMenu({
+  x,
+  y,
+  items,
+  onClose,
+  onAction,
+}: {
+  x: number;
+  y: number;
+  items: MenuItem[];
+  onClose(): void;
+  onAction(act: string, arg?: string): void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+  useEffect(() => {
+    const el = ref.current;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      setPos({
+        left: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)),
+        top: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)),
+      });
+      el.querySelector<HTMLElement>("button")?.focus();
+    }
+    const away = (e: PointerEvent) => {
+      if (!el?.contains(e.target as Node)) onClose();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", key);
+    window.addEventListener("wheel", onClose, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("wheel", onClose);
+    };
+  }, [x, y, onClose]);
+  const run = (act?: string, arg?: string) => {
+    onClose();
+    if (act) onAction(act, arg);
+  };
+  return (
+    <div
+      ref={ref}
+      className="ctx-menu plot-menu"
+      role="menu"
+      style={pos}
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {items.map((it, i) =>
+        it.section ? (
+          <div key={i} className="ctx-label">
+            {it.section}
+          </div>
+        ) : it.types !== undefined ? (
+          it.types ? (
+            <div key={i} className="plot-types menu">
+              {QUICK_TYPES.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={it.current === t}
+                  className={`c-${TYPE_COLOR[t]}` + (it.current === t ? " on" : "")}
+                  onClick={() => run("type", t)}
+                >
+                  {TYPE_LABEL[t]}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div key={i} className="ctx-foot">
+              {TYPE_LABEL[(it.current as CardType) ?? "livre"]} (vem do texto ligado)
+            </div>
+          )
+        ) : it.colors ? (
+          <div key={i} className="plot-colors menu">
+            {CARD_COLORS.map((col) => (
+              <button
+                key={col}
+                type="button"
+                role="menuitemradio"
+                aria-checked={it.current === col}
+                aria-label={COLOR_LABEL[col]}
+                title={COLOR_LABEL[col]}
+                className={`plot-swatch c-${col}` + (it.current === col ? " on" : "")}
+                onClick={() => run("color", col)}
+              />
+            ))}
+          </div>
+        ) : (
+          <button
+            key={i}
+            type="button"
+            role={it.checked !== undefined ? "menuitemradio" : "menuitem"}
+            aria-checked={it.checked}
+            className={"ctx-item" + (it.danger ? " danger" : "") + (it.checked ? " on" : "")}
+            onClick={() => run(it.act, it.arg)}
+          >
+            {it.icon ? (
+              <Icon name={it.icon} size={15} />
+            ) : (
+              <span className="plot-menu-check">{it.checked ? "✓" : ""}</span>
+            )}
+            <span>{it.label}</span>
+            {it.hint && <small>{it.hint}</small>}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
 export function PlotView({ session }: { session: Session }) {
   const { fs, project, texts } = session;
   const openDoc = useApp((s) => s.openDoc);
   const createNote = useApp((s) => s.createNote);
   const [picker, setPicker] = useState<PickTab | null>(null);
   const [query, setQuery] = useState("");
+  /** Cartão recém-criado que mostra os botões de tipo. */
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const addAttachments = useApp((s) => s.addAttachments);
+  const imageInput = useRef<HTMLInputElement>(null);
   // Datas: as mesmas da linha do tempo (dia da história e calendário do mundo).
   const timeline = useTimeline((s) => s.data);
   useEffect(() => {
@@ -200,6 +397,49 @@ export function PlotView({ session }: { session: Session }) {
       map.set(n.id, { id: n.id, title: n.title, hint: KIND_LABEL[n.kind].one, kind: n.kind });
     return map;
   }, [project]);
+
+  /** Tipo do cartão: o da cena, ficha ou acontecimento ligado, ou o escolhido. */
+  const typeOf = (c: PlotCard): CardType => {
+    if (c.eventId) return "acontecimento";
+    const d = c.docId ? docs.get(c.docId) : undefined;
+    if (d) return d.kind ?? "cena";
+    return c.type ?? "livre";
+  };
+  /** Imagem do cartão, ou a da ficha ligada. */
+  const imageOf = (c: PlotCard): string | undefined => {
+    if (c.image) return c.image;
+    const note = c.docId ? project.notes.find((n) => n.id === c.docId) : undefined;
+    return note ? noteImages(note)[0] : undefined;
+  };
+  const setType = (c: PlotCard, type: CardType) => {
+    if (!board) return;
+    // A cor acompanha o tipo enquanto o autor não escolheu outra.
+    const auto = c.color === TYPE_COLOR[c.type ?? "livre"];
+    commit(
+      updateCard(board, c.id, {
+        type: type === "livre" ? undefined : type,
+        ...(auto ? { color: TYPE_COLOR[type] } : {}),
+      }),
+    );
+  };
+  /** Cria a ficha (ou o acontecimento) que o cartão representa e liga os dois. */
+  const promote = async (c: PlotCard) => {
+    const type = typeOf(c);
+    const title = c.title.trim();
+    if (isNoteKind(type)) {
+      const id = await createNote(type, title || KIND_LABEL[type].new);
+      if (id && board) commit(updateCard(board, c.id, { docId: id, title: "" }));
+    } else if (type === "acontecimento") {
+      const id = await useTimeline
+        .getState()
+        .addEvent({ title: title || "Novo acontecimento", day: c.day ?? 1, days: 1, notes: [] });
+      if (board) commit(updateCard(board, c.id, { eventId: id, title: "", day: undefined }));
+    }
+  };
+  const pickImage = async (c: PlotCard, files: File[]) => {
+    const [added] = await addAttachments(files);
+    if (added && board) commit(updateCard(board, c.id, { image: added.src }));
+  };
 
   /** Data do cartão: a da cena ou do acontecimento ligado, ou a dele. */
   const dayOf = useCallback(
@@ -428,7 +668,10 @@ export function PlotView({ session }: { session: Session }) {
       { color: parent.color },
       parent.id,
     );
-    if (card) setEditing(card.id);
+    if (card) {
+      setEditing(card.id);
+      setChoosing(card.id);
+    }
   };
 
   /* ---------- Teclado ---------- */
@@ -446,7 +689,8 @@ export function PlotView({ session }: { session: Session }) {
       else if (mod && k === "a" && board) setSelected(board.cards.map((c) => c.id));
       else if (e.key === "Delete" || e.key === "Backspace") remove();
       else if (e.key === "Escape") {
-        if (picker) setPicker(null);
+        if (menu) setMenu(null);
+        else if (picker) setPicker(null);
         else setSelected([]);
       } else if (e.key === "Tab") addChild();
       else if (
@@ -509,6 +753,7 @@ export function PlotView({ session }: { session: Session }) {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setEditing(null);
     setPicker(null);
+    setChoosing(null);
     if (e.shiftKey) {
       const p = toBoard(e.clientX, e.clientY);
       setDrag({ kind: "box", id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, base: selected });
@@ -623,7 +868,10 @@ export function PlotView({ session }: { session: Session }) {
           { color: from?.color ?? "padrao" },
           drag.from,
         );
-        if (card) setEditing(card.id);
+        if (card) {
+          setEditing(card.id);
+          setChoosing(card.id);
+        }
       }
     } else {
       const x0 = Math.min(drag.x0, drag.x1);
@@ -648,7 +896,10 @@ export function PlotView({ session }: { session: Session }) {
       return;
     const p = toBoard(e.clientX, e.clientY);
     const card = newCard({ x: p.x - CARD_W / 2, y: p.y - 30 });
-    if (card) setEditing(card.id);
+    if (card) {
+      setEditing(card.id);
+      setChoosing(card.id);
+    }
   };
 
   /* ---------- Desenho ---------- */
@@ -671,6 +922,137 @@ export function PlotView({ session }: { session: Session }) {
   const selCard = one ? byId.get(one) : undefined;
   const selLink = one ? board.links.find((l) => l.id === one) : undefined;
   const selCards = selected.filter((id) => byId.has(id));
+
+  /** Itens do menu do botão direito (só dados; as ações ficam em `menuAction`). */
+  const menuItems = (m: Menu): MenuItem[] => {
+    const t = m.target;
+    if (t.kind === "bg")
+      return [
+        { label: "Novo cartão aqui", icon: "plus", act: "new" },
+        { label: "Personagem, lugar, data…", icon: "person", act: "picker" },
+        { label: "Ordenar por data", icon: "calendar", act: "byDate" },
+        { label: "Ver tudo", icon: "expand", act: "fit" },
+      ];
+    if (t.kind === "link") {
+      const l = board.links.find((x) => x.id === t.id);
+      if (!l) return [];
+      return [
+        { label: "Inverter sentido", icon: "swap", act: "flip" },
+        ...LINK_STYLES.map((st) => ({
+          label: STYLE_LABEL[st],
+          checked: l.style === st,
+          act: "style",
+          arg: st,
+        })),
+        { label: "Excluir ligação", icon: "trash", danger: true, act: "delete" },
+      ];
+    }
+    const c = byId.get(t.id);
+    if (!c) return [];
+    const many = selCards.length > 1 && selCards.includes(c.id) ? selCards.length : 1;
+    const type = typeOf(c);
+    const linked = !!(c.docId || c.eventId);
+    return [
+      ...(many === 1
+        ? [
+            { label: "Renomear", icon: "edit", act: "rename" },
+            { label: "Novo cartão ligado", icon: "plus", hint: "Tab", act: "child" },
+          ]
+        : []),
+      ...(c.docId && docs.has(c.docId)
+        ? [{ label: "Abrir texto", icon: "file", act: "open" }]
+        : []),
+      ...(!linked && (isNoteKind(type) || type === "acontecimento")
+        ? [
+            {
+              label:
+                type === "acontecimento"
+                  ? "Criar na linha do tempo"
+                  : `Criar ${TYPE_LABEL[type].toLowerCase()} no Mundo`,
+              icon: "plus",
+              act: "promote",
+            },
+          ]
+        : []),
+      { label: "Duplicar", icon: "copy", hint: "Ctrl+D", act: "duplicate" },
+      { label: "Imagem…", icon: "image", act: "image" },
+      ...(c.image ? [{ label: "Tirar imagem", icon: "close", act: "noImage" }] : []),
+      { section: "Tipo" },
+      { types: !linked, current: type },
+      { section: "Cor" },
+      { colors: true, current: c.color },
+      {
+        label: many > 1 ? `Excluir ${many} cartões` : "Excluir cartão",
+        icon: "trash",
+        hint: "Delete",
+        danger: true,
+        act: "delete",
+      },
+    ];
+  };
+
+  const menuAction = (m: Menu, act: string, arg?: string) => {
+    const t = m.target;
+    if (t.kind === "bg") {
+      if (act === "new") {
+        const card = newCard({ x: t.at.x - CARD_W / 2, y: t.at.y - 30 });
+        if (card) {
+          setEditing(card.id);
+          setChoosing(card.id);
+        }
+      } else if (act === "picker") setPicker("personagens");
+      else if (act === "byDate") byDate();
+      else if (act === "fit") fit();
+      return;
+    }
+    if (t.kind === "link") {
+      const l = board.links.find((x) => x.id === t.id);
+      if (!l) return;
+      if (act === "flip") commit(updateLink(board, l.id, { from: l.to, to: l.from }));
+      else if (act === "style") commit(updateLink(board, l.id, { style: arg as LinkStyle }));
+      else if (act === "delete") {
+        commit(removeItems(board, [l.id]));
+        setSelected([]);
+      }
+      return;
+    }
+    const c = byId.get(t.id);
+    if (!c) return;
+    const many = selCards.length > 1 && selCards.includes(c.id) ? selCards : [c.id];
+    if (act === "rename") {
+      setSelected([c.id]);
+      setEditing(c.id);
+    } else if (act === "child") addChild();
+    else if (act === "open" && c.docId) openDoc(c.docId);
+    else if (act === "promote") void promote(c);
+    else if (act === "duplicate") {
+      const d = duplicateCards(board, many);
+      commit(d.board);
+      setSelected(d.ids);
+    } else if (act === "image") {
+      setSelected([c.id]);
+      imageInput.current?.click();
+    } else if (act === "noImage") commit(updateCard(board, c.id, { image: undefined }));
+    else if (act === "type") {
+      const ty = arg as CardType;
+      commit(
+        many.reduce((b, id) => {
+          const k = b.cards.find((x) => x.id === id);
+          if (!k || k.docId || k.eventId) return b;
+          const auto = k.color === TYPE_COLOR[k.type ?? "livre"];
+          return updateCard(b, id, {
+            type: ty === "livre" ? undefined : ty,
+            ...(auto ? { color: TYPE_COLOR[ty] } : {}),
+          });
+        }, board),
+      );
+    } else if (act === "color")
+      commit(many.reduce((b, id) => updateCard(b, id, { color: arg as CardColor }), board));
+    else if (act === "delete") {
+      commit(removeItems(board, many));
+      setSelected([]);
+    }
+  };
 
   const linkGeom = board.links.flatMap((l) => {
     const a = byId.get(l.from);
@@ -750,6 +1132,20 @@ export function PlotView({ session }: { session: Session }) {
     <div
       className={"plot" + (drag?.kind === "pan" && drag.moved ? " panning" : "")}
       ref={wrap}
+      onContextMenu={(e) => {
+        if (
+          (e.target as HTMLElement).closest(
+            ".plot-tools, .plot-zoom, .plot-inspector, .plot-picker, input, textarea, select",
+          )
+        )
+          return;
+        e.preventDefault();
+        setMenu({
+          x: e.clientX,
+          y: e.clientY,
+          target: { kind: "bg", at: toBoard(e.clientX, e.clientY) },
+        });
+      }}
       onPointerDown={onBackgroundDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -785,6 +1181,12 @@ export function PlotView({ session }: { session: Session }) {
             <g key={l.id} className={"plot-link" + (sel.has(l.id) ? " on" : "")}>
               <line
                 className="hit"
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSelected([l.id]);
+                  setMenu({ x: e.clientX, y: e.clientY, target: { kind: "link", id: l.id } });
+                }}
                 x1={p.x}
                 y1={p.y}
                 x2={q.x}
@@ -853,15 +1255,24 @@ export function PlotView({ session }: { session: Session }) {
               }
               style={{ left: r.x, top: r.y, width: c.w }}
               onPointerDown={(e) => onCardDown(e, c)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!selected.includes(c.id)) setSelected([c.id]);
+                setMenu({ x: e.clientX, y: e.clientY, target: { kind: "card", id: c.id } });
+              }}
               onDoubleClick={(e) => {
                 e.stopPropagation();
                 setSelected([c.id]);
                 setEditing(c.id);
               }}
             >
-              {(c.eventId || doc || missing) && !doc && !missing ? (
+              {imageOf(c) && <CardImage src={imageOf(c)!} />}
+              {!doc && !missing && (c.eventId || typeOf(c) !== "livre") ? (
                 <div className="plot-card-doc">
-                  <span>{event ? "Acontecimento" : "Acontecimento excluído"}</span>
+                  <span>
+                    {c.eventId && !event ? "Acontecimento excluído" : TYPE_LABEL[typeOf(c)]}
+                  </span>
                 </div>
               ) : null}
               {(doc || missing) && (
@@ -879,6 +1290,30 @@ export function PlotView({ session }: { session: Session }) {
                   )}
                 </div>
               )}
+              {choosing === c.id && !c.docId && !c.eventId && (
+                <div
+                  className="plot-types"
+                  role="group"
+                  aria-label="Tipo do cartão"
+                  // Sem tirar o foco do título que está sendo digitado.
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                >
+                  {QUICK_TYPES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`c-${TYPE_COLOR[t]}` + (typeOf(c) === t ? " on" : "")}
+                      aria-pressed={typeOf(c) === t}
+                      onClick={() => setType(c, t)}
+                    >
+                      {TYPE_LABEL[t]}
+                    </button>
+                  ))}
+                </div>
+              )}
               {editing === c.id ? (
                 <input
                   className="plot-card-edit"
@@ -890,6 +1325,7 @@ export function PlotView({ session }: { session: Session }) {
                   onBlur={(e) => {
                     commit(updateCard(board, c.id, { title: e.currentTarget.value.slice(0, 200) }));
                     setEditing(null);
+                    setChoosing(null);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
@@ -941,7 +1377,10 @@ export function PlotView({ session }: { session: Session }) {
           className="btn sm"
           onClick={() => {
             const card = newCard(freeSpot());
-            if (card) setEditing(card.id);
+            if (card) {
+              setEditing(card.id);
+              setChoosing(card.id);
+            }
           }}
         >
           <Icon name="plus" size={15} /> Cartão
@@ -1060,6 +1499,27 @@ export function PlotView({ session }: { session: Session }) {
           )}
         </div>
       )}
+
+      {menu && (
+        <PlotMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={menuItems(menu)}
+          onAction={(act, arg) => menuAction(menu, act, arg)}
+        />
+      )}
+      <input
+        ref={imageInput}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif"
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (selCard && files.length) void pickImage(selCard, files);
+        }}
+      />
 
       {picker && (
         <div
@@ -1240,6 +1700,66 @@ export function PlotView({ session }: { session: Session }) {
                   ))}
                 </div>
               </div>
+              <label>
+                Tipo
+                <select
+                  value={typeOf(selCard)}
+                  disabled={!!(selCard.docId || selCard.eventId)}
+                  title={
+                    selCard.docId || selCard.eventId
+                      ? "Vem da cena, ficha ou acontecimento ligado"
+                      : undefined
+                  }
+                  onChange={(e) => setType(selCard, e.target.value as CardType)}
+                >
+                  {CARD_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {TYPE_LABEL[t]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!selCard.docId &&
+                !selCard.eventId &&
+                (isNoteKind(typeOf(selCard)) || typeOf(selCard) === "acontecimento") && (
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => void promote(selCard)}
+                    title="Cria a ficha (ou o acontecimento) com o título do cartão e liga os dois"
+                  >
+                    <Icon name="plus" size={14} />
+                    {typeOf(selCard) === "acontecimento"
+                      ? "Criar na linha do tempo"
+                      : `Criar ${TYPE_LABEL[typeOf(selCard)].toLowerCase()} no Mundo`}
+                  </button>
+                )}
+              <label>
+                Imagem
+                <select
+                  value={selCard.image ?? ""}
+                  onChange={(e) => {
+                    if (e.target.value === "__file") return imageInput.current?.click();
+                    commit(updateCard(board, selCard.id, { image: e.target.value || undefined }));
+                  }}
+                >
+                  <option value="">
+                    {imageOf({ ...selCard, image: undefined }) ? "A da ficha" : "Nenhuma"}
+                  </option>
+                  {session.attachments
+                    .filter((a) => attachmentKind(a) === "image")
+                    .map((a) => (
+                      <option key={a} value={`${ATTACHMENTS_DIR}/${a}`}>
+                        {a}
+                      </option>
+                    ))}
+                  {selCard.image &&
+                    !session.attachments.includes(
+                      selCard.image.slice(ATTACHMENTS_DIR.length + 1),
+                    ) && <option value={selCard.image}>(arquivo não encontrado)</option>}
+                  <option value="__file">Escolher arquivo…</option>
+                </select>
+              </label>
               <div className="plot-field">
                 <span>Data</span>
                 <StoryDateInput
@@ -1300,7 +1820,7 @@ export function PlotView({ session }: { session: Session }) {
                 </button>
                 <button
                   type="button"
-                  className="btn ghost sm danger"
+                  className="btn ghost sm plot-danger"
                   onClick={remove}
                   title="Delete"
                 >
@@ -1354,7 +1874,7 @@ export function PlotView({ session }: { session: Session }) {
                 >
                   Inverter sentido
                 </button>
-                <button type="button" className="btn ghost sm danger" onClick={remove}>
+                <button type="button" className="btn ghost sm plot-danger" onClick={remove}>
                   Excluir
                 </button>
               </div>
@@ -1383,7 +1903,7 @@ export function PlotView({ session }: { session: Session }) {
                 <button type="button" className="btn ghost sm" onClick={duplicate}>
                   Duplicar
                 </button>
-                <button type="button" className="btn ghost sm danger" onClick={remove}>
+                <button type="button" className="btn ghost sm plot-danger" onClick={remove}>
                   Excluir
                 </button>
               </div>

@@ -13921,7 +13921,7 @@ tr:hover .lx-actions .icon-btn,
   flex-wrap: wrap;
   gap: 6px;
 }
-.plot-actions .danger {
+.plot-actions .plot-danger {
   color: var(--danger);
 }
 .plot-help {
@@ -14083,4 +14083,51 @@ tr:hover .lx-actions .icon-btn,
 }
 .plot-inspector .plot-date-num.wide {
   width: 64px;
+}
+.plot-card-img {
+  display: block;
+  width: calc(100% + 24px);
+  max-height: 150px;
+  margin: -10px -12px 8px;
+  object-fit: cover;
+  border-radius: 6px 6px 0 0;
+  pointer-events: none;
+}
+.plot-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.plot-types button {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--c) 60%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 10%, var(--page));
+  color: var(--fg);
+  font: 11px var(--font-ui);
+  cursor: pointer;
+}
+.plot-types button.on {
+  background: color-mix(in srgb, var(--c) 35%, var(--page));
+  border-color: var(--c);
+}
+.plot-types.menu,
+.plot-colors.menu {
+  padding: 2px 8px 6px;
+}
+.plot-menu .ctx-item small {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 11px;
+}
+.plot-menu .ctx-item.danger,
+.plot-menu .ctx-item.danger svg {
+  color: var(--danger);
+}
+.plot-menu-check {
+  width: 15px;
+  flex: none;
+  color: var(--accent-hi);
+  text-align: center;
 }

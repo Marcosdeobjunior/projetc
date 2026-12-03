@@ -316,6 +316,8 @@ Quadro do **Enredo** (mapa mental; `plot/board.ts`). Só existe depois do primei
 | `cards[].docId`   | Opcional: id da cena ou nota que o cartão representa                                                                                             |
 | `cards[].eventId` | Opcional: id de um acontecimento de `linha-do-tempo.json` (o cartão mostra o nome e a data dele)                                                 |
 | `cards[].day`     | Opcional: dia da história (inteiro, como na linha do tempo) de um cartão sem cena nem acontecimento; o de uma cena fica em `linha-do-tempo.json` |
+| `cards[].type` | Opcional: `personagens`, `lugares`, `organizacoes`, `ideias`, `calendarios`, `idiomas`, `capitulo`, `cena` ou `acontecimento` (sem ele, livre; num cartão com `docId`/`eventId` o tipo vem do texto) |
+| `cards[].image` | Opcional: imagem do cartão, `anexos/<arquivo>` (só arquivos direto em `anexos/`) |
 | `links[]`         | `from`/`to` (ids de cartões), `label` (até 80), `style` (`seta`, `linha`, `dupla`, `tracejada`)                                                  |
 
 Lido com `sanitizePlot`: ids inválidos ou repetidos, ligações de um cartão a ele mesmo ou para

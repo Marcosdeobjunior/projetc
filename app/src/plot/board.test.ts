@@ -129,6 +129,23 @@ describe("enredo", () => {
     ]);
   });
 
+  it("guarda o tipo e a imagem do cartão (só de anexos/)", () => {
+    const read = sanitizePlot({
+      cards: [
+        { id: "cd_1", type: "personagens", image: "anexos/lucas.png" },
+        { id: "cd_2", type: "livre", image: "../segredo.png" },
+        { id: "cd_3", type: "dragao", image: "anexos/a/b.png" },
+        { id: "cd_4", type: "capitulo", image: "anexos/..png" },
+      ],
+    });
+    expect(read.cards.map((c) => [c.type, c.image])).toEqual([
+      ["personagens", "anexos/lucas.png"],
+      [undefined, undefined],
+      [undefined, undefined],
+      ["capitulo", undefined],
+    ]);
+  });
+
   it("calcula os limites e o ponto na borda", () => {
     const { b } = sample();
     expect(boardBounds(b)).toEqual({ x: 0, y: 0, w: 500, h: 90 });

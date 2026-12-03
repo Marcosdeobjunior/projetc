@@ -470,6 +470,16 @@ ligados por setas.
   acontecimento na linha do tempo) já com o cartão. O cartão de uma cena ou ficha mostra o tipo e o
   começo do texto, e o ícone de folha abre o texto. **Montar com as cenas** cria um cartão por
   cena, em colunas por capítulo, já ligados na ordem do livro.
+- **Tipo:** ao criar um cartão, aparecem botões de tipo — Livre, Personagem, Lugar, Organização,
+  Capítulo, Cena, Acontecimento, Ideia — enquanto você digita o título; o tipo aparece no alto do
+  cartão e dá a cor. Dá para trocar depois no painel ou no botão direito. Num cartão de personagem,
+  lugar, organização ou acontecimento que ainda não existe no projeto, **Criar … no Mundo** (ou
+  **Criar na linha do tempo**) cria a ficha com o título do cartão e liga os dois.
+- **Imagem:** o cartão de uma ficha com imagem mostra a imagem dela; qualquer cartão pode ter a
+  sua (painel → **Imagem**, um anexo do projeto ou "Escolher arquivo…", que copia para `anexos/`).
+- **Botão direito:** no cartão — renomear, novo cartão ligado, abrir texto, duplicar, imagem, tipo,
+  cor e **excluir** (vale para todos os selecionados); na ligação — inverter, estilo e excluir; no
+  fundo — novo cartão ali, adicionar ficha ou data, ordenar por data e ver tudo.
 - **Datas:** no painel do cartão, **Data** escolhe o dia da história — com dia, mês e ano do
   calendário do mundo, se a linha do tempo usa um, ou "Dia N". Num cartão de cena, a data é a da
   cena na linha do tempo; num de acontecimento, a do acontecimento (mudar aqui muda lá). A data
