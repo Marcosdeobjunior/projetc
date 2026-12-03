@@ -48,6 +48,10 @@ export interface GlobeProps {
   onHover(x: number | null, y: number | null): void;
   /** Centro inicial (em células), ex.: a cidade selecionada. */
   focus?: { x: number; y: number } | null;
+  /** Mapa sendo pintado ou recalculado: adia o trecho de perto em alta resolução. */
+  busy?: boolean;
+  /** Trecho (em células) que mudou desde a última prévia da pintura. */
+  dirty?: { x0: number; y0: number; x1: number; y1: number } | null;
   /**
    * Assa um trecho do mapa em alta resolução (pixels por célula, trecho em
    * células): o globo usa isso para ficar nítido de perto.

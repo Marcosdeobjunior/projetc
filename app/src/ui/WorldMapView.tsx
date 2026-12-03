@@ -29,6 +29,7 @@ import {
   applyGlobal,
   BRUSHES,
   GLOBAL_TOOLS,
+  brushFootprint,
   paintTerrain,
   settleOnLand,
   type BrushKind,
@@ -652,14 +653,16 @@ function WorldEditor({
       const info = settlementInfo(
         b,
         capitals.has(b.id),
-        heights,
+        // O relevo do último cálculo (não o da pincelada em curso): pintar não
+        // refaz população, economia nem as luzes do globo a cada movimento.
+        geo.heights,
         derived,
         (b.noteId && notesById.get(b.noteId)?.fields) || {},
       );
       m.set(b.id, { population: info.population, port: info.elements.has("porto") });
     }
     return m;
-  }, [map.burgs, capitals, heights, derived, session.project.notes]);
+  }, [map.burgs, capitals, geo.heights, derived, session.project.notes]);
   // Economia: vocação de cada cidade (pelo lugar, ou a escolhida na ficha) e dos estados.
   const economy = useMemo(() => {
     const notesById = new Map(session.project.notes.map((n) => [n.id, n]));
@@ -1155,7 +1158,41 @@ function WorldEditor({
     burg?: string;
     marker?: string;
   } | null>(null);
-  const painting = useRef<{ h: Uint8Array; last: number; level: number } | null>(null);
+  const painting = useRef<{
+    h: Uint8Array;
+    last: number;
+    level: number;
+    /** Células pintadas desde a última prévia (o globo só redesenha esse trecho). */
+    box?: { x0: number; y0: number; x1: number; y1: number };
+  } | null>(null);
+  const [dirty, setDirty] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(
+    null,
+  );
+  /** Junta a área de uma pincelada em (x, y) ao trecho a redesenhar. */
+  const grow = (p: NonNullable<typeof painting.current>, x: number, y: number) => {
+    const f = brushFootprint(x, y, brush, !!globePt.current);
+    const b = p.box;
+    let x0 = f.x0;
+    let x1 = f.x1;
+    if (b) {
+      // Mesma volta do planeta que o trecho já marcado.
+      const shift = Math.round((b.x0 + b.x1 - x0 - x1) / 2 / COLS) * COLS;
+      x0 = Math.min(b.x0, x0 + shift);
+      x1 = Math.max(b.x1, x1 + shift);
+    }
+    p.box = {
+      x0,
+      x1,
+      y0: Math.min(b?.y0 ?? f.y0, f.y0),
+      y1: Math.max(b?.y1 ?? f.y1, f.y1 + 1),
+    };
+  };
+  /** Mostra a prévia da pintura (e diz ao globo qual trecho mudou). */
+  const showPaint = (p: NonNullable<typeof painting.current>) => {
+    setHeights(p.h);
+    setDirty(p.box ?? null);
+    p.box = undefined;
+  };
   // Dedos na tela (pinça para aproximar) e velocidade do arrasto (inércia).
   const touches = useRef(new Map<number, [number, number]>());
   const pinch = useRef<{ d0: number; mx: number; my: number; s0: number } | null>(null);
@@ -1248,8 +1285,10 @@ function WorldEditor({
       }
     } else {
       const level = Math.max(heights[cellOf(x, y)]!, SEA + 2);
-      painting.current = { h: paint(heights, x, y, level), last: performance.now(), level };
-      setHeights(painting.current.h);
+      const p = { h: paint(heights, x, y, level), last: performance.now(), level };
+      painting.current = p;
+      grow(p, x, y);
+      showPaint(p);
     }
   };
   /** Bioma, reino, altitude e coordenadas do ponto sob o mouse. */
@@ -1342,15 +1381,18 @@ function WorldEditor({
         sp.t = e.timeStamp;
       }
     }
-    if (painterTool) setBrushAt({ x, y });
+    // (No globo o pincel é desenhado pelo próprio globo.)
+    if (painterTool && !globePt.current) setBrushAt({ x, y });
     const p = painting.current;
     if (p && e.buttons) {
       p.h = paint(p.h, x, y, p.level);
+      grow(p, x, y);
       // Refaz o mapa no máximo a cada ~120 ms enquanto pinta (o cálculo é pesado).
       const now = performance.now();
-      if (now - p.last > 50) {
+      // No globo cada prévia também redesenha e sobe a textura do planeta inteiro.
+      if (now - p.last > (globePt.current ? 110 : 50)) {
         p.last = now;
-        setHeights(p.h);
+        showPaint(p);
       }
     }
   };
@@ -1420,6 +1462,7 @@ function WorldEditor({
     }
     const p = painting.current;
     painting.current = null;
+    setDirty(null);
     if (p) {
       // O mapa se reorganiza: cidades e povos que ficaram no mar vão para a terra.
       commit(settleOnLand(map, p.h));
@@ -1561,7 +1604,9 @@ function WorldEditor({
           <GlobeView
             map={map}
             derived={derived}
-            base={base}
+            base={quickBase ?? base}
+            busy={!!painted || recalculating}
+            dirty={painted ? dirty : null}
             vectors={vectors}
             layers={layers}
             capitals={capitals}

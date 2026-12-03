@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -25,6 +26,9 @@ import { FEATURE_KINDS } from "../world/geography";
  */
 
 const TEX = 6; // pixels de textura por célula
+
+/** Última textura inteira de cada globo (para redesenhar só um trecho dela). */
+const lastTexture = new Map<string, { canvas: HTMLCanvasElement; deps: unknown[] }>();
 const DEG = Math.PI / 180;
 const toLonLat = (x: number, y: number) =>
   [(x / COLS) * 2 * Math.PI - Math.PI, Math.PI / 2 - (y / ROWS) * Math.PI] as const;
@@ -294,24 +298,69 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
   });
 
   // Textura: o mapa plano com rios, fronteiras e estradas (sem nomes nem cidades).
-  const texture = useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = COLS * TEX;
-    c.height = ROWS * TEX;
-    drawWorld(c.getContext("2d")!, {
+  // Enquanto se pinta (`dirty`), só o trecho pintado é redesenhado e enviado à
+  // placa de vídeo, em vez do planeta inteiro a cada prévia.
+  const texId = useId();
+  useEffect(() => () => void lastTexture.delete(texId), [texId]);
+  const tex = useMemo(() => {
+    const deps = [p.map, p.derived, p.layers, p.capitals, p.meta, p.style];
+    const opts = {
       map: p.map,
       derived: p.derived,
       base: p.base,
       vectors: p.vectors,
-      view: { s: TEX, x: 0, y: 0 },
-      size: { w: c.width, h: c.height },
       layers: { ...p.layers, cidades: false, rotulos: false, marcadores: false },
       capitals: p.capitals,
       meta: p.meta,
       style: p.style,
+    };
+    const prev = lastTexture.get(texId);
+    const d = p.dirty;
+    if (prev && d && deps.every((v, i) => v === prev.deps[i])) {
+      // Margem para as linhas (costa, rios) que passam da borda do trecho.
+      const x0 = Math.floor(d.x0) - 3;
+      const x1 = Math.ceil(d.x1) + 3;
+      const y0 = Math.max(0, Math.floor(d.y0) - 3);
+      const y1 = Math.min(ROWS, Math.ceil(d.y1) + 3);
+      if (x1 - x0 < COLS && y1 > y0) {
+        const c = document.createElement("canvas");
+        c.width = (x1 - x0) * TEX;
+        c.height = (y1 - y0) * TEX;
+        drawWorld(c.getContext("2d")!, {
+          ...opts,
+          view: { s: TEX, x: -x0 * TEX, y: -y0 * TEX },
+          size: { w: c.width, h: c.height },
+        });
+        // Cola no lugar (o trecho pode atravessar a costura de 180°).
+        const ctx = prev.canvas.getContext("2d")!;
+        const wx = ((x0 % COLS) + COLS) % COLS;
+        const pieces: { x: number; w: number }[] = [];
+        for (const k of [0, -COLS]) {
+          const a = Math.max(0, wx + k);
+          const b = Math.min(COLS, wx + k + (x1 - x0));
+          if (b <= a) continue;
+          ctx.drawImage(c, (wx + k) * TEX, y0 * TEX);
+          pieces.push({ x: a * TEX, w: (b - a) * TEX });
+        }
+        return {
+          canvas: prev.canvas,
+          patch: pieces.map((q) => ({ ...q, y: y0 * TEX, h: (y1 - y0) * TEX })),
+        };
+      }
+    }
+    const c = document.createElement("canvas");
+    c.width = COLS * TEX;
+    c.height = ROWS * TEX;
+    drawWorld(c.getContext("2d")!, {
+      ...opts,
+      view: { s: TEX, x: 0, y: 0 },
+      size: { w: c.width, h: c.height },
     });
-    return c;
+    lastTexture.set(texId, { canvas: c, deps });
+    return { canvas: c, patch: null };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.map, p.derived, p.base, p.vectors, p.layers, p.capitals, p.meta, p.style]);
+  const texture = tex.canvas;
 
   // Relevo e luzes (2 px por grau): r = altura, g = terra, b = luzes das cidades.
   const reliefTex = useMemo(() => {
@@ -695,7 +744,9 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     const g = glRef.current;
     const q = props.current;
     const { w, h } = size.current;
-    if (!g || !q.bakeRegion || w < 10 || drag.current) return;
+    // Pintando ou recalculando: o mapa ainda vai mudar; assar agora seria jogar
+    // trabalho fora (e travar a pintura). Assa quando o mapa assentar.
+    if (!g || !q.bakeRegion || w < 10 || drag.current || q.busy) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const R = Math.min(w, h) * rot.current.zoom;
     const want = R * dpr * DEG; // pixels de tela por célula, no centro
@@ -868,19 +919,29 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!p.busy) scheduleDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.busy]);
   // Textura nova (o mapa mudou) → sobe para a placa de vídeo e redesenha.
   useEffect(() => {
     const g = glRef.current;
     if (!g) return;
     g.gl.activeTexture(g.gl.TEXTURE0);
-    g.gl.texImage2D(g.gl.TEXTURE_2D, 0, g.gl.RGBA, g.gl.RGBA, g.gl.UNSIGNED_BYTE, texture);
+    if (tex.patch) {
+      const ctx = tex.canvas.getContext("2d")!;
+      for (const q of tex.patch) {
+        const img = ctx.getImageData(q.x, q.y, q.w, q.h);
+        g.gl.texSubImage2D(g.gl.TEXTURE_2D, 0, q.x, q.y, g.gl.RGBA, g.gl.UNSIGNED_BYTE, img);
+      }
+    } else g.gl.texImage2D(g.gl.TEXTURE_2D, 0, g.gl.RGBA, g.gl.RGBA, g.gl.UNSIGNED_BYTE, texture);
     // O trecho de perto era do mapa antigo: sai até ser refeito.
     g.gl.uniform1f(g.don, 0);
     detail.current = null;
     scheduleDetail();
     request();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [texture]);
+  }, [tex]);
   useEffect(() => {
     const g = glRef.current;
     if (!g) return;
