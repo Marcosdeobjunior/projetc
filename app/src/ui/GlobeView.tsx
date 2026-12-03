@@ -49,6 +49,8 @@ const lastTexture = new Map<
 /** Maior textura que a placa de vídeo aceita (lida uma vez). */
 let maxTexture = 0;
 const DEG = Math.PI / 180;
+/** Zoom com que o globo abre: o planeta inteiro à vista. */
+const START_ZOOM = 0.42;
 const toLonLat = (x: number, y: number) =>
   [(x / COLS) * 2 * Math.PI - Math.PI, Math.PI / 2 - (y / ROWS) * Math.PI] as const;
 
@@ -310,7 +312,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     (() => {
       const f = p.focus;
       const [lon, lat] = f ? toLonLat(f.x, f.y) : [0, 15 * DEG];
-      return { lon, lat, zoom: 0.42 };
+      return { lon, lat, zoom: START_ZOOM };
     })(),
   );
   const [spin, setSpin] = useState(false);
@@ -626,6 +628,11 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     };
     /** Pixels de tela por grau, no centro (o "zoom" comparável ao do mapa plano). */
     const ppd = Math.min(w, h) * zoom * DEG;
+    // Níveis de detalhe, como no mapa plano: no zoom inicial, só os estados.
+    const rel = zoom / START_ZOOM;
+    const L1 = rel >= 1.35;
+    const L2 = rel >= 1.9;
+    const L3 = rel >= 2.6;
     // Latitude e longitude (a cada 30°).
     const line = (pts: [number, number][], dash: number[] = []) => {
       ctx.setLineDash(dash);
@@ -726,7 +733,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       });
       ctx.globalAlpha = 1;
     }
-    if (q.layers.cidades) {
+    if (q.layers.cidades && L1) {
       const prevCities = shownLabels.current;
       const burgs = [...q.map.burgs].sort(
         (a, b) => +prevCities.has("c:" + b.id) - +prevCities.has("c:" + a.id),
@@ -736,6 +743,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         if (!pt || pt.depth < 0.08) continue;
         const cap = q.capitals.has(b.id);
         const sel = q.selectedBurg === b.id;
+        if (!cap && !sel && !L2) continue;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, cap ? 4 : 2.6, 0, Math.PI * 2);
         ctx.fillStyle = cap ? "#2b2a26" : "#fffaf0";
@@ -750,7 +758,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
           ctx.lineWidth = 2.5;
           ctx.stroke();
         }
-        if (q.layers.rotulos && (cap || sel || zoom > 0.9) && pt.depth > 0.3) {
+        if (q.layers.rotulos && (cap || sel || (L3 && zoom > 0.9)) && pt.depth > 0.3) {
           ctx.font = `${cap ? "700 12.5px" : "500 11px"} Georgia, serif`;
           const tw = ctx.measureText(b.name).width;
           if (!cap && !sel && !free(pt.x + 7, pt.y - 13, tw, 14)) continue;
@@ -765,7 +773,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         }
       }
     }
-    if (q.layers.marcadores && q.markers) {
+    if (q.layers.marcadores && q.markers && L2) {
       // Marcadores com o mesmo ícone do mapa plano; somem perto da borda do disco.
       const r = zoom > 1.2 ? 8 : zoom > 0.7 ? 6.5 : 5;
       ctx.textAlign = "center";
@@ -791,7 +799,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       }
       ctx.globalAlpha = 1;
     }
-    if (q.layers.rotulos) {
+    if (q.layers.rotulos && L1) {
       // Lagos e formações (cordilheiras, desertos, golfos…), por importância:
       // como no mapa plano, os detalhes do litoral só bem de perto, ilhas e
       // penínsulas a meia distância, serras, desertos e golfos sempre que couberem.
@@ -830,7 +838,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
             k === "baia" ||
             k === "fiorde";
           const medium = k === "peninsula" || k === "ilha" || k === "planalto";
-          if (small ? ppd < 8 : medium ? ppd < 4.5 : false) continue;
+          if (small ? ppd < 8 || !L3 : medium ? ppd < 4.5 || !L2 : false) continue;
           labels.push({
             name: ft.name,
             x: ft.x,
@@ -918,7 +926,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         ctx.globalAlpha = 1;
       }
       // Rios principais: o nome ao longo do curso (o trecho do meio que se vê).
-      if (q.layers.rios && q.riverNames && ppd > 3.2)
+      if (q.layers.rios && q.riverNames && ppd > 3.2 && L2)
         for (const [k, name] of q.riverNames) {
           const r = q.vectors.rivers[k];
           if (!r || r.points.length < 8) continue;

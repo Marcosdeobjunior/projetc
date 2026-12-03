@@ -1027,6 +1027,7 @@ function WorldEditor({
       provinceVectors,
       capitals,
       meta,
+      zoomLevel: view.s / fitScale(size),
       selectedBurg: selected?.kind === "burg" ? selected.id : null,
       selectedRoute: selected?.kind === "route" ? selected.id : null,
       selectedMarker: selected?.kind === "marker" ? selected.id : null,

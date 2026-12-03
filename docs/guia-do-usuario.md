@@ -1477,6 +1477,16 @@ inventados) e **estradas** entre elas.
   com velocidade, o mapa continua deslizando; na tela de toque, **pinça** com dois dedos aproxima.
   **+**, **−** e o botão de mapa inteiro ficam no canto (com animação). Embaixo à esquerda aparece
   o bioma, o estado e a altitude do ponto sob o mouse.
+- **Nomes por zoom:** sem zoom (o mapa como abre, e o globo inteiro), só os **nomes dos estados**
+  aparecem. Aproximando:
+  1. Primeiro, as capitais, as grandes formações (cordilheiras, desertos, golfos), os lagos
+     grandes e as rotas.
+  2. Depois, as outras cidades, os ícones dos marcadores, os rios, as províncias, ilhas e
+     penínsulas.
+  3. Bem de perto, todos os nomes, inclusive os detalhes do litoral, as estradas e os nomes dos
+     marcadores.
+
+  As imagens exportadas e o Atlas continuam com todos os nomes.
 - **Ir até…** (no alto, à direita, no mapa plano) procura cidade, reino, formação, lago ou marcador
   e voa até lá. Ao aproximar, aparece um **minimapa** com o retângulo da área vista: clique ou
   arraste nele para ir a outro ponto.

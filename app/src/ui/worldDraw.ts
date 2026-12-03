@@ -65,6 +65,12 @@ export interface DrawOptions {
   brush?: { x: number; y: number; r: number; core?: number } | null;
   /** Escala e rosa dos ventos. */
   furniture?: boolean;
+  /**
+   * Zoom em relação ao planeta inteiro (1 = 100%). Só no mapa na tela: de
+   * longe, só os nomes dos estados; os outros nomes e ícones aparecem aos poucos.
+   * Sem ele (imagens exportadas, atlas), tudo segue só o tamanho na tela.
+   */
+  zoomLevel?: number;
   /** Altura da rosa dos ventos (abaixo do minimapa, quando ele aparece). */
   compassY?: number;
   /** Estilo do fundo: no satélite, costa e rios ficam mais naturais. */
@@ -660,11 +666,18 @@ function drawCopy(
   ctx.restore();
 
   // Texto e marcadores em pixels de tela (tamanho fixo ao dar zoom).
+  // Níveis de detalhe: 1 = sem zoom (só estados), depois capitais e grandes
+  // formações, depois cidades, ícones e rios, e o resto pelos limites de cada um.
+  const rel = o.zoomLevel ?? Infinity;
+  // (O mapa abre em 150%: ainda só os estados.)
+  const L1 = rel >= 2;
+  const L2 = rel >= 2.8;
+  const L3 = rel >= 4;
   const toS = (x: number, y: number) => [x * view.s + view.x, y * view.s + view.y] as const;
   // Retângulos já ocupados por texto (nomes de reinos primeiro, depois cidades).
   const free = (x: number, y: number, w: number, h: number) =>
     placed.every(([a, b, c, d]) => x > c || x + w < a || y > d || y + h < b);
-  if (layers.rotulos && layers.estradas && view.s > 4) {
+  if (layers.rotulos && layers.estradas && view.s > 4 && L3) {
     // Nome das rodovias geradas, no meio delas, quando o mapa está bem aproximado.
     for (const r of vectors.namedRoads) {
       if (r.type !== "principal" || r.points.length < 12) continue;
@@ -693,7 +706,7 @@ function drawCopy(
   if (layers.rotulos && layers.estradas) {
     // Nome da rota no meio dela, seguindo a direção do traço.
     for (const r of vectors.routes) {
-      if (r.length * view.s < 90) continue;
+      if (r.length * view.s < 90 || !L1) continue;
       const [sx, sy] = toS(r.mid.x, r.mid.y);
       ctx.save();
       ctx.translate(sx, sy);
@@ -709,7 +722,7 @@ function drawCopy(
       ctx.restore();
     }
   }
-  if (layers.marcadores && o.society) {
+  if (layers.marcadores && o.society && L2) {
     // Marcadores: disco na cor da categoria com o ícone em traço branco, de
     // tamanho fixo na tela (de longe, menores). Ícone próprio do autor: emoji.
     const r = view.s > 6 ? 9 : view.s > 4 ? 7.5 : 6;
@@ -749,7 +762,7 @@ function drawCopy(
       }
     }
   }
-  if (layers.rotulos && layers.provincias && o.provinceVectors && view.s > 4.5) {
+  if (layers.rotulos && layers.provincias && o.provinceVectors && view.s > 4.5 && L2) {
     // Nome das províncias (pequeno, em itálico), onde couber.
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -772,7 +785,8 @@ function drawCopy(
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (const l of [...vectors.lakeLabels].sort((a, b) => b.area - a.area)) {
-      if (Math.sqrt(l.area) * view.s < 14) continue;
+      if (Math.sqrt(l.area) * view.s < 14 || !L1 || (!L2 && Math.sqrt(l.area) * view.s < 40))
+        continue;
       const [sx, sy] = toS(l.x, l.y);
       ctx.font = `italic 600 11px ${T.font}`;
       const tw = ctx.measureText(l.name).width;
@@ -818,7 +832,7 @@ function drawCopy(
       ctx.fillText(text, sx, sy);
     });
   }
-  if (layers.rotulos && layers.rios && o.society && view.s > 3.2) {
+  if (layers.rotulos && layers.rios && o.society && view.s > 3.2 && L2) {
     // Nomes dos rios principais, ao longo do curso (o trecho do meio).
     for (const [k, name] of o.society.geography.riverNames) {
       const r = vectors.rivers[k];
@@ -861,6 +875,7 @@ function drawCopy(
       const medium = f.kind === "peninsula" || f.kind === "ilha" || f.kind === "planalto";
       if (small ? view.s < 8 || span < 12 : medium ? view.s < 4.5 || span < 30 : span < 30)
         continue;
+      if (!L1 || (!L2 && (small || medium)) || (!L3 && small)) continue;
       const water = FEATURE_KINDS[f.kind].water;
       const big =
         f.kind === "cordilheira" ||
@@ -911,6 +926,8 @@ function drawCopy(
       if (sx < -50 || sy < -50 || sx > size.w + 50 || sy > size.h + 50) continue;
       const cap = o.capitals.has(b.id);
       const sel = o.selectedBurg === b.id;
+      // Sem zoom, nenhuma cidade; depois as capitais; as outras um pouco mais perto.
+      if (!sel && (!L1 || (!cap && !L2))) continue;
       const meta = o.meta.get(b.id);
       const r = dotRadius(meta?.population ?? 500, cap);
       ctx.beginPath();
@@ -936,7 +953,7 @@ function drawCopy(
         ctx.stroke();
       }
       const big = (meta?.population ?? 0) >= 5000;
-      if (layers.rotulos && (cap || sel || view.s > 3.2 || (big && view.s > 2.2))) {
+      if (layers.rotulos && (cap || sel || (L3 && view.s > 3.2) || (big && L2 && view.s > 2.2))) {
         ctx.font = `${cap ? "700 13px" : big ? "600 12px" : "500 11.5px"} ${T.font}`;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
