@@ -588,6 +588,7 @@ Imagens, vídeos, áudios, PDFs e outros arquivos podem fazer parte do projeto. 
 - **arraste** o arquivo para dentro do texto, ou **cole** (Ctrl+V) uma imagem copiada;
 - ou clique no botão de **imagem** (só imagens) ou no **clipe** (qualquer arquivo) da barra de
   ferramentas;
+- depois de inserir, o cursor já fica na linha logo abaixo do anexo, para continuar escrevendo;
 - ou use o **+** da seção **Anexos** na barra lateral (só copia, não insere no texto).
 
 **No texto**, o anexo aparece como um bloco: imagens são mostradas, vídeos e áudios ganham um

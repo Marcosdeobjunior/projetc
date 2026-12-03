@@ -80,6 +80,30 @@ export function insertAttachments(
   const content = items.map((attrs) => ({ type: "attachment", attrs }));
   const chain = editor.chain().focus();
   (at === undefined ? chain.insertContent(content) : chain.insertContentAt(at, content)).run();
+  cursorAfterAttachment(editor);
+}
+
+/**
+ * Depois de inserir, a seleção fica no próprio anexo (digitar o trocaria pelo texto). Põe o
+ * cursor no parágrafo logo depois dele, criando um se o que vem a seguir não aceita texto.
+ */
+export function cursorAfterAttachment(editor: Editor) {
+  const { state } = editor;
+  const sel = state.selection;
+  const node = state.doc.nodeAt(sel.from);
+  // insertContent deixa o anexo selecionado (NodeSelection) ou o cursor logo depois dele.
+  const end =
+    node?.type.name === "attachment" && sel.to === sel.from + node.nodeSize
+      ? sel.to
+      : sel.empty && sel.$from.nodeBefore?.type.name === "attachment"
+        ? sel.from
+        : null;
+  if (end === null) return;
+  const next = state.doc.resolve(end).nodeAfter;
+  const chain = editor.chain().focus();
+  if (next?.isTextblock) chain.setTextSelection(end + 1);
+  else chain.insertContentAt(end, { type: "paragraph" }).setTextSelection(end + 1);
+  chain.scrollIntoView().run();
 }
 
 /* ---------- Arquivos para mostrar no editor ---------- */
