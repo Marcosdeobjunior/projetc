@@ -70,7 +70,29 @@ const IMAGE_MIME: Record<string, string> = {
   gif: "image/gif",
   webp: "image/webp",
   svg: "image/svg+xml",
+  avif: "image/avif",
+  bmp: "image/bmp",
 };
+
+/** Tipos que todo leitor de EPUB aceita; os outros viram PNG no EPUB. */
+const EPUB_MIME = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"]);
+
+/** Converte uma imagem para PNG (null se o navegador não consegue). */
+async function toPng(bytes: Uint8Array, mime: string): Promise<Uint8Array | null> {
+  try {
+    if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas === "undefined")
+      return null;
+    const bitmap = await createImageBitmap(
+      new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime }),
+    );
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
 
 const WIKILINK = /\[\[([^[\]|\n]+?)(?:\|([^[\]\n]*))?\]\]/g;
 
@@ -164,10 +186,14 @@ export async function buildBook(fs: VaultFs, project: Project, opts: ExportOptio
       for (const b of attachments) {
         const src = String(b.attrs!.src);
         if (images.has(src)) continue;
-        const bytes = await fs.readBytes(src);
-        const ext = src.split(".").pop()!.toLowerCase();
-        if (bytes)
-          images.set(src, { bytes, mime: IMAGE_MIME[ext]!, name: `img${images.size + 1}.${ext}` });
+        let bytes = await fs.readBytes(src);
+        let ext = src.split(".").pop()!.toLowerCase();
+        let mime = IMAGE_MIME[ext]!;
+        if (bytes && opts.format === "epub" && !EPUB_MIME.has(mime)) {
+          bytes = await toPng(bytes, mime);
+          [ext, mime] = ["png", "image/png"];
+        }
+        if (bytes) images.set(src, { bytes, mime, name: `img${images.size + 1}.${ext}` });
       }
       scenes.push({
         title: s.title,

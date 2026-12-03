@@ -614,8 +614,8 @@ Por segurança, o app desktop só **abre no programa padrão** imagens, áudios,
 LibreOffice), CSV e EPUB. Outros tipos (um `.zip`, um programa) continuam guardados na pasta
 `anexos/`, mas a Tália não os abre: abra pela pasta do projeto, no gerenciador de arquivos.
 
-Na exportação, só as **imagens** PNG, JPG, GIF, WebP e SVG entram no livro (e só se "Imagens"
-estiver marcado). Vídeos, áudios e outros arquivos ficam de fora.
+Na exportação e na Diagramação, as **imagens** (PNG, JPG, GIF, WebP, AVIF, BMP e SVG) entram no
+livro (na exportação, só se "Imagens" estiver marcado; no EPUB, AVIF e BMP viram PNG). Vídeos, áudios e outros arquivos ficam de fora.
 
 ---
 
