@@ -62,6 +62,11 @@ export interface GlobeProps {
     res: number,
     region: { x: number; y: number; w: number; h: number },
   ) => HTMLCanvasElement;
+  /** O mesmo, em segundo plano (workers); sai inteiro ou `null` se cancelado. */
+  bakeAsync?: (
+    res: number,
+    region: { x: number; y: number; w: number; h: number },
+  ) => { promise: Promise<HTMLCanvasElement | null>; cancel(): void };
 }
 
 export function GlobeCpu(p: GlobeProps) {

@@ -75,6 +75,7 @@ import {
 import {
   bakeBase,
   PX,
+  PX_HI,
   type BaseRegion,
   buildProvinceVectors,
   buildVectors,
@@ -88,6 +89,7 @@ import { drawWorld, stateMask, type BurgMeta } from "./worldDraw";
 import { PolarView } from "./PolarView";
 import { AtlasView } from "./AtlasView";
 import { deriveWorldAsync } from "../world/deriveAsync";
+import { bakeAsync, type BakeInput, type BakeJob } from "../world/bakeAsync";
 import { MarkerGlyph } from "./mapIcons";
 import { MapLegend } from "./MapLegend";
 import { WorldMiniMap } from "./WorldMiniMap";
@@ -535,22 +537,6 @@ function WorldEditor({
     [geo, derived, mode, layers.estados, colorKey, mode === "religioes" ? society : null, texture],
   );
   const fullVectors = useMemo(() => buildVectors(geo, derived), [geo, derived]);
-  // Enquanto pinta: só o relevo e a costa são refeitos (em resolução menor);
-  // clima, rios e fronteiras se refazem ao soltar.
-  const quickBase = useMemo(
-    () =>
-      painted
-        ? bakeBase(
-            { ...geo, heights: painted, states: map.states },
-            { ...derived, eff: painted },
-            mode,
-            layers.estados,
-            1,
-          )
-        : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [painted],
-  );
   const vectors = useMemo(() => {
     const v = painted ? { ...fullVectors, coast: coastPath(painted) } : fullVectors;
     // Lagos que o autor renomeou.
@@ -712,49 +698,101 @@ function WorldEditor({
    * cima. Refaz quando a vista sai do trecho, o zoom pede mais detalhe ou o
    * mapa muda (com um pequeno atraso, para não travar enquanto se arrasta).
    */
-  const bakeDetail = useMemo(
-    () => (res: number, region: BaseRegion) =>
-      mode === "economia" || mode === "riqueza"
-        ? bakeBase(
-            { ...geo, states: map.states },
-            derived,
-            mode,
-            true,
-            res,
-            {
+  const bakeInput = useMemo<BakeInput>(
+    () => {
+      const econ = mode === "economia" || mode === "riqueza";
+      return {
+        map: { states: map.states, cultures: geo.cultures },
+        d: derived,
+        mode,
+        states: econ ? true : layers.estados,
+        faith: econ
+          ? {
               cells: derived.owner,
               colors: map.states.map((s) =>
                 mode === "riqueza"
                   ? WEALTH_COLORS[economy.states.get(s.id)?.wealth ?? "medio"]
                   : SECTOR_COLORS[economy.states.get(s.id)?.main ?? "agricultura"],
               ),
-            },
-            region,
-          )
-        : bakeBase(
-            { ...geo, states: map.states },
-            derived,
-            mode,
-            layers.estados,
-            res,
-            { cells: society.religion, colors: society.religions.map((r) => r.color) },
-            region,
-          ),
+            }
+          : { cells: society.religion, colors: society.religions.map((r) => r.color) },
+        texture,
+      };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [base],
   );
+  const bakeDetail = useMemo(
+    () => (res: number, region: BaseRegion) =>
+      bakeBase(
+        bakeInput.map,
+        bakeInput.d,
+        bakeInput.mode,
+        bakeInput.states,
+        res,
+        bakeInput.faith,
+        region,
+      ),
+    [bakeInput],
+  );
+  /**
+   * O planeta inteiro em alta resolução (PX_HI pixels por célula, com a textura
+   * fina), assado em segundo plano em vários workers quando o mapa assenta. Vira
+   * o fundo de todas as vistas; até ficar pronto (e enquanto o mapa muda), vale
+   * a imagem comum. Só troca quando está inteiro, de uma vez.
+   */
+  const [hi, setHi] = useState<{ canvas: HTMLCanvasElement; input: BakeInput } | null>(null);
+  /**
+   * Prévia da pintura: cópia do fundo nítido em que só o trecho pintado é
+   * refeito. Fica depois de soltar, até o fundo nítido novo ficar pronto.
+   */
+  const [paintBase, setPaintBase] = useState<{
+    canvas: HTMLCanvasElement;
+    input: BakeInput;
+    seed: number;
+  } | null>(null);
+  const paintCanvas = useRef<HTMLCanvasElement | null>(null);
+  const mapBusy = !!painted || recalculating;
+  useEffect(() => {
+    if (mapBusy || hi?.input === bakeInput) return;
+    const job = bakeAsync(bakeInput, PX_HI, { x: 0, y: 0, w: COLS, h: ROWS });
+    void job.promise.then((c) => {
+      if (!c) return;
+      setHi({ canvas: c, input: bakeInput });
+      setPaintBase(null);
+    });
+    return () => job.cancel();
+  }, [bakeInput, mapBusy, hi]);
+  const bakeGlobe = useMemo(
+    () => (res: number, region: BaseRegion) => bakeAsync(bakeInput, res, region, true),
+    [bakeInput],
+  );
+  const sameLook = (a: BakeInput, b: BakeInput) =>
+    a.mode === b.mode && a.states === b.states && a.texture === b.texture;
+  const sharp =
+    paintBase && sameLook(paintBase.input, bakeInput) && paintBase.seed === geoLive.options.seed
+      ? paintBase.canvas
+      : hi && hi.input === bakeInput
+        ? hi.canvas
+        : base;
   const [detail, setDetail] = useState<{
     canvas: HTMLCanvasElement;
     region: BaseRegion;
     res: number;
-    base: HTMLCanvasElement;
+    input: BakeInput;
   } | null>(null);
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
-  const wantDetail = !painted && view.s * dpr > PX * 1.15;
-  /** Redesenha conforme os blocos do trecho ficam prontos. */
-  const [detailTick, setDetailTick] = useState(0);
-  const detailJob = useRef<{ cancel: boolean } | null>(null);
-  useEffect(() => () => void (detailJob.current && (detailJob.current.cancel = true)), []);
+  // (com o fundo nítido pronto, só precisa de trecho além da resolução dele)
+  const sharpScale = sharp.width / COLS;
+  const wantDetail = !painted && view.s * dpr > sharpScale * 1.15;
+  /** Trecho sendo assado nos workers (só aparece quando estiver inteiro). */
+  const detailJob = useRef<{
+    job: BakeJob;
+    region: BaseRegion;
+    res: number;
+    input: BakeInput;
+  } | null>(null);
+  useEffect(() => () => detailJob.current?.job.cancel(), []);
   useEffect(() => {
     if (!wantDetail || size.w < 1) return;
     const res = Math.min(96, Math.ceil(view.s * dpr * 1.1));
@@ -762,70 +800,38 @@ function WorldEditor({
     const vy = -view.y / view.s;
     const vw = size.w / view.s;
     const vh = size.h / view.s;
-    const d = detail;
-    const inside =
-      d &&
-      d.base === base &&
+    const covers = (d: { region: BaseRegion; res: number; input: BakeInput } | null) =>
+      !!d &&
+      d.input === bakeInput &&
       d.res >= res * 0.8 &&
       vx >= d.region.x &&
       vy >= d.region.y - 0.01 &&
       vx + vw <= d.region.x + d.region.w &&
       vy + vh <= d.region.y + d.region.h + 0.01;
-    if (inside) return;
+    if (covers(detail) || covers(detailJob.current)) return;
     const t = setTimeout(() => {
       // Uma margem em volta, para arrastar um pouco sem refazer.
-      const mx = vw * 0.3;
-      const my = vh * 0.3;
+      const mx = vw * 0.4;
+      const my = vh * 0.4;
       const y0 = Math.max(0, vy - my);
       const y1 = Math.min(ROWS, vy + vh + my);
       const region = { x: vx - mx, y: y0, w: vw + mx * 2, h: Math.max(0.5, y1 - y0) };
       let r = res;
       while (r > PX && region.w * region.h * r * r > 8e6) r--;
-      // Assa em blocos, do centro da tela para fora, um por vez: o mapa continua
-      // respondendo, e onde o bloco ainda não ficou pronto aparece a imagem comum.
-      const W = Math.ceil(region.w * r);
-      const H = Math.ceil(region.h * r);
-      const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext("2d")!;
-      const T = 160;
-      const tiles: [number, number][] = [];
-      for (let ty = 0; ty < H; ty += T) for (let tx = 0; tx < W; tx += T) tiles.push([tx, ty]);
-      const cx = (vx + vw / 2 - region.x) * r;
-      const cy = (vy + vh / 2 - region.y) * r;
-      tiles.sort(
-        (a, b) =>
-          Math.hypot(a[0] + T / 2 - cx, a[1] + T / 2 - cy) -
-          Math.hypot(b[0] + T / 2 - cx, b[1] + T / 2 - cy),
-      );
-      if (detailJob.current) detailJob.current.cancel = true;
-      const job = { cancel: false };
-      detailJob.current = job;
-      setDetail({ canvas, region, res: r, base });
-      const step = () => {
-        if (job.cancel) return;
-        const until = performance.now() + 24;
-        while (tiles.length && performance.now() < until) {
-          const [tx, ty] = tiles.shift()!;
-          const tw = Math.min(T, W - tx);
-          const th = Math.min(T, H - ty);
-          const tile = bakeDetail(r, {
-            x: region.x + tx / r,
-            y: region.y + ty / r,
-            w: tw / r,
-            h: th / r,
-          });
-          ctx.drawImage(tile, tx, ty);
-        }
-        setDetailTick((n) => n + 1);
-        if (tiles.length) setTimeout(step, 0);
-      };
-      step();
-    }, 140);
+      // Assado em paralelo, fora da interface; o trecho anterior (ou o fundo
+      // nítido) fica na tela até o novo ficar pronto inteiro.
+      detailJob.current?.job.cancel();
+      const job = bakeAsync(bakeInput, r, region, true);
+      const input = bakeInput;
+      detailJob.current = { job, region, res: r, input };
+      void job.promise.then((canvas) => {
+        if (detailJob.current?.job === job) detailJob.current = null;
+        if (canvas) setDetail({ canvas, region, res: r, input });
+      });
+    }, 60);
     return () => clearTimeout(t);
-  }, [wantDetail, view, size, base, bakeDetail, detail, dpr]);
-  const detailShown = wantDetail && detail && detail.base === base ? detail : null;
+  }, [wantDetail, view, size, bakeInput, detail, dpr]);
+  const detailShown = wantDetail && detail && detail.input === bakeInput ? detail : null;
 
   // População do mundo: as cidades do mapa mais o campo (pela área habitável e a época).
   const rural = useMemo(() => ruralPopulation(derived), [derived]);
@@ -880,7 +886,7 @@ function WorldEditor({
     drawWorld(c.getContext("2d", { willReadFrequently: true })!, {
       map: shown,
       derived,
-      base,
+      base: sharp,
       vectors,
       view: { s: scale, x: 0, y: 0 },
       size: { w: c.width, h: c.height },
@@ -898,7 +904,7 @@ function WorldEditor({
     globe,
     shown,
     derived,
-    base,
+    sharp,
     vectors,
     layers,
     societyShown,
@@ -921,7 +927,7 @@ function WorldEditor({
     drawWorld(ctx, {
       map: shown,
       derived,
-      base: quickBase ?? base,
+      base: sharp,
       vectors,
       view,
       size,
@@ -948,9 +954,8 @@ function WorldEditor({
     measure,
     mode,
     detailShown,
-    detailTick,
-    base,
-    quickBase,
+    sharp,
+    paintBase,
     vectors,
     view,
     size,
@@ -990,7 +995,7 @@ function WorldEditor({
     drawWorld(ctx, {
       map,
       derived,
-      base,
+      base: sharp,
       vectors,
       view: visible ? view : { s: k.planet, x: 0, y: 0 },
       size: visible ? size : { w, h },
@@ -1195,6 +1200,41 @@ function WorldEditor({
   };
   /** Mostra a prévia da pintura (e diz ao globo qual trecho mudou). */
   const showPaint = (p: NonNullable<typeof painting.current>) => {
+    // O fundo nítido (ou o comum) com só o trecho pintado refeito: o resto do
+    // mapa não perde resolução enquanto se pinta.
+    let c = paintCanvas.current;
+    if (!c) {
+      c = document.createElement("canvas");
+      c.width = sharp.width;
+      c.height = sharp.height;
+      c.getContext("2d")!.drawImage(sharp, 0, 0);
+      paintCanvas.current = c;
+    }
+    const b = p.box;
+    if (b) {
+      const S = c.width / COLS;
+      const x0 = Math.floor(b.x0) - 1;
+      const x1 = Math.ceil(b.x1) + 1;
+      const y0 = Math.max(0, Math.floor(b.y0) - 1);
+      const y1 = Math.min(ROWS, Math.ceil(b.y1) + 1);
+      const w = Math.min(COLS, x1 - x0);
+      // (resolução limitada pelo tamanho do trecho, para a prévia não travar)
+      const r = Math.max(1, Math.min(S, Math.floor(Math.sqrt(3e4 / (w * (y1 - y0))))));
+      const tile = bakeBase(
+        bakeInput.map,
+        { ...derived, eff: p.h },
+        bakeInput.mode,
+        bakeInput.states,
+        r,
+        bakeInput.faith,
+        { x: x0, y: y0, w, h: y1 - y0 },
+      );
+      const ctx = c.getContext("2d")!;
+      ctx.imageSmoothingEnabled = true;
+      for (const k of [-COLS, 0, COLS])
+        ctx.drawImage(tile, (x0 + k) * S, y0 * S, w * S, (y1 - y0) * S);
+    }
+    setPaintBase({ canvas: c, input: bakeInput, seed: geoLive.options.seed });
     setHeights(p.h);
     setDirty(p.box ?? null);
     p.box = undefined;
@@ -1482,6 +1522,7 @@ function WorldEditor({
     }
     const p = painting.current;
     painting.current = null;
+    paintCanvas.current = null;
     setDirty(null);
     if (p) {
       // O mapa se reorganiza: cidades e povos que ficaram no mar vão para a terra.
@@ -1681,8 +1722,8 @@ function WorldEditor({
           <GlobeView
             map={map}
             derived={derived}
-            base={quickBase ?? base}
-            busy={!!painted || recalculating}
+            base={sharp}
+            busy={mapBusy}
             dirty={painted ? dirty : null}
             vectors={vectors}
             layers={layers}
@@ -1691,6 +1732,7 @@ function WorldEditor({
             selectedBurg={selected?.kind === "burg" ? selected.id : null}
             focus={burg ?? null}
             bakeRegion={bakeDetail}
+            bakeAsync={bakeGlobe}
             markers={society.markers}
             style={mode}
             features={society.geography.features}
@@ -1742,7 +1784,7 @@ function WorldEditor({
         {!poles && <MapLegend mode={mode} />}
         {alt === "polos" && !globe && (
           <PolarView
-            base={base}
+            base={sharp}
             onPick={(lat, lon) => {
               setAlt(null);
               const s = Math.max(6, Math.min(size.w / COLS, size.h / ROWS) * 2.5);

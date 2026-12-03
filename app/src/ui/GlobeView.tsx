@@ -9,6 +9,7 @@ import {
   type WheelEvent,
 } from "react";
 import { COLS, ROWS, SEA } from "../world/worldgen";
+import { PX_HI } from "../world/worldRender";
 import { drawWorld } from "./worldDraw";
 import { GlobeCpu, type GlobeProps } from "./GlobeCpu";
 import { drawMarkerGlyph } from "./mapIcons";
@@ -40,7 +41,12 @@ interface LabelHit {
 }
 
 /** Última textura inteira de cada globo (para redesenhar só um trecho dela). */
-const lastTexture = new Map<string, { canvas: HTMLCanvasElement; deps: unknown[] }>();
+const lastTexture = new Map<
+  string,
+  { canvas: HTMLCanvasElement; hi: HTMLCanvasElement | null; deps: unknown[] }
+>();
+/** Maior textura que a placa de vídeo aceita (lida uma vez). */
+let maxTexture = 0;
 const DEG = Math.PI / 180;
 const toLonLat = (x: number, y: number) =>
   [(x / COLS) * 2 * Math.PI - Math.PI, Math.PI / 2 - (y / ROWS) * Math.PI] as const;
@@ -215,7 +221,10 @@ function makeGl(canvas: HTMLCanvasElement) {
     };
     makeTex(2);
     makeTex(1);
-    makeTex(0);
+    // Planeta: a textura comum e a nítida (zoom de perto) se revezam na unidade 0.
+    const hiTex = makeTex(0);
+    const loTex = makeTex(0);
+    maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     const u = (n: string) => gl.getUniformLocation(prog, n);
     gl.uniform1i(u("tex"), 0);
     gl.uniform1i(u("dtex"), 1);
@@ -223,6 +232,10 @@ function makeGl(canvas: HTMLCanvasElement) {
     gl.uniform1f(u("don"), 0);
     return {
       gl,
+      loTex,
+      hiTex,
+      hiReady: false,
+      usingHi: false,
       size: u("size"),
       radius: u("radius"),
       lon0: u("lon0"),
@@ -328,52 +341,72 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       meta: p.meta,
       style: p.style,
     };
+    // Com o fundo nítido, uma segunda textura em PX_HI pixels por célula (para o
+    // zoom de perto), se a placa de vídeo aceitar o tamanho.
+    const hiScale =
+      p.base.width >= COLS * PX_HI && (maxTexture === 0 || maxTexture >= COLS * PX_HI) ? PX_HI : 0;
+    type Patch = { x: number; y: number; w: number; h: number };
     const prev = lastTexture.get(texId);
     const d = p.dirty;
-    if (prev && d && deps.every((v, i) => v === prev.deps[i])) {
-      // Margem para as linhas (costa, rios) que passam da borda do trecho.
-      const x0 = Math.floor(d.x0) - 3;
-      const x1 = Math.ceil(d.x1) + 3;
-      const y0 = Math.max(0, Math.floor(d.y0) - 3);
-      const y1 = Math.min(ROWS, Math.ceil(d.y1) + 3);
-      if (x1 - x0 < COLS && y1 > y0) {
-        const c = document.createElement("canvas");
-        c.width = (x1 - x0) * TEX;
-        c.height = (y1 - y0) * TEX;
-        drawWorld(c.getContext("2d")!, {
-          ...opts,
-          view: { s: TEX, x: -x0 * TEX, y: -y0 * TEX },
-          size: { w: c.width, h: c.height },
-        });
-        // Cola no lugar (o trecho pode atravessar a costura de 180°).
-        const ctx = prev.canvas.getContext("2d")!;
-        const wx = ((x0 % COLS) + COLS) % COLS;
-        const pieces: { x: number; w: number }[] = [];
-        for (const k of [0, -COLS]) {
-          const a = Math.max(0, wx + k);
-          const b = Math.min(COLS, wx + k + (x1 - x0));
-          if (b <= a) continue;
-          ctx.drawImage(c, (wx + k) * TEX, y0 * TEX);
-          pieces.push({ x: a * TEX, w: (b - a) * TEX });
-        }
-        return {
-          canvas: prev.canvas,
-          patch: pieces.map((q) => ({ ...q, y: y0 * TEX, h: (y1 - y0) * TEX })),
-        };
+    const x0 = d ? Math.floor(d.x0) - 3 : 0;
+    const x1 = d ? Math.ceil(d.x1) + 3 : 0;
+    const y0 = d ? Math.max(0, Math.floor(d.y0) - 3) : 0;
+    const y1 = d ? Math.min(ROWS, Math.ceil(d.y1) + 3) : 0;
+    const patchable =
+      prev &&
+      d &&
+      deps.every((v, i) => v === prev.deps[i]) &&
+      x1 - x0 < COLS &&
+      y1 > y0 &&
+      !!prev.hi === !!hiScale;
+    /** Redesenha só o trecho pintado (margem para as linhas que passam da borda). */
+    const patch = (target: HTMLCanvasElement, S: number): Patch[] => {
+      const c = document.createElement("canvas");
+      c.width = (x1 - x0) * S;
+      c.height = (y1 - y0) * S;
+      drawWorld(c.getContext("2d")!, {
+        ...opts,
+        view: { s: S, x: -x0 * S, y: -y0 * S },
+        size: { w: c.width, h: c.height },
+      });
+      // Cola no lugar (o trecho pode atravessar a costura de 180°).
+      const ctx = target.getContext("2d")!;
+      const wx = ((x0 % COLS) + COLS) % COLS;
+      const pieces: Patch[] = [];
+      for (const k of [0, -COLS]) {
+        const a = Math.max(0, wx + k);
+        const b = Math.min(COLS, wx + k + (x1 - x0));
+        if (b <= a) continue;
+        ctx.drawImage(c, (wx + k) * S, y0 * S);
+        pieces.push({ x: a * S, w: (b - a) * S, y: y0 * S, h: (y1 - y0) * S });
       }
+      return pieces;
+    };
+    if (patchable) {
+      return {
+        canvas: prev.canvas,
+        hi: prev.hi,
+        patch: patch(prev.canvas, TEX),
+        hiPatch: prev.hi ? patch(prev.hi, PX_HI) : null,
+      };
     }
-    const c = document.createElement("canvas");
-    c.width = COLS * TEX;
-    c.height = ROWS * TEX;
-    drawWorld(c.getContext("2d")!, {
-      ...opts,
-      view: { s: TEX, x: 0, y: 0 },
-      size: { w: c.width, h: c.height },
-    });
-    lastTexture.set(texId, { canvas: c, deps });
-    return { canvas: c, patch: null };
+    const whole = (S: number) => {
+      const c = document.createElement("canvas");
+      c.width = COLS * S;
+      c.height = ROWS * S;
+      drawWorld(c.getContext("2d")!, {
+        ...opts,
+        view: { s: S, x: 0, y: 0 },
+        size: { w: c.width, h: c.height },
+      });
+      return c;
+    };
+    const c = whole(TEX);
+    const hi = hiScale ? whole(hiScale) : null;
+    lastTexture.set(texId, { canvas: c, hi, deps });
+    return { canvas: c, hi, patch: null, hiPatch: null };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.map, p.derived, p.base, p.vectors, p.layers, p.capitals, p.meta, p.style]);
+  }, [p.map, p.derived, p.base, p.vectors, p.layers, p.capitals, p.meta, p.style, p.dirty]);
   const texture = tex.canvas;
 
   // Relevo e luzes (2 px por grau): r = altura, g = terra, b = luzes das cidades.
@@ -502,6 +535,13 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     gl.uniform1f(g.clouds, f.clouds ? 1 : 0);
     gl.uniform1f(g.cloudFade, Math.max(0, Math.min(1, 1.6 - rot.current.zoom * 0.55)));
     gl.uniform1f(g.time, clock.current / 1000);
+    // Longe, a textura comum (a nítida, reduzida, chiaria); de perto, a nítida.
+    const useHi = g.hiReady && Math.min(w, h) * rot.current.zoom * dpr * DEG > TEX * 1.15;
+    if (useHi !== g.usingHi) {
+      g.usingHi = useHi;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, useHi ? g.hiTex : g.loTex);
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // Só quando a vista muda: com as nuvens (ou o giro) o globo redesenha a cada
     // quadro, e adiar a cada quadro impedia o trecho nítido de perto de sair.
@@ -762,19 +802,18 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
   };
 
   /*
-   * Zoom de perto: a textura do planeta (TEX pixels por célula) fica borrada.
-   * Quando o giro para, assa o trecho visível em alta resolução, em blocos do
-   * centro para fora, e já manda para a placa de vídeo enquanto assa (a imagem
-   * vai ficando nítida aos poucos, sem pulo); no fim, costa, rios e fronteiras
-   * por cima na mesma escala.
+   * Zoom além da textura nítida (PX_HI pixels por célula): quando o giro para,
+   * assa o trecho visível na resolução da tela, em vários workers, com costa,
+   * rios e fronteiras por cima na mesma escala, e troca de uma vez quando está
+   * pronto (até lá fica o trecho anterior ou a textura nítida, sem blocos).
    */
   const detail = useRef<{ x: number; y: number; w: number; h: number; res: number } | null>(null);
   const lastView = useRef("");
-  const detailJob = useRef<{ cancel: boolean } | null>(null);
+  const detailJob = useRef<{ cancel(): void } | null>(null);
   const detailTimer = useRef(0);
   const scheduleDetail = () => {
     window.clearTimeout(detailTimer.current);
-    detailTimer.current = window.setTimeout(buildDetail, 220);
+    detailTimer.current = window.setTimeout(buildDetail, 90);
   };
   const buildDetail = () => {
     const g = glRef.current;
@@ -786,7 +825,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const R = Math.min(w, h) * rot.current.zoom;
     const want = R * dpr * DEG; // pixels de tela por célula, no centro
-    if (want <= TEX * 1.15) {
+    if (want <= (g.hiReady ? PX_HI : TEX) * 1.15) {
       if (detail.current) {
         g.gl.uniform1f(g.don, 0);
         detail.current = null;
@@ -840,66 +879,13 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       region.y + region.h <= d.y + d.h + 0.01
     )
       return;
-    if (detailJob.current) detailJob.current.cancel = true;
-    const job = { cancel: false };
-    detailJob.current = job;
+    detailJob.current?.cancel();
     const W = Math.ceil(region.w * res);
     const H = Math.ceil(region.h * res);
-    // Começa com a textura do planeta esticada (já no lugar), e os blocos nítidos
-    // vão substituindo, do centro para fora.
-    const raw = document.createElement("canvas");
-    raw.width = W;
-    raw.height = H;
-    const rctx = raw.getContext("2d")!;
-    rctx.imageSmoothingEnabled = true;
-    for (const k of [-1, 0, 1])
-      rctx.drawImage(
-        texture,
-        (-region.x + k * COLS) * res,
-        -region.y * res,
-        COLS * res,
-        ROWS * res,
-      );
-    const T = 192;
-    const tiles: [number, number][] = [];
-    for (let ty = 0; ty < H; ty += T) for (let tx = 0; tx < W; tx += T) tiles.push([tx, ty]);
-    tiles.sort(
-      (a, b) =>
-        Math.hypot(a[0] + T / 2 - W / 2, a[1] + T / 2 - H / 2) -
-        Math.hypot(b[0] + T / 2 - W / 2, b[1] + T / 2 - H / 2),
-    );
-    const bake = q.bakeRegion;
-    const upload = (canvas: HTMLCanvasElement) => {
-      const gg = glRef.current;
-      if (!gg || job.cancel) return;
-      gg.gl.activeTexture(gg.gl.TEXTURE1);
-      gg.gl.texImage2D(gg.gl.TEXTURE_2D, 0, gg.gl.RGBA, gg.gl.RGBA, gg.gl.UNSIGNED_BYTE, canvas);
-      gg.gl.activeTexture(gg.gl.TEXTURE0);
-      const u = (((region.x / COLS) % 1) + 1) % 1;
-      gg.gl.uniform4f(gg.drect, u, region.y / ROWS, region.w / COLS, region.h / ROWS);
-      gg.gl.uniform1f(gg.don, 1);
-      request();
-    };
-    const step = () => {
-      if (job.cancel) return;
-      const until = performance.now() + 24;
-      while (tiles.length && performance.now() < until) {
-        const [tx, ty] = tiles.shift()!;
-        const tile = bake(res, {
-          x: region.x + tx / res,
-          y: region.y + ty / res,
-          w: Math.min(T, W - tx) / res,
-          h: Math.min(T, H - ty) / res,
-        });
-        rctx.drawImage(tile, tx, ty);
-      }
-      if (tiles.length) {
-        // (Só mostra quando estiver pronto: as prévias parciais vinham sem rios,
-        // costa e fronteiras, que sumiam e voltavam; o trecho anterior fica até lá.)
-        window.setTimeout(step, 0);
-        return;
-      }
-      // Pronto: costa, rios, estradas e fronteiras por cima, na mesma escala.
+    let cancelled = false;
+    const finish = (raw: HTMLCanvasElement | null) => {
+      if (!raw || cancelled) return;
+      // Costa, rios, estradas e fronteiras por cima, na mesma escala.
       const out = document.createElement("canvas");
       out.width = W;
       out.height = H;
@@ -917,15 +903,40 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         meta: cur.meta,
         style: cur.style,
       });
-      upload(out);
+      const gg = glRef.current;
+      if (!gg) return;
+      gg.gl.activeTexture(gg.gl.TEXTURE1);
+      gg.gl.texImage2D(gg.gl.TEXTURE_2D, 0, gg.gl.RGBA, gg.gl.RGBA, gg.gl.UNSIGNED_BYTE, out);
+      gg.gl.activeTexture(gg.gl.TEXTURE0);
+      const u = (((region.x / COLS) % 1) + 1) % 1;
+      gg.gl.uniform4f(gg.drect, u, region.y / ROWS, region.w / COLS, region.h / ROWS);
+      gg.gl.uniform1f(gg.don, 1);
       detail.current = { ...region, res };
+      request();
     };
-    step();
+    if (q.bakeAsync) {
+      const job = q.bakeAsync(res, region);
+      detailJob.current = {
+        cancel() {
+          cancelled = true;
+          job.cancel();
+        },
+      };
+      void job.promise.then(finish);
+    } else {
+      detailJob.current = {
+        cancel() {
+          cancelled = true;
+        },
+      };
+      const bake = q.bakeRegion;
+      window.setTimeout(() => finish(cancelled ? null : bake(res, region)), 0);
+    }
   };
   useEffect(
     () => () => {
       window.clearTimeout(detailTimer.current);
-      if (detailJob.current) detailJob.current.cancel = true;
+      detailJob.current?.cancel();
     },
     [],
   );
@@ -963,16 +974,31 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
   useEffect(() => {
     const g = glRef.current;
     if (!g) return;
-    g.gl.activeTexture(g.gl.TEXTURE0);
-    if (tex.patch) {
-      const ctx = tex.canvas.getContext("2d")!;
-      for (const q of tex.patch) {
-        const img = ctx.getImageData(q.x, q.y, q.w, q.h);
-        g.gl.texSubImage2D(g.gl.TEXTURE_2D, 0, q.x, q.y, g.gl.RGBA, g.gl.UNSIGNED_BYTE, img);
-      }
-    } else g.gl.texImage2D(g.gl.TEXTURE_2D, 0, g.gl.RGBA, g.gl.RGBA, g.gl.UNSIGNED_BYTE, texture);
-    // O trecho de perto era do mapa antigo: sai até ser refeito.
-    g.gl.uniform1f(g.don, 0);
+    const { gl } = g;
+    gl.activeTexture(gl.TEXTURE0);
+    const send = (
+      t: WebGLTexture,
+      canvas: HTMLCanvasElement,
+      patch: { x: number; y: number; w: number; h: number }[] | null,
+    ) => {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (patch) {
+        const ctx = canvas.getContext("2d")!;
+        for (const q of patch) {
+          const img = ctx.getImageData(q.x, q.y, q.w, q.h);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, q.x, q.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        }
+      } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    };
+    send(g.loTex, texture, tex.patch);
+    const hiOk = !!tex.hi && tex.hi.width <= maxTexture;
+    if (hiOk) send(g.hiTex, tex.hi!, tex.hiPatch);
+    g.hiReady = hiOk;
+    g.usingHi = false;
+    gl.bindTexture(gl.TEXTURE_2D, g.loTex);
+    // O trecho de perto era do mapa antigo: sai até ser refeito (por baixo, a
+    // textura nítida do planeta inteiro já está atualizada).
+    gl.uniform1f(g.don, 0);
     detail.current = null;
     scheduleDetail();
     request();

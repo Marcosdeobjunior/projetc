@@ -478,14 +478,22 @@ direções e bustrofédon).
   estradas suavizados); o canvas desenha isso com zoom/arraste e os rótulos em pixels de tela, sem
   sobreposição. A costa e os lagos são o contorno juntado em linhas e suavizado (`smoothSegmentsPath`),
   sobre `drawHeights` (o fundo do lago espelha a margem, para o contorno cair a meio caminho e não
-  ficar retangular); o sombreamento usa `shadeHeights` (lagos cheios até a margem). De perto
-  (`view.s × devicePixelRatio > 1,6 × PX`), `WorldMapView` assa só o trecho visível em alta
-  resolução (`bakeBase` com `region`: textura fina por `vnoise`, temperatura interpolada, bioma,
-  dono e cultura com bordas suaves), em blocos de 160 px do centro para fora, sem travar a tela;
-  `drawWorld` desenha esse trecho (`detail`) por cima da imagem do planeta. O globo (`ui/GlobeView.tsx`) faz o
-  mesmo: quando o giro para e o zoom passa de 1,5 × `TEX`, assa o trecho visível (pela prop
-  `bakeRegion`), desenha costa, rios e fronteiras nele com `drawWorld` e sobe como segunda textura
-  (`dtex`, retângulo `drect` em uv); o shader usa essa textura dentro do retângulo.
+  ficar retangular); o sombreamento usa `shadeHeights` (lagos cheios até a margem). Fundo
+  nítido: quando o mapa assenta (sem pintura nem recálculo), `WorldMapView` assa o planeta inteiro
+  em `PX_HI` (16) pixels por célula com a textura fina (`bakeAsync`, em `world/bakeAsync.ts`:
+  faixas de linhas divididas entre vários Web Workers `world/bake.worker.ts`, que rodam
+  `bakePixels`, a parte de `bakeBase` sem canvas; sem worker, assa na própria linha em pedaços).
+  O resultado (`hi`) só entra inteiro e vira o fundo (`sharp`) do plano, do globo, dos polos, do
+  atlas e da exportação; até lá vale a imagem comum (`PX`). Pintando, a prévia (`paintBase`) é uma
+  cópia do fundo nítido em que só o trecho do pincel é refeito (`bakeBase` com `region`, com
+  pixels limitados), e fica depois de soltar até o fundo nítido novo ficar pronto. Além de `PX_HI`
+  (`view.s × devicePixelRatio > 1,15 × PX_HI`), `WorldMapView` assa só o trecho visível na
+  resolução da tela (`bakeAsync` com prioridade alta, margem de 40%) e troca quando está pronto
+  inteiro; `drawWorld` desenha esse trecho (`detail`) por cima. O globo (`ui/GlobeView.tsx`) tem
+  duas texturas do planeta (`TEX` = 6 e `PX_HI`, se `MAX_TEXTURE_SIZE` deixar) e usa a nítida
+  quando o zoom passa de 1,15 × `TEX` (a comum de longe, sem serrilhado); além de `PX_HI`, quando
+  o giro para, assa o trecho visível (prop `bakeAsync`), desenha costa, rios e fronteiras nele com
+  `drawWorld` e sobe como terceira textura (`dtex`, retângulo `drect` em uv), só quando pronta.
 - Mundo como a Terra (`template: "terra"`, o padrão, com 29% de terra): `earthLikePieces` sorteia
   continentes em cadeias de pedaços (círculos sobre a esfera) com a disposição da Terra (bloco
   largo no norte com penínsulas, um que cruza o equador, um par norte-sul, um no sul e

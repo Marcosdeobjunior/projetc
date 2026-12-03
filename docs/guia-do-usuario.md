@@ -1284,11 +1284,11 @@ inventados) e **estradas** entre elas.
 - **Zoom e tela cheia:** o zoom aparece em % no canto (100% = o planeta inteiro, sem rolagem). Em
   100% o mapa todo cabe na área, e a sobra (o planeta é duas vezes mais largo que alto) é pintada
   como continuação do mar polar, sem faixas vazias; não dá para afastar além disso, e ao aproximar
-  o mapa para nas bordas (não rola sem fim). De perto, o trecho visível é redesenhado em alta
-  resolução (em menos de um segundo, do centro para as bordas), com textura do terreno, copas nas
-  matas e costas e lagos de contorno liso. No **Globo** acontece o mesmo: ao parar de girar
-  com o zoom alto, a parte visível fica nítida (rios, estradas, costa e terreno redesenhados de
-  perto). O botão de mapa inteiro volta a 100%. **Tela cheia**,
+  o mapa para nas bordas (não rola sem fim). Logo depois de o mapa ficar pronto, o planeta
+  inteiro é redesenhado em alta resolução em segundo plano (com textura do terreno, copas nas matas
+  e costas e lagos de contorno liso) e passa a valer em todas as vistas, em qualquer zoom comum.
+  Bem de perto, além dessa resolução, o trecho visível é refeito na resolução da tela e trocado de
+  uma vez quando fica pronto (sem blocos aparecendo aos poucos); no **Globo**, ao parar de girar. O botão de mapa inteiro volta a 100%. **Tela cheia**,
   no alto, põe o mapa (plano ou globo) na tela toda do computador; **Esc** ou **Sair da tela
   cheia** volta.
 - **Clima de verdade:** a temperatura cai do equador aos polos e com a altitude, e a chuva é
@@ -1521,8 +1521,9 @@ inventados) e **estradas** entre elas.
 - **Gerar outro mundo** (no painel) substitui o mapa inteiro; dá para desfazer. Enquanto o novo
   mundo é calculado, uma tela de carregamento cobre o mapa (em todas as vistas), sem misturar
   marcações do mundo antigo.
-- **Nitidez com zoom:** no plano, no globo e no Atlas, ao aproximar, o trecho visível é redesenhado
-  em alta resolução quando a vista para.
+- **Nitidez:** o planeta inteiro fica em alta resolução em todas as vistas (plano, globo, polos,
+  Atlas e exportação), inclusive enquanto você pinta: só o trecho do pincel é refeito. Bem de
+  perto, o trecho visível ganha ainda mais detalhe quando a vista para.
 - **Exportar imagem** abre uma janela para escolher a **região** (planeta inteiro ou só a área
   visível), o **tamanho** (de pequeno a enorme, com o total de pixels) e as **camadas** (nomes,
   fronteiras, rotas, cidades, marcadores, grade, rosa dos ventos e escala) e salva como PNG.

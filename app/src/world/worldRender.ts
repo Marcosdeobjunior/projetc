@@ -53,6 +53,8 @@ export const setBakeTexture = (v: number) => {
 
 /** Pixels por célula na imagem de fundo. */
 export const PX = 4;
+/** Pixels por célula do planeta inteiro em alta resolução (o fundo nítido). */
+export const PX_HI = 16;
 
 const hex = (h: string): [number, number, number] => [
   parseInt(h.slice(1, 3), 16),
@@ -487,7 +489,7 @@ export interface BaseRegion {
 }
 
 export function bakeBase(
-  map: WorldMap,
+  map: Pick<WorldMap, "states" | "cultures">,
   d: Derived,
   mode: MapMode,
   states: boolean,
@@ -501,17 +503,37 @@ export function bakeBase(
    */
   region?: BaseRegion,
 ): HTMLCanvasElement {
-  const W = region ? Math.max(1, Math.ceil(region.w * res)) : COLS * res;
-  const H = region ? Math.max(1, Math.ceil(region.h * res)) : ROWS * res;
-  const ox = region?.x ?? 0;
-  const oy = region?.y ?? 0;
-  const fine = !!region && res > PX * 1.5;
+  const { data, W, H } = bakePixels(map, d, mode, states, res, faith, region);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
   const img = ctx.createImageData(W, H);
-  const px = img.data;
+  img.data.set(data);
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/**
+ * Os pixels de `bakeBase`, sem canvas (roda também num Web Worker). `region`
+ * com resolução alta liga a textura fina, mesmo que seja o planeta inteiro.
+ */
+export function bakePixels(
+  map: Pick<WorldMap, "states" | "cultures">,
+  d: Derived,
+  mode: MapMode,
+  states: boolean,
+  res = PX,
+  faith?: { cells: Int16Array; colors: string[] },
+  region?: BaseRegion,
+): { data: Uint8ClampedArray<ArrayBuffer>; W: number; H: number } {
+  // (a folga evita um pixel a mais quando h * res dá 7,0000001)
+  const W = region ? Math.max(1, Math.ceil(region.w * res - 1e-6)) : COLS * res;
+  const H = region ? Math.max(1, Math.ceil(region.h * res - 1e-6)) : ROWS * res;
+  const ox = region?.x ?? 0;
+  const oy = region?.y ?? 0;
+  const fine = !!region && res > PX * 1.5;
+  const px = new Uint8ClampedArray(W * H * 4);
   // Alturas efetivas: os lagos aparecem como água (com a margem a meio caminho).
   const h = drawHeights(d);
   const sh = shadeHeights(d);
@@ -779,8 +801,7 @@ export function bakeBase(
       px[k + 3] = 255;
     }
   }
-  ctx.putImageData(img, 0, 0);
-  return canvas;
+  return { data: px, W, H };
 }
 
 /**
