@@ -1466,8 +1466,15 @@ function WorldEditor({
         if (b) setSelected({ kind: "burg", id: b.id });
         else if (route) setSelected({ kind: "route", id: route.id });
         else if (road) setSelected({ kind: "road", id: road.name });
-        else if (named) setSelected({ kind: "name", id: named.generated });
-        else {
+        else if (named) {
+          const r = canvas.current!.getBoundingClientRect();
+          setNameEdit({
+            generated: named.generated,
+            name: named.name,
+            sx: e.clientX - r.left,
+            sy: e.clientY - r.top,
+          });
+        } else {
           const o = derived.owner[cellOf(x, y)]!;
           setSelected(o >= 0 && map.states[o] ? { kind: "state", id: map.states[o]!.id } : null);
         }
@@ -1560,6 +1567,27 @@ function WorldEditor({
     return best;
   };
   const [nameQuery, setNameQuery] = useState("");
+  /** Nome sendo trocado direto no mapa (caixa de texto sobre o nome). */
+  const [nameEdit, setNameEdit] = useState<{
+    generated: string;
+    name: string;
+    sx: number;
+    sy: number;
+  } | null>(null);
+  /** Abre a caixa sobre o nome clicado (`name` como aparece, perto de x, y em células). */
+  const editNameAt = (name: string, x: number, y: number, sx: number, sy: number) => {
+    let best: (typeof society.names)[number] | undefined;
+    let bd = Infinity;
+    for (const t of society.names) {
+      if (t.name !== name) continue;
+      const dd = Math.hypot(dCol(t.x, x), t.y - y);
+      if (dd < bd) {
+        bd = dd;
+        best = t;
+      }
+    }
+    if (best) setNameEdit({ generated: best.generated, name: best.name, sx, sy });
+  };
 
   /* ----- Painel ----- */
 
@@ -1680,6 +1708,7 @@ function WorldEditor({
               }
             }}
             onExport={(png) => void savePng(png, `${map.name || "Mapa"} (globo).png`)}
+            onPickName={editNameAt}
             onHover={(x, y) => setHover(hoverText(x, y))}
             onPick={(x, y) => {
               const b = map.burgs.find((q) => q.x === x && q.y === y);
@@ -1688,6 +1717,25 @@ function WorldEditor({
               setSelected(
                 o >= 0 && map.states[o] ? { kind: "state", id: map.states[o]!.id } : null,
               );
+            }}
+          />
+        )}
+        {nameEdit && (
+          <input
+            className="wm-name-edit"
+            aria-label="Novo nome (Enter confirma, Esc cancela)"
+            title="Enter confirma, Esc cancela; vazio volta ao nome gerado"
+            style={{ left: nameEdit.sx, top: nameEdit.sy }}
+            defaultValue={nameEdit.name}
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            onBlur={(e) => {
+              setName(nameEdit.generated, e.target.value);
+              setNameEdit(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              else if (e.key === "Escape") setNameEdit(null);
             }}
           />
         )}

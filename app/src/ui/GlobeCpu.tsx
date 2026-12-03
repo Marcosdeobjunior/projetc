@@ -50,6 +50,8 @@ export interface GlobeProps {
   focus?: { x: number; y: number } | null;
   /** Mapa sendo pintado ou recalculado: adia o trecho de perto em alta resolução. */
   busy?: boolean;
+  /** Clique num nome desenhado (nome atual, lugar em células e centro na tela). */
+  onPickName?(name: string, x: number, y: number, sx: number, sy: number): void;
   /** Trecho (em células) que mudou desde a última prévia da pintura. */
   dirty?: { x0: number; y0: number; x1: number; y1: number } | null;
   /**

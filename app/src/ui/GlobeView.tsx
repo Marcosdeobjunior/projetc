@@ -27,6 +27,18 @@ import { FEATURE_KINDS } from "../world/geography";
 
 const TEX = 6; // pixels de textura por célula
 
+/** Nome desenhado no globo (para clicar nele e trocar). */
+interface LabelHit {
+  name: string;
+  /** Onde fica (células) e o centro na tela. */
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  w: number;
+  h: number;
+}
+
 /** Última textura inteira de cada globo (para redesenhar só um trecho dela). */
 const lastTexture = new Map<string, { canvas: HTMLCanvasElement; deps: unknown[] }>();
 const DEG = Math.PI / 180;
@@ -285,6 +297,8 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
   } | null>(null);
   const frame = useRef(0);
   const cursor = useRef<{ x: number; y: number } | null>(null);
+  const shownLabels = useRef(new Set<string>());
+  const labelHits = useRef<LabelHit[]>([]);
   /** Relógio das nuvens (ms), andado pelo requestAnimationFrame. */
   const clock = useRef(0);
   // Último p (as funções de desenho são chamadas fora do render).
@@ -508,6 +522,8 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     ctx.clearRect(0, 0, w, h);
     const zoom = rot.current.zoom;
     const placed: [number, number, number, number][] = [];
+    const shown = new Set<string>();
+    const hits: LabelHit[] = [];
     const free = (x: number, y: number, bw: number, bh: number) =>
       !placed.some(([a, b, c, d]) => x < c && x + bw > a && y < d && y + bh > b);
     // Latitude e longitude (a cada 30°).
@@ -597,7 +613,11 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       ctx.globalAlpha = 1;
     }
     if (q.layers.cidades) {
-      for (const b of q.map.burgs) {
+      const prevCities = shownLabels.current;
+      const burgs = [...q.map.burgs].sort(
+        (a, b) => +prevCities.has("c:" + b.id) - +prevCities.has("c:" + a.id),
+      );
+      for (const b of burgs) {
         const pt = project(...toLonLat(b.x, b.y));
         if (!pt || pt.depth < 0.08) continue;
         const cap = q.capitals.has(b.id);
@@ -621,6 +641,7 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
           const tw = ctx.measureText(b.name).width;
           if (!cap && !sel && !free(pt.x + 7, pt.y - 13, tw, 14)) continue;
           placed.push([pt.x + 7, pt.y - 13, pt.x + 7 + tw, pt.y + 1]);
+          shown.add("c:" + b.id);
           ctx.textAlign = "left";
           ctx.lineWidth = 3;
           ctx.strokeStyle = "rgba(8,12,20,0.72)";
@@ -673,7 +694,10 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
             water: FEATURE_KINDS[ft.kind].water,
             big: ft.kind === "cordilheira" || ft.kind === "deserto" || ft.kind === "golfo",
           });
-      labels.sort((a, b) => b.size - a.size);
+      // Os que já apareciam no quadro anterior vêm primeiro: ao girar, um nome
+      // não some porque outro passou a disputar o lugar (e volta no quadro seguinte).
+      const prev = shownLabels.current;
+      labels.sort((a, b) => +prev.has(b.name) - +prev.has(a.name) || b.size - a.size);
       ctx.textAlign = "center";
       for (const l of labels) {
         // Tamanho na tela (aprox.): raiz da área × pixels por grau.
@@ -687,6 +711,8 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         const tw = ctx.measureText(text).width;
         if (!free(pt.x - tw / 2, pt.y - fs / 2, tw, fs)) continue;
         placed.push([pt.x - tw / 2, pt.y - fs / 2, pt.x + tw / 2, pt.y + fs / 2]);
+        shown.add(l.name);
+        hits.push({ name: l.name, x: l.x, y: l.y, sx: pt.x, sy: pt.y, w: tw, h: fs });
         ctx.globalAlpha = Math.min(1, (pt.depth - 0.35) * 3);
         ctx.lineWidth = 3;
         ctx.strokeStyle = "rgba(8,12,20,0.72)";
@@ -696,6 +722,8 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         ctx.globalAlpha = 1;
       }
     }
+    shownLabels.current = shown;
+    labelHits.current = hits;
     // Pincel do terreno sob o mouse (círculo no tamanho do pincel, na esfera).
     const cur = cursor.current;
     if (q.editTool === "terreno" && cur && q.brush) {
@@ -786,8 +814,9 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
         y1 = Math.max(y1, pt[1]);
       }
     if (!Number.isFinite(x0)) return;
-    const mx = (x1 - x0) * 0.15 + 0.5;
-    const my = (y1 - y0) * 0.15 + 0.5;
+    // Folga em volta da tela: arrastar um pouco não sai do trecho já pronto.
+    const mx = (x1 - x0) * 0.3 + 0.5;
+    const my = (y1 - y0) * 0.3 + 0.5;
     // Vendo um polo, a tela pega quase todas as longitudes: o trecho dá a volta
     // inteira (antes parava em 95% e deixava uma cunha borrada saindo do polo).
     const span = x1 - x0 + mx * 2;
@@ -851,7 +880,6 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
       gg.gl.uniform1f(gg.don, 1);
       request();
     };
-    let since = 0;
     const step = () => {
       if (job.cancel) return;
       const until = performance.now() + 24;
@@ -864,14 +892,10 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
           h: Math.min(T, H - ty) / res,
         });
         rctx.drawImage(tile, tx, ty);
-        since++;
       }
       if (tiles.length) {
-        // Mostra o que já ficou pronto a cada poucos blocos.
-        if (since >= 6) {
-          since = 0;
-          upload(raw);
-        }
+        // (Só mostra quando estiver pronto: as prévias parciais vinham sem rios,
+        // costa e fronteiras, que sumiam e voltavam; o trecho anterior fica até lá.)
         window.setTimeout(step, 0);
         return;
       }
@@ -1092,6 +1116,13 @@ function GlobeGpu(p: GlobeProps & { onFail(): void }) {
     }
     if (d && !d.moved) {
       const l = local(e);
+      // Clique num nome (formação, lago): trocar o nome ali mesmo.
+      const hit = p.onPickName
+        ? labelHits.current.find(
+            (t) => Math.abs(t.sx - l.x) <= t.w / 2 + 3 && Math.abs(t.sy - l.y) <= t.h / 2 + 3,
+          )
+        : undefined;
+      if (hit) return p.onPickName!(hit.name, hit.x, hit.y, hit.sx, hit.sy);
       let best: { x: number; y: number; d: number } | null = null;
       for (const b of p.map.burgs) {
         const q = project(...toLonLat(b.x, b.y));

@@ -1430,8 +1430,9 @@ inventados) e **estradas** entre elas.
   estradas, fronteiras, a cor dos estados, províncias, cidades, marcadores, formações e nomes.
 - **Trocar nomes:** tudo o que o mapa batiza (formações, rios, lagos, províncias e religiões)
   pode ganhar outro nome em **Lugares › Nomes do mapa** (com busca e um botão para ir até o
-  lugar), ou clicando no nome no mapa plano. Apagar o nome volta ao gerado. Cidades e reinos se
-  renomeiam na ficha deles.
+  lugar), ou clicando no nome direto no mapa plano ou no globo: abre uma caixa de texto ali
+  mesmo (Enter salva, Esc cancela). Apagar o nome volta ao gerado. Cidades e reinos se renomeiam
+  na ficha deles.
 - **Ferramentas** (à esquerda): **Mover** (arrasta o mapa; clique numa cidade, num estado ou num
   marcador para editar; arraste uma cidade ou um marcador para mudá-lo de lugar), **Terreno**,
   **Cidade** (clique em terra para criar uma), **Marcador** e **Rota**. **Desfazer** e **Refazer**

@@ -9674,6 +9674,24 @@ select option {
   font: 13.5px/1.3 var(--font-ui);
   color: var(--fg);
 }
+/* Trocar um nome direto no mapa: caixa sobre o nome clicado. */
+.wm-name-edit {
+  position: absolute;
+  z-index: 30;
+  transform: translate(-50%, -50%);
+  width: 220px;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--chrome-bg-hi, var(--panel));
+  color: var(--chrome-fg, var(--fg));
+  font:
+    italic 600 14px/1.2 Georgia,
+    serif;
+  text-align: center;
+  box-shadow: var(--chrome-shadow, 0 6px 20px rgba(0, 0, 0, 0.35));
+  outline: none;
+}
 .wm-names ul {
   list-style: none;
   margin: 8px 0 0;
