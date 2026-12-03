@@ -13439,3 +13439,13 @@ tr:hover .lx-actions .icon-btn,
 .climate-reset {
   margin-top: 10px;
 }
+/* Janela de exportação: fundo sólido do tema (as variáveis --p-* só existem na tela inicial). */
+.modal.wm-export {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--fg);
+}
+.wm-export-layers input[type="checkbox"] {
+  accent-color: var(--accent);
+}
