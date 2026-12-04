@@ -7,13 +7,13 @@ import type { Note, NoteKind } from "./types";
  * ligação no Elo. O texto livre da nota (.md) continua sendo as anotações.
  */
 
-export type FieldType = "text" | "long" | "ref" | "choice";
+export type FieldType = "text" | "long" | "ref" | "refs" | "choice";
 
 export interface FieldDef {
   key: string;
   label: string;
   type: FieldType;
-  /** Tipo de nota que um campo de referência aceita. */
+  /** Tipo de nota que um campo de referência (uma ou várias) aceita. */
   ref?: NoteKind;
   /** Opções de um campo de escolha (o texto escolhido é o valor gravado). */
   options?: string[];
@@ -165,7 +165,9 @@ export const NOTE_FIELDS: Partial<Record<NoteKind, FieldDef[]>> = {
     { key: "lider", label: "Líder", type: "ref", ref: "personagens" },
     { key: "sede", label: "Sede", type: "ref", ref: "lugares" },
     { key: "objetivo", label: "Objetivo", type: "long" },
-    { key: "membros", label: "Membros", type: "long" },
+    { key: "integrantes", label: "Membros", type: "refs", ref: "personagens" },
+    // Antes os membros eram texto livre: o que já foi escrito continua à vista.
+    { key: "membros", label: "Membros (anotação antiga)", type: "long", legacy: true },
     { key: "historia", label: "História", type: "long" },
   ],
   idiomas: [
@@ -204,13 +206,26 @@ export function visibleFields(kind: NoteKind, values: Record<string, string>): F
   return out;
 }
 
+/** Ids de um campo de várias referências (separados por vírgula, sem repetir). */
+export function refList(value: string | undefined): string[] {
+  if (!value) return [];
+  return [
+    ...new Set(
+      value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
 /** Ids de outras notas citadas nos campos de referência. */
 export function fieldRefs(note: Note): string[] {
   const f = note.fields;
   if (!f) return [];
-  return fieldsOf(note.kind)
-    .filter((d) => d.type === "ref" && f[d.key])
-    .map((d) => f[d.key]!);
+  return fieldsOf(note.kind).flatMap((d) =>
+    d.type === "ref" && f[d.key] ? [f[d.key]!] : d.type === "refs" ? refList(f[d.key]) : [],
+  );
 }
 
 const MAX_KEYS = 60;

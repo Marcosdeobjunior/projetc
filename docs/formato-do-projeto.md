@@ -30,6 +30,9 @@ A Casa das Marés/                       ← raiz do projeto (nome legível, com
     comentarios/
       sc_3f9a1c2b7d4e.json              ← comentários de uma cena/nota (só se houver)
     linha-do-tempo.json                 ← dias da história das cenas e acontecimentos
+    enredo.json                         ← quadro do Enredo (cartões e ligações)
+    idiomas/
+      nt_8c2d0e1f9a3b.json              ← idioma inventado de uma nota de idioma (só se houver)
     escrita.json                        ← palavras escritas por dia e meta diária
     versoes/
       indice.json                       ← índice do histórico (só neste computador)
@@ -38,6 +41,9 @@ A Casa das Marés/                       ← raiz do projeto (nome legível, com
       indice.json                       ← o que está na lixeira e de onde veio
       2026-11-02T20-30-00-000Z-a-carta.md
       2026-11-02T20-30-00-000Z-sc_3f9a1c2b7d4e.yjs
+    cache/
+      mapa-nitido-<estilo>.img          ← imagem nítida do mapa-múndi já assada (WebP)
+      mapa-nitido-<estilo>.json         ← chave do que gerou a imagem
     livro.json                          ← projeto gráfico (capa, lombada, miolo)
     sync.json                           ← estado da sincronização (só neste computador)
 ```
@@ -90,31 +96,31 @@ O app não lê esse arquivo.
 
 A estrutura do projeto. É o arquivo que identifica a pasta como projeto da Tália.
 
-| Campo               | Tipo    | Descrição                                                                                                                                                                                                              |
-| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`            | `1`     | Versão do formato. Outro valor: o app recusa abrir ("criado por uma versão mais nova")                                                                                                                                 |
-| `id`                | string  | `prj_` + 12 hex. Identifica o projeto (também no Google Drive)                                                                                                                                                         |
-| `title`             | string  | Título do projeto (até 120 caracteres pela interface)                                                                                                                                                                  |
-| `createdAt`         | number  | Criação, em ms desde 1970                                                                                                                                                                                              |
-| `updatedAt`         | number  | Última mudança na estrutura, em ms                                                                                                                                                                                     |
-| `author`            | string? | Nome do autor (Exportar / Diagramação). Opcional                                                                                                                                                                       |
-| `chapters`          | array   | Capítulos, **na ordem do livro**                                                                                                                                                                                       |
-| `chapters[].id`     | string  | `ch_` + 12 hex                                                                                                                                                                                                         |
-| `chapters[].title`  | string  | Título do capítulo                                                                                                                                                                                                     |
-| `chapters[].dir`    | string  | Nome da pasta em `manuscrito/`                                                                                                                                                                                         |
-| `chapters[].scenes` | array   | Cenas, **na ordem**                                                                                                                                                                                                    |
-| `chapters[].part`   | string  | Opcional. Uma parte do livro começa neste capítulo; o valor é o título da parte (vazio = só "Parte N"). Ausente = o capítulo segue na parte anterior |
-| `…scenes[].id`      | string  | `sc_` + 12 hex                                                                                                                                                                                                         |
-| `…scenes[].title`   | string  | Título da cena                                                                                                                                                                                                         |
-| `…scenes[].file`    | string  | Nome do `.md` dentro da pasta do capítulo                                                                                                                                                                              |
-| `notes`             | array   | Notas (sem ordem; a interface ordena por título). Projetos antigos podem não ter: lido como `[]`                                                                                                                       |
-| `notes[].id`        | string  | `nt_` + 12 hex                                                                                                                                                                                                         |
-| `notes[].title`     | string  | Título da nota (também usado para as menções no texto)                                                                                                                                                                 |
-| `notes[].kind`      | string  | `"personagens"`, `"lugares"`, `"ideias"`, `"calendarios"`, `"idiomas"` ou `"organizacoes"` (a subpasta em `notas/`)                                                                                                    |
-| `notes[].file`      | string  | Nome do `.md` dentro de `notas/<kind>/`                                                                                                                                                                                |
-| `notes[].image`     | string  | Opcional. Imagem principal da ficha (retrato, foto do lugar; a do cartão): `anexos/<arquivo>`. Outro valor é ignorado ao abrir                                                                                         |
-| `notes[].images`    | array   | Opcional. Outras imagens da ficha (galeria), além da principal; cada uma `anexos/<arquivo>`. Inválidas ou repetidas são ignoradas ao abrir; no sync, a lista inteira vale como um valor                                |
-| `notes[].fields`    | objeto  | Opcional. Campos da ficha (`manuscript/fields.ts`): chave → texto; campos de referência guardam o id de outra nota. Chaves inválidas ou valores que não são texto são ignorados ao abrir; no sync, junta campo a campo |
+| Campo               | Tipo    | Descrição                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`            | `1`     | Versão do formato. Outro valor: o app recusa abrir ("criado por uma versão mais nova")                                                                                                                                                                                                                                 |
+| `id`                | string  | `prj_` + 12 hex. Identifica o projeto (também no Google Drive)                                                                                                                                                                                                                                                         |
+| `title`             | string  | Título do projeto (até 120 caracteres pela interface)                                                                                                                                                                                                                                                                  |
+| `createdAt`         | number  | Criação, em ms desde 1970                                                                                                                                                                                                                                                                                              |
+| `updatedAt`         | number  | Última mudança na estrutura, em ms                                                                                                                                                                                                                                                                                     |
+| `author`            | string? | Nome do autor (Exportar / Diagramação). Opcional                                                                                                                                                                                                                                                                       |
+| `chapters`          | array   | Capítulos, **na ordem do livro**                                                                                                                                                                                                                                                                                       |
+| `chapters[].id`     | string  | `ch_` + 12 hex                                                                                                                                                                                                                                                                                                         |
+| `chapters[].title`  | string  | Título do capítulo                                                                                                                                                                                                                                                                                                     |
+| `chapters[].dir`    | string  | Nome da pasta em `manuscrito/`                                                                                                                                                                                                                                                                                         |
+| `chapters[].scenes` | array   | Cenas, **na ordem**                                                                                                                                                                                                                                                                                                    |
+| `chapters[].part`   | string  | Opcional. Uma parte do livro começa neste capítulo; o valor é o título da parte (vazio = só "Parte N"). Ausente = o capítulo segue na parte anterior                                                                                                                                                                   |
+| `…scenes[].id`      | string  | `sc_` + 12 hex                                                                                                                                                                                                                                                                                                         |
+| `…scenes[].title`   | string  | Título da cena                                                                                                                                                                                                                                                                                                         |
+| `…scenes[].file`    | string  | Nome do `.md` dentro da pasta do capítulo                                                                                                                                                                                                                                                                              |
+| `notes`             | array   | Notas (sem ordem; a interface ordena por título). Projetos antigos podem não ter: lido como `[]`                                                                                                                                                                                                                       |
+| `notes[].id`        | string  | `nt_` + 12 hex                                                                                                                                                                                                                                                                                                         |
+| `notes[].title`     | string  | Título da nota (também usado para as menções no texto)                                                                                                                                                                                                                                                                 |
+| `notes[].kind`      | string  | `"personagens"`, `"lugares"`, `"ideias"`, `"calendarios"`, `"idiomas"` ou `"organizacoes"` (a subpasta em `notas/`)                                                                                                                                                                                                    |
+| `notes[].file`      | string  | Nome do `.md` dentro de `notas/<kind>/`                                                                                                                                                                                                                                                                                |
+| `notes[].image`     | string  | Opcional. Imagem principal da ficha (retrato, foto do lugar; a do cartão): `anexos/<arquivo>`. Outro valor é ignorado ao abrir                                                                                                                                                                                         |
+| `notes[].images`    | array   | Opcional. Outras imagens da ficha (galeria), além da principal; cada uma `anexos/<arquivo>`. Inválidas ou repetidas são ignoradas ao abrir; no sync, a lista inteira vale como um valor                                                                                                                                |
+| `notes[].fields`    | objeto  | Opcional. Campos da ficha (`manuscript/fields.ts`): chave → texto; campos de referência guardam o id de outra nota; os de várias referências (ex.: `integrantes` da organização) guardam ids separados por vírgula. Chaves inválidas ou valores que não são texto são ignorados ao abrir; no sync, junta campo a campo |
 
 Campos especiais em `notes[].fields` (texto, como os outros): `mapa` (lugar) guarda as opções do mapa da região em JSON — `{"seed": número, "size": "aldeia"|"vila"|"cidade", "road", "river", "fields": booleanos}` —, e o mapa é gerado de novo a partir delas (`world/village.ts`); `brasao` (lugar, organização) guarda `{"seed": número, "kind": "brasao"|"bandeira"}` — a semente do brasão e qual dos dois está à vista — e `bandeira` guarda `{"seed": número}`, a semente da bandeira, independente (`world/heraldry.ts`); `brasaoImagem` e `bandeiraImagem` são imagens próprias em `anexos/` que substituem, cada uma, só o seu desenho gerado. Valores inválidos são ignorados ao abrir a ficha. Nos lugares que são cidades do mapa-múndi, o "Editar povoado" grava também `populacao`, `grupo`, `tipoPovoado`, `cultura`, `elementos` (lista separada por vírgulas: `porto`, `muralhas`, `cidadela`, `praca`, `templo`, `favela`) e `etiquetas`; e o `mapa` ganha `walls`, `citadel`, `plaza`, `temple` e `shanty` (booleanos, falsos se ausentes).
 
@@ -269,6 +275,61 @@ comentário; ao excluir o último, ele é removido.
 
 ---
 
+## `.talia/enredo.json`
+
+Quadro do **Enredo** (mapa mental; `plot/board.ts`). Só existe depois do primeiro cartão.
+
+```json
+{
+  "format": 1,
+  "cards": [
+    {
+      "id": "cd_1a2b3c4d5e6f",
+      "x": 0,
+      "y": 0,
+      "w": 200,
+      "title": "A carta",
+      "text": "",
+      "color": "amarelo",
+      "docId": "sc_3f9a1c2b7d4e"
+    }
+  ],
+  "links": [
+    {
+      "id": "lk_9f8e7d6c5b4a",
+      "from": "cd_1a2b3c4d5e6f",
+      "to": "cd_0f1e2d3c4b5a",
+      "label": "revela",
+      "style": "seta"
+    }
+  ]
+}
+```
+
+| Campo             | Descrição                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cards[].x`, `y`  | Canto superior esquerdo, em pixels do quadro (zoom 100%), de −1 000 000 a 1 000 000                                                              |
+| `cards[].w`       | Largura (120 a 600; padrão 200)                                                                                                                  |
+| `cards[].title`   | Título (até 200 caracteres); vazio com `docId` mostra o nome da cena ou ficha                                                                    |
+| `cards[].text`    | Anotações (até 5000 caracteres)                                                                                                                  |
+| `cards[].color`   | `padrao`, `amarelo`, `vermelho`, `verde`, `azul` ou `roxo`                                                                                       |
+| `cards[].docId`   | Opcional: id da cena ou nota que o cartão representa                                                                                             |
+| `cards[].eventId` | Opcional: id de um acontecimento de `linha-do-tempo.json` (o cartão mostra o nome e a data dele)                                                 |
+| `cards[].day`     | Opcional: dia da história (inteiro, como na linha do tempo) de um cartão sem cena nem acontecimento; o de uma cena fica em `linha-do-tempo.json` |
+| `cards[].type` | Opcional: `personagens`, `lugares`, `organizacoes`, `ideias`, `calendarios`, `idiomas`, `capitulo`, `cena` ou `acontecimento` (sem ele, livre; num cartão com `docId`/`eventId` o tipo vem do texto) |
+| `cards[].image` | Opcional: imagem do cartão, `anexos/<arquivo>` (só arquivos direto em `anexos/`) |
+| `cards[].group` | Opcional: `true` num **grupo** (moldura que contém outros cartões) |
+| `cards[].h` | Altura do grupo, em pixels do quadro (120 a 20000); só em grupos |
+| `cards[].parent` | Opcional: id do grupo em que o cartão está. Um grupo inexistente, um cartão que não é grupo ou um ciclo fazem o campo ser ignorado ao abrir |
+| `links[]`         | `from`/`to` (ids de cartões), `label` (até 80), `style` (`seta`, `linha`, `dupla`, `tracejada`)                                                  |
+
+Lido com `sanitizePlot`: ids inválidos ou repetidos, ligações de um cartão a ele mesmo ou para
+cartões que não existem são ignorados; arquivo danificado é lido como quadro vazio. No sync, se
+mudou nos dois computadores, os dois quadros são juntados pelo id (vale o local quando os dois
+têm o mesmo cartão ou ligação).
+
+---
+
 ## `.talia/linha-do-tempo.json`
 
 Datas da história (`timeline/timeline.ts`). As datas são sempre do autor; o app só ordena e
@@ -314,6 +375,70 @@ bissextos. Valores fora da faixa voltam ao padrão.
   lixeira).
 
 ---
+
+## `.talia/idiomas/<id>.json`
+
+O idioma inventado de uma nota de idioma (`<id>` é o id da nota). Só existe depois de escolher um
+modelo no criador de idioma da ficha. Lido com `sanitizeLanguage` (`conlang/language.ts`): o que
+não confere é descartado ou volta ao padrão.
+
+```json
+{
+  "format": 1,
+  "consonants": ["k", "d", "r", "kh"],
+  "vowels": ["a", "u", "o", "i"],
+  "patterns": ["CVC", "CV"],
+  "codas": ["k", "r"],
+  "minSyllables": 1,
+  "maxSyllables": 3,
+  "seed": 912345,
+  "order": "SOV",
+  "adjective": "antes",
+  "affixes": [
+    {
+      "id": "…",
+      "meaning": "plural",
+      "role": "plural",
+      "kind": "sufixo",
+      "form": "ko"
+    }
+  ],
+  "words": [
+    {
+      "id": "…",
+      "word": "drak",
+      "meaning": "rei, rainha",
+      "cls": "substantivo"
+    }
+  ],
+  "scripts": [
+    {
+      "id": "…",
+      "name": "Runas",
+      "kind": "alfabeto",
+      "style": "runico",
+      "direction": "ltr",
+      "seed": 912345,
+      "variants": { "k": 2 }
+    }
+  ]
+}
+```
+
+| Campo                          | Descrição                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consonants`, `vowels`         | Sons na grafia latina (até 4 letras cada); os primeiros aparecem mais nas palavras geradas                                                                                                                                                                                                                                            |
+| `patterns`                     | Formas de sílaba com `C` e `V` (`CV`, `CVC`…), também por frequência                                                                                                                                                                                                                                                                  |
+| `codas`                        | Consoantes que podem fechar sílaba (vazio = todas)                                                                                                                                                                                                                                                                                    |
+| `minSyllables`, `maxSyllables` | Sílabas por palavra gerada (1 a 6)                                                                                                                                                                                                                                                                                                    |
+| `seed`                         | Semente das palavras geradas                                                                                                                                                                                                                                                                                                          |
+| `order`                        | `SVO`, `SOV`, `VSO`, `VOS`, `OVS` ou `OSV`                                                                                                                                                                                                                                                                                            |
+| `adjective`                    | `antes` ou `depois` do substantivo                                                                                                                                                                                                                                                                                                    |
+| `affixes[]`                    | `meaning` (texto), `role` (`plural`, `passado`, `futuro`, `negacao` ou vazio), `kind` (`prefixo`/`sufixo`), `form`                                                                                                                                                                                                                    |
+| `words[]`                      | `word` (no idioma), `meaning` (significados separados por vírgula), `cls` (classe gramatical)                                                                                                                                                                                                                                         |
+| `scripts[]`                    | Escritas: `kind` (`alfabeto`, `abjad`, `abugida`, `silabario`, `logografico`), `style` (`runico`, `cursivo`, `geometrico`, `cuneiforme`, `pictografico` ou `latino`, que usa as letras do próprio texto), `direction` (`ltr`, `rtl`, `ttb`, `boustrofedon`), `seed` dos símbolos e `variants` (símbolos sorteados de novo, por chave) |
+
+Os símbolos não são gravados: são desenhados de novo a partir da semente e das variações. Um idioma sem vogais (começado em branco) é válido; só não gera palavras.
 
 ## `.talia/escrita.json`
 
@@ -551,7 +676,7 @@ Exemplo (resumido):
 ### O que vai para o Drive
 
 Tudo da pasta do projeto, **exceto**: `.talia/sync.json`, `.talia/versoes/indice.json`,
-`.talia/lixeira/**`, `*.talia-tmp`, `.DS_Store`, `Thumbs.db` e `desktop.ini`.
+`.talia/lixeira/**`, `.talia/cache/**`, `*.talia-tmp`, `.DS_Store`, `Thumbs.db` e `desktop.ini`.
 
 No Drive, a estrutura é espelhada dentro de `Tália/<título do projeto>/`. A pasta `Tália` tem
 a propriedade de app `taliaRoot = "1"` e a pasta do projeto `taliaProject = <project.id>` — é
@@ -580,23 +705,33 @@ Mapa-múndi do projeto (opcional; só existe depois de gerado). Guarda só o que
 biomas, rios, fronteiras e estradas são recalculados ao abrir (`world/worldgen.ts`,
 `deriveWorld`).
 
-| Campo      | Tipo   | Descrição                                                                                                                                                                                                                                                                            |
-| ---------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `format`   | número | Sempre `1`                                                                                                                                                                                                                                                                           |
-| `name`     | string | Nome do mundo                                                                                                                                                                                                                                                                        |
-| `cols`     | número | Colunas da grade (360: 1° de longitude cada)                                                                                                                                                                                                                                         |
-| `rows`     | número | Linhas da grade (180: 1° de latitude cada, do polo norte ao sul)                                                                                                                                                                                                                     |
-| `options`  | objeto | Opções usadas para gerar: `seed`, `template` (`continentes`/`ilhas`/`pangeia`), `land` (0,15 a 0,6), `states`, `burgs`, `polar` (terras nos polos), `era`                                                                                                                                                               |
-| `heights`  | string | Altura de cada célula (0 a 255; 128 ou mais é terra), linha por linha, em base64                                                                                                                                                                                                     |
-| `burgs`    | array  | Cidades: `id`, `name`, `x`, `y` (em células) e, opcional, `noteId` (o lugar do Mundo ligado)                                                                                                                                                                                         |
-| `states`   | array  | Estados: `id`, `name`, `color` (`#rrggbb`), `capital` (o `id` da cidade capital; o território é calculado a partir dela), `noteId` (o lugar do Mundo que é este estado) e `form` (forma de governo)                                                                                  |
-| `routes`   | array  | Rotas desenhadas: `id`, `name`, `type` (`principal`/`estrada`/`trilha`/`maritima`) e `points` (pontos de passagem `[x, y]`, em células). O caminho entre os pontos é recalculado ao abrir. As estradas geradas não ficam aqui                                                        |
-| `cultures` | array  | Povos: `id`, `name`, `base` (base de nomes: `lusitana`, `nordica`, `elfica`, `desertica`, `eslava`, `latina`, `celta`), `type` (`navegante`, `montanhes`, `ribeirinho`, `lacustre`, `nomade`, `cacador`, `generico`), `color` e o centro `x`, `y`. O território é calculado ao abrir |
-| `options.era` | texto | Opcional: `atual` (mundo real, "Real" na tela); sem ele, fantasia. Muda estilo, clima, nomes de estradas, população e marcadores |
-| `markers` | array | Opcional. Marcadores do autor: `id`, `type` (vulcao, ruinas, mina…), `icon` opcional (emoji), `name`, `legend`, `x`, `y` (células) |
-| `hiddenMarkers` | array | Opcional. Chaves (`g:tipo:nome`) dos marcadores gerados que o autor tirou ou trocou por um seu |
-| `climate` | objeto | Opcional ("Configurar mundo"): `equator`, `northPole`, `southPole` (°C ao nível do mar), `precipitation` (% da chuva da Terra) e `winds` (6 direções em graus da bússola, para onde sopra o vento em cada faixa de 30°, de 90°N a 90°S). Sem ele, vale o clima da Terra |
+| Campo           | Tipo   | Descrição                                                                                                                                                                                                                                                                            |
+| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `format`        | número | Sempre `1`                                                                                                                                                                                                                                                                           |
+| `name`          | string | Nome do mundo                                                                                                                                                                                                                                                                        |
+| `cols`          | número | Colunas da grade (360: 1° de longitude cada)                                                                                                                                                                                                                                         |
+| `rows`          | número | Linhas da grade (180: 1° de latitude cada, do polo norte ao sul)                                                                                                                                                                                                                     |
+| `options`       | objeto | Opções usadas para gerar: `seed`, `template` (`terra`/`continentes`/`ilhas`/`pangeia`), `land` (0,15 a 0,6), `states`, `burgs`, `polar` (terras nos polos), `era`, `size` (tamanho do planeta em relação à Terra: 1,5, 2 ou 3; ausente = igual à Terra)                              |
+| `heights`       | string | Altura de cada célula (0 a 255; 128 ou mais é terra), linha por linha, em base64                                                                                                                                                                                                     |
+| `burgs`         | array  | Cidades: `id`, `name`, `x`, `y` (em células) e, opcional, `noteId` (o lugar do Mundo ligado)                                                                                                                                                                                         |
+| `states`        | array  | Estados: `id`, `name`, `color` (`#rrggbb`), `capital` (o `id` da cidade capital; o território é calculado a partir dela), `noteId` (o lugar do Mundo que é este estado) e `form` (forma de governo)                                                                                  |
+| `routes`        | array  | Rotas desenhadas: `id`, `name`, `type` (`principal`/`estrada`/`trilha`/`maritima`) e `points` (pontos de passagem `[x, y]`, em células). O caminho entre os pontos é recalculado ao abrir. As estradas geradas não ficam aqui                                                        |
+| `cultures`      | array  | Povos: `id`, `name`, `base` (base de nomes: `lusitana`, `nordica`, `elfica`, `desertica`, `eslava`, `latina`, `celta`), `type` (`navegante`, `montanhes`, `ribeirinho`, `lacustre`, `nomade`, `cacador`, `generico`), `color` e o centro `x`, `y`. O território é calculado ao abrir |
+| `options.era`   | texto  | Opcional: `atual` (mundo real, "Real" na tela); sem ele, fantasia. Muda estilo, clima, nomes de estradas, população e marcadores                                                                                                                                                     |
+| `markers`       | array  | Opcional. Marcadores do autor: `id`, `type` (vulcao, ruinas, mina…), `icon` opcional (emoji), `name`, `legend`, `x`, `y` (células)                                                                                                                                                   |
+| `hiddenMarkers` | array  | Opcional. Chaves (`g:tipo:nome`) dos marcadores gerados que o autor tirou ou trocou por um seu                                                                                                                                                                                       |
+| `names`         | objeto | Opcional. Nomes trocados pelo autor: nome gerado → nome escolhido (formações, rios, lagos, províncias e religiões, que o mapa gera e recalcula)                                                                                                                                      |
+| `climate`       | objeto | Opcional ("Configurar mundo"): `equator`, `northPole`, `southPole` (°C ao nível do mar), `precipitation` (% da chuva da Terra) e `winds` (6 direções em graus da bússola, para onde sopra o vento em cada faixa de 30°, de 90°N a 90°S). Sem ele, vale o clima da Terra              |
+| `views`         | array  | Opcional. Vistas salvas (até 30): `name` (até 60 caracteres), `mode` (o estilo do mapa) e `layers` (nome da camada → ligada ou não)                                                                                                                                                  |
 
 Ao abrir, um arquivo da grade antiga (320×200, só uma região) é convertido para o planeta (as alturas são reamostradas e as posições, escaladas); outro tamanho ou formato é ignorado (como se não houvesse mapa); cidades
 fora da grade e estados cuja capital não existe são descartados. No sync, segue a regra dos outros
 arquivos de `.talia/`.
+
+## `.talia/cache/`
+
+Cópias que o app pode refazer a qualquer momento; apagar a pasta não perde nada. Hoje guarda a
+imagem nítida do mapa-múndi de cada estilo: `mapa-nitido-<estilo>.img` (WebP do planeta inteiro,
+16 pixels por célula) e `mapa-nitido-<estilo>.json` (`{ "key": "..." }`, hash do que entra na
+imagem daquele estilo). Ao abrir o mapa, se a chave bate, a imagem é usada sem assar de novo. Não
+vai para o Drive.

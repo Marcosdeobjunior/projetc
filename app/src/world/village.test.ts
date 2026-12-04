@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultMapOptions, generateVillage, parseMapOptions } from "./village";
 import { generateEmblem, parseEmblemOptions } from "./heraldry";
 import { insidePoly, overlaps } from "./geom";
-import { buildScene, walkable } from "../ui/StreetView";
+import { buildScene, walkable } from "../ui/world/StreetView";
 
 describe("mapa da região", () => {
   it("é determinístico pela semente", () => {

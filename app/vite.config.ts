@@ -25,6 +25,9 @@ export default defineConfig(({ mode }) => {
           : "safari13",
       minify: process.env.TAURI_ENV_DEBUG ? false : "esbuild",
       sourcemap: !!process.env.TAURI_ENV_DEBUG,
+      // App de desktop: os arquivos são lidos do disco, não baixados; o principal
+      // passa de 500 kB (editor, mundo) sem pesar na abertura.
+      chunkSizeWarningLimit: 1600,
     },
   };
 });

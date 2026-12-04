@@ -17,10 +17,58 @@ import {
  */
 
 export type MapMode =
-  "biomas" | "relevo" | "politico" | "culturas" | "religioes" | "economia" | "riqueza";
+  | "satelite"
+  | "biomas"
+  | "relevo"
+  | "altitude"
+  | "temperatura"
+  | "chuva"
+  | "politico"
+  | "culturas"
+  | "religioes"
+  | "economia"
+  | "riqueza";
+
+export const MAP_MODES: MapMode[] = [
+  "satelite",
+  "biomas",
+  "relevo",
+  "altitude",
+  "temperatura",
+  "chuva",
+  "politico",
+  "culturas",
+  "religioes",
+  "economia",
+  "riqueza",
+];
+
+/** Estilos de dados físicos: sem a cor dos estados por cima (só as fronteiras). */
+const DATA_MODES: MapMode[] = ["satelite", "altitude", "temperatura", "chuva"];
+
+/** Estilos da natureza (o resto é humano: político, culturas…). */
+export const NATURE_MODES: MapMode[] = [
+  "satelite",
+  "biomas",
+  "relevo",
+  "altitude",
+  "temperatura",
+  "chuva",
+];
+
+/**
+ * Ajustes do desenho do fundo: `texture` é a força do grão do terreno (0 = liso,
+ * 1 = normal, 2 = bem marcado), escolhida na tela do mapa.
+ */
+const bakeSettings = { texture: 1 };
+export const setBakeTexture = (v: number) => {
+  bakeSettings.texture = Math.max(0, Math.min(2, v));
+};
 
 /** Pixels por célula na imagem de fundo. */
-export const PX = 3;
+export const PX = 4;
+/** Pixels por célula do planeta inteiro em alta resolução (o fundo nítido). */
+export const PX_HI = 16;
 
 const hex = (h: string): [number, number, number] => [
   parseInt(h.slice(1, 3), 16),
@@ -38,6 +86,76 @@ const SNOW = hex("#f5f7f8");
 const POLITICAL_LAND = hex("#efe6d0");
 const MODERN_DEEP = hex("#5f9ccb");
 const MODERN_SHALLOW = hex("#b9dcf2");
+
+/** Escala de cores por faixas: interpola entre os pontos. */
+function ramp(stops: [number, [number, number, number]][], v: number): [number, number, number] {
+  if (v <= stops[0]![0]) return stops[0]![1];
+  for (let i = 1; i < stops.length; i++) {
+    const [t1, c1] = stops[i]!;
+    const [t0, c0] = stops[i - 1]!;
+    if (v <= t1) return lerp3(c0, c1, (v - t0) / (t1 - t0));
+  }
+  return stops[stops.length - 1]![1];
+}
+
+/** Temperatura (°C): roxo gelado → azul → verde → amarelo → vermelho. */
+export const TEMP_STOPS: [number, [number, number, number]][] = [
+  [-40, hex("#3b1c6e")],
+  [-25, hex("#3c4fb5")],
+  [-10, hex("#4aa3df")],
+  [0, hex("#bfe6f2")],
+  [10, hex("#8fcf7a")],
+  [20, hex("#f2d55c")],
+  [28, hex("#f08a3c")],
+  [36, hex("#c8302a")],
+];
+/** Chuva (umidade 0 a 1): seco → úmido. */
+export const RAIN_STOPS: [number, [number, number, number]][] = [
+  [0, hex("#a5683a")],
+  [0.2, hex("#e3c27a")],
+  [0.4, hex("#d9e08a")],
+  [0.6, hex("#7fc06a")],
+  [0.8, hex("#2f9a8a")],
+  [1, hex("#1f5fa8")],
+];
+/** Altitude: verdes baixos → marrons → branco; mar em azuis pela profundidade. */
+export const ALT_STOPS: [number, [number, number, number]][] = [
+  [0, hex("#4f9a5a")],
+  [0.08, hex("#8fbf6a")],
+  [0.2, hex("#dccf84")],
+  [0.38, hex("#c99a5b")],
+  [0.58, hex("#9a6a4a")],
+  [0.78, hex("#b9aaa0")],
+  [1, hex("#ffffff")],
+];
+const BATHY: [number, [number, number, number]][] = [
+  [0, hex("#0b2552")],
+  [0.5, hex("#1d4f8f")],
+  [0.85, hex("#3f86c4")],
+  [1, hex("#9ccbe8")],
+];
+/** Cores "de satélite" por bioma (tons naturais, menos saturados). */
+const SAT_RGB = [
+  "#1c3a5e", // mar
+  "#cdb28a", // deserto quente
+  "#a99f86", // deserto frio
+  "#b4a464", // savana
+  "#8d9c5a", // campos
+  "#5f7d3a", // floresta tropical sazonal
+  "#3e6232", // floresta temperada
+  "#24502a", // floresta tropical
+  "#2c5436", // floresta úmida temperada
+  "#34503a", // taiga
+  "#8a8670", // tundra
+  "#eef2f4", // geleira
+  "#41603c", // pântano
+  "#7d7368", // montanha
+  "#8d8a84", // área urbana
+  "#b5aa6a", // lavouras
+].map(hex);
+const SEA_ICE = hex("#e6eef3");
+const SAT_DEEP = hex("#0e2340");
+const SAT_SHALLOW = hex("#1f5a7a");
 
 /** Relevo: verde baixo → amarelo → marrom → branco no alto. */
 const RELIEF: [number, [number, number, number]][] = [
@@ -116,8 +234,33 @@ export function drawHeights(d: Derived): Float32Array {
     }
     if (n) out[i] = Math.min(e[i]!, 2 * level - sum / n);
   }
+  polarSmooth(out);
   drawHeightsCache.set(d, out);
   return out;
+}
+
+/**
+ * Perto dos polos as células da grade são estreitíssimas no chão (a 85° uma
+ * célula tem 1/11 da largura da altura), e o relevo desenhado virava cunhas
+ * saindo do polo. Média leste-oeste em cada linha, na largura que dá a mesma
+ * escala nas duas direções (nada muda abaixo de ~60°).
+ */
+function polarSmooth(a: Float32Array) {
+  const row = new Float32Array(COLS);
+  for (let y = 0; y < ROWS; y++) {
+    const lat = (0.5 - (y + 0.5) / ROWS) * Math.PI;
+    const hw = Math.min(COLS / 2 - 1, Math.round((1 / Math.cos(lat) - 1) / 2));
+    if (hw < 1) continue;
+    const r = y * COLS;
+    // Soma corrida (a linha dá a volta).
+    let sum = 0;
+    for (let k = -hw; k <= hw; k++) sum += a[r + ((k + COLS) % COLS)]!;
+    for (let x = 0; x < COLS; x++) {
+      row[x] = sum / (2 * hw + 1);
+      sum += a[r + ((x + hw + 1) % COLS)]! - a[r + ((x - hw + COLS) % COLS)]!;
+    }
+    a.set(row, r);
+  }
 }
 
 /** Alturas para o sombreamento: cada lago vira terra plana no nível da margem. */
@@ -152,6 +295,7 @@ function shadeHeights(d: Derived): Float32Array {
       }
       if (n) out[i] = sum / n;
     }
+  polarSmooth(out);
   shadeHeightsCache.set(d, out);
   return out;
 }
@@ -275,6 +419,107 @@ function vnoise(x: number, y: number): number {
   return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
 }
 
+/** Ruído de valor 3D, suave, em [0, 1]. */
+function vnoise3(x: number, y: number, z: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const tx = x - xi;
+  const ty = y - yi;
+  const tz = z - zi;
+  const h = (a: number, b: number, c: number) => {
+    let n = (a * 374761393 + b * 668265263 + c * 1442695041) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const sx = tx * tx * (3 - 2 * tx);
+  const sy = ty * ty * (3 - 2 * ty);
+  const sz = tz * tz * (3 - 2 * tz);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  return l(
+    l(l(h(xi, yi, zi), h(xi + 1, yi, zi), sx), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), sx), sy),
+    l(
+      l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), sx),
+      l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), sx),
+      sy,
+    ),
+    sz,
+  );
+}
+
+/*
+ * Ruído medido na superfície do planeta (e não na grade plana): perto dos polos
+ * a grade espreme as colunas, e o ruído plano virava listras saindo do polo.
+ * `spherePoint` guarda o ponto atual (uma conta de seno e cosseno por pixel);
+ * `sn(f, seed)` dá o ruído com `f` ondas por célula (medidas no equador).
+ */
+const R_CELLS = COLS / (2 * Math.PI);
+let SPX = 0;
+let SPY = 0;
+let SPZ = 0;
+/** Cosseno da latitude do ponto atual (para medir distâncias leste-oeste). */
+let SPCOS = 1;
+function spherePoint(x: number, y: number) {
+  const lon = (x / COLS) * 2 * Math.PI;
+  const lat = (0.5 - y / ROWS) * Math.PI;
+  SPCOS = Math.cos(lat);
+  SPX = SPCOS * Math.cos(lon) * R_CELLS;
+  SPY = SPCOS * Math.sin(lon) * R_CELLS;
+  SPZ = Math.sin(lat) * R_CELLS;
+}
+function sn(f: number, seed = 0): number {
+  return vnoise3(SPX * f + seed * 7.31, SPY * f + seed * 3.17, SPZ * f + seed * 5.53);
+}
+
+/** Altura interpolada (Catmull-Rom): sem os "losangos" da bilinear de muito perto. */
+function heightAtCubic(h: ArrayLike<number>, x: number, y: number): number {
+  const fx = (((x - 0.5) % COLS) + COLS) % COLS;
+  const fy = Math.max(0, Math.min(ROWS - 1.001, y - 0.5));
+  const x1 = fx | 0;
+  const y1 = fy | 0;
+  const tx = fx - x1;
+  const ty = fy - y1;
+  const cr = (a: number, b: number, c: number, d: number, t: number) =>
+    b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  const row = (yy: number) => {
+    const r = Math.max(0, Math.min(ROWS - 1, yy)) * COLS;
+    return cr(
+      h[r + ((x1 - 1 + COLS) % COLS)]!,
+      h[r + x1]!,
+      h[r + ((x1 + 1) % COLS)]!,
+      h[r + ((x1 + 2) % COLS)]!,
+      tx,
+    );
+  };
+  return cr(row(y1 - 1), row(y1), row(y1 + 1), row(y1 + 2), ty);
+}
+
+/**
+ * Disco de raio angular `rad` (radianos) em volta de um polo (`pole` 1 = norte,
+ * −1 = sul), numa imagem `n × n` (projeção azimutal equidistante: a distância
+ * ao centro é a distância ao polo; o ângulo é a longitude). `row0`/`rows`: a
+ * faixa de linhas a assar (os workers dividem a imagem em faixas).
+ */
+export interface PolarSpec {
+  pole: 1 | -1;
+  rad: number;
+  n: number;
+  row0: number;
+  rows: number;
+}
+
+/** Pixel (i, j) da imagem polar → célula (x, y) do mapa. */
+export function polarCell(p: { pole: 1 | -1; rad: number; n: number }) {
+  return (i: number, j: number): [number, number] => {
+    const u = ((i + 0.5) / p.n) * 2 - 1;
+    const v = ((j + 0.5) / p.n) * 2 - 1;
+    const c = Math.min(Math.PI * 0.99, Math.hypot(u, v) * p.rad);
+    const lon = Math.atan2(v, u);
+    const lat = p.pole * (Math.PI / 2 - c);
+    return [((lon + Math.PI) / (2 * Math.PI)) * COLS, ((Math.PI / 2 - lat) / Math.PI) * ROWS];
+  };
+}
+
 /** Trecho do mapa (em células) para assar em alta resolução; `x` pode passar da borda. */
 export interface BaseRegion {
   x: number;
@@ -284,7 +529,7 @@ export interface BaseRegion {
 }
 
 export function bakeBase(
-  map: WorldMap,
+  map: Pick<WorldMap, "states" | "cultures">,
   d: Derived,
   mode: MapMode,
   states: boolean,
@@ -298,17 +543,44 @@ export function bakeBase(
    */
   region?: BaseRegion,
 ): HTMLCanvasElement {
-  const W = region ? Math.max(1, Math.ceil(region.w * res)) : COLS * res;
-  const H = region ? Math.max(1, Math.ceil(region.h * res)) : ROWS * res;
-  const ox = region?.x ?? 0;
-  const oy = region?.y ?? 0;
-  const fine = !!region && res > PX * 1.5;
+  const { data, W, H } = bakePixels(map, d, mode, states, res, faith, region);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
   const img = ctx.createImageData(W, H);
-  const px = img.data;
+  img.data.set(data);
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/**
+ * Os pixels de `bakeBase`, sem canvas (roda também num Web Worker). `region`
+ * com resolução alta liga a textura fina, mesmo que seja o planeta inteiro.
+ */
+export function bakePixels(
+  map: Pick<WorldMap, "states" | "cultures">,
+  d: Derived,
+  mode: MapMode,
+  states: boolean,
+  res = PX,
+  faith?: { cells: Int16Array; colors: string[] },
+  region?: BaseRegion,
+  /** Disco em volta de um polo (projeção azimutal), em vez do retângulo. */
+  polar?: PolarSpec,
+): { data: Uint8ClampedArray<ArrayBuffer>; W: number; H: number } {
+  // (a folga evita um pixel a mais quando h * res dá 7,0000001)
+  const W = polar ? polar.n : region ? Math.max(1, Math.ceil(region.w * res - 1e-6)) : COLS * res;
+  const H = polar
+    ? polar.rows
+    : region
+      ? Math.max(1, Math.ceil(region.h * res - 1e-6))
+      : ROWS * res;
+  const ox = region?.x ?? 0;
+  const oy = region?.y ?? 0;
+  const fine = (!!region || !!polar) && res > PX * 1.5;
+  const pc = polar ? polarCell(polar) : null;
+  const px = new Uint8ClampedArray(W * H * 4);
   // Alturas efetivas: os lagos aparecem como água (com a margem a meio caminho).
   const h = drawHeights(d);
   const sh = shadeHeights(d);
@@ -317,9 +589,18 @@ export function bakeBase(
   const faithRgb = (faith?.colors ?? []).map(hex);
   for (let py = 0; py < H; py++) {
     for (let pxx = 0; pxx < W; pxx++) {
-      const x = ox + (pxx + 0.5) / res;
-      const y = oy + (py + 0.5) / res;
-      const v = heightAt(h, x, y);
+      let x = ox + (pxx + 0.5) / res;
+      let y = oy + (py + 0.5) / res;
+      if (pc) [x, y] = pc(pxx, polar!.row0 + py);
+      spherePoint(x, y);
+      // De perto: interpolação suave e um recorte fino na costa (que a grade de
+      // 1° por célula não tem), medido na esfera.
+      let v = fine ? heightAtCubic(h, x, y) : heightAt(h, x, y);
+      if (fine) {
+        const k = Math.max(0, 1 - Math.abs(v - SEA) / 9);
+        if (k > 0)
+          v += k * ((sn(4, 21) - 0.5) * 3.2 + (sn(11, 22) - 0.5) * 1.6 + (sn(30, 23) - 0.5) * 0.8);
+      }
       const cell =
         Math.max(0, Math.min(ROWS - 1, Math.floor(y))) * COLS +
         (((Math.floor(x) % COLS) + COLS) % COLS);
@@ -328,10 +609,8 @@ export function bakeBase(
       // temperatura é interpolada.
       let cl = cell;
       if (fine) {
-        const jx = (vnoise(x * 1.3, y * 1.3) - 0.5) * 0.9 + (vnoise(x * 4.1, y * 4.1) - 0.5) * 0.35;
-        const jy =
-          (vnoise(x * 1.3 + 17, y * 1.3 + 5) - 0.5) * 0.9 +
-          (vnoise(x * 4.1 + 9, y * 4.1) - 0.5) * 0.35;
+        const jx = ((sn(1.3, 1) - 0.5) * 0.9 + (sn(4.1, 2) - 0.5) * 0.35) / Math.max(0.15, SPCOS);
+        const jy = (sn(1.3, 3) - 0.5) * 0.9 + (sn(4.1, 4) - 0.5) * 0.35;
         const yy = Math.max(0, Math.min(ROWS - 1, Math.floor(y + jy)));
         cl = yy * COLS + (((Math.floor(x + jx) % COLS) + COLS) % COLS);
         if (!d.land[cl] && d.land[cell]) cl = cell;
@@ -353,15 +632,59 @@ export function bakeBase(
             ? 1
             : 0;
         if (saltK > 0) rgb = lerp3(rgb, SALT_LAKE, 0.55 * saltK);
-        // De perto: leve ondulação na água.
+        // De perto: leve ondulação na água e espuma junto à costa.
         if (fine) {
-          const f = 1 + (vnoise(x * 9 + y * 3, y * 9) - 0.5) * 0.05;
+          const f = 1 + (sn(9, 5) - 0.5) * 0.05;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+          if (v > SEA - 4 && d.lake[cell]! < 0) {
+            const near = (v - (SEA - 4)) / 4;
+            const foam = Math.max(0, sn(16, 6) - 0.45) * 2;
+            rgb = lerp3(rgb, [235, 244, 248], Math.min(0.55, near * foam * 0.7));
+          }
+        }
+        const depthK = Math.max(0, Math.min(1, v / (SEA - 1)));
+        if (mode === "satelite") rgb = lerp3(SAT_DEEP, SAT_SHALLOW, Math.pow(depthK, 2.2));
+        else if (mode === "altitude") rgb = ramp(BATHY, depthK);
+        else if (mode === "temperatura")
+          rgb = lerp3(ramp(TEMP_STOPS, fieldAt(d.tempC, x, y)), rgb, 0.25);
+        else if (mode === "chuva") rgb = lerp3(rgb, [150, 168, 186], 0.55);
+        // Gelo marinho: o mar que congela perto dos polos (abaixo de −2 °C).
+        if (mode === "satelite" || mode === "biomas" || mode === "relevo") {
+          const tc = fieldAt(d.tempC, x, y);
+          const ice = Math.max(0, Math.min(1, (-2 - tc) / 6));
+          if (ice > 0) {
+            const grain = fine ? 0.94 + sn(6, 7) * 0.08 : 1;
+            rgb = lerp3(
+              rgb,
+              [SEA_ICE[0] * grain, SEA_ICE[1] * grain, SEA_ICE[2] * grain],
+              ice * 0.92,
+            );
+          }
         }
       } else {
         const e = Math.max(0, (v - SEA) / 127);
         if (mode === "relevo") rgb = relief(e);
-        else if (
+        else if (mode === "altitude") rgb = ramp(ALT_STOPS, e);
+        else if (mode === "temperatura") rgb = ramp(TEMP_STOPS, fieldAt(d.tempC, x, y));
+        else if (mode === "chuva") rgb = ramp(RAIN_STOPS, fieldAt(d.moist, x, y));
+        else if (mode === "satelite") {
+          const jx = ((sn(0.6, 8) - 0.5) * 0.9 + (sn(1.8, 9) - 0.5) * 0.6) / Math.max(0.15, SPCOS);
+          const jy = (sn(0.6, 10) - 0.5) * 0.9 + (sn(1.8, 11) - 0.5) * 0.6;
+          const t = tintAt(x + jx, y + jy, (c) => (d.land[c] ? SAT_RGB[d.biome[c]!] : undefined));
+          rgb = t ? t.rgb : SAT_RGB[4]!;
+          // Rocha nas encostas, neve no alto e nos lugares gelados.
+          const temp = fieldAt(d.tempC, x, y);
+          const rock = Math.max(0, Math.min(1, (e - 0.45) / 0.25));
+          if (rock > 0) rgb = lerp3(rgb, [112, 104, 96], rock * 0.6);
+          const snow = Math.max(0, Math.min(1, (e - (0.7 + Math.max(0, temp) * 0.012)) / 0.08));
+          const cold = Math.max(0, Math.min(1, (-8 - temp) / 8));
+          const white = Math.max(snow, cold);
+          if (white > 0) rgb = lerp3(rgb, [238, 242, 245], white * 0.9);
+          // Variação natural (manchas de vegetação, solo exposto).
+          const n = sn(2.2, 12) * 0.6 + sn(7, 13) * 0.4;
+          const f = 0.9 + n * 0.2;
+          rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+        } else if (
           mode === "politico" ||
           mode === "culturas" ||
           mode === "religioes" ||
@@ -371,8 +694,8 @@ export function bakeBase(
           rgb = POLITICAL_LAND;
         else {
           // Bordas orgânicas entre biomas: desloca um pouco o ponto de amostra.
-          const jx = Math.sin(x * 1.9 + y * 0.7) * 0.45 + Math.sin(y * 3.1 - x * 0.4) * 0.3;
-          const jy = Math.sin(y * 1.7 - x * 0.9) * 0.45 + Math.sin(x * 2.9 + y * 0.5) * 0.3;
+          const jx = ((sn(0.6, 8) - 0.5) * 0.9 + (sn(1.8, 9) - 0.5) * 0.6) / Math.max(0.15, SPCOS);
+          const jy = (sn(0.6, 10) - 0.5) * 0.9 + (sn(1.8, 11) - 0.5) * 0.6;
           rgb = biomeAt(d, x + jx, y + jy);
         }
         if (mode === "biomas") {
@@ -390,13 +713,13 @@ export function bakeBase(
           // Textura: florestas com copas (pontilhado), campos e desertos lisos.
           // De perto, as copas aparecem aos poucos na borda da mata (sem degrau).
           const forest = fine
-            ? shareAt(x + (vnoise(x * 3, y * 3) - 0.5) * 0.6, y, (c) => {
+            ? shareAt(x + ((sn(3, 14) - 0.5) * 0.6) / Math.max(0.15, SPCOS), y, (c) => {
                 const bb = d.land[c] ? d.biome[c]! : 0;
                 return bb >= 5 && bb <= 9;
               })
             : 0;
           if (fine && forest > 0) {
-            const c = vnoise(x * 24, y * 24);
+            const c = sn(24, 25);
             const k = 1 - forest * (0.16 - 0.24 * c * c);
             rgb = [rgb[0] * k, rgb[1] * k, rgb[2] * k];
           } else if (!fine && b >= 5 && b <= 9) {
@@ -408,8 +731,30 @@ export function bakeBase(
             rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
           }
         }
+        // De perto, detalhes de cada paisagem (no satélite e no padrão): dunas nos
+        // desertos, fendas nas geleiras e copas nas matas do satélite.
+        if (fine && (mode === "satelite" || mode === "biomas")) {
+          const b = d.land[cl] ? d.biome[cl]! : 0;
+          if (b === 1 || b === 2) {
+            const dune = Math.sin((x * 0.8 + y * 0.35) * 18 + sn(2, 15) * 7);
+            const f = 1 + dune * 0.06 * bakeSettings.texture;
+            rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
+          } else if (b === 11) {
+            const ridge = 1 - Math.abs(sn(6, 16) * 2 - 1);
+            if (ridge > 0.92) {
+              const f = 1 - (ridge - 0.92) * 2.2;
+              rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f * 1.02];
+            }
+          } else if (mode === "satelite" && b >= 5 && b <= 9) {
+            const c = sn(24, 25);
+            const k = 1 - (0.14 - 0.22 * c * c) * bakeSettings.texture;
+            rgb = [rgb[0] * k, rgb[1] * k, rgb[2] * k];
+          }
+        }
         // Sombreamento: luz principal do noroeste e luz ambiente; mais forte nas serras.
-        const gx = heightAt(sh, x + 0.6, y) - heightAt(sh, x - 0.6, y);
+        // (leste-oeste medido no chão: perto dos polos as colunas são estreitas)
+        const ex = Math.min(8, 0.6 / Math.max(0.075, SPCOS));
+        const gx = ((heightAt(sh, x + ex, y) - heightAt(sh, x - ex, y)) * 0.6) / ex;
         const gy = heightAt(sh, x, y + 0.6) - heightAt(sh, x, y - 0.6);
         const flat =
           mode === "politico" ||
@@ -417,22 +762,45 @@ export function bakeBase(
           mode === "religioes" ||
           mode === "economia" ||
           mode === "riqueza";
-        const strength = flat ? 0.012 : 0.026 + e * 0.03;
+        const strength = flat
+          ? 0.012
+          : mode === "temperatura" || mode === "chuva"
+            ? 0.014
+            : mode === "satelite"
+              ? 0.034 + e * 0.04
+              : 0.026 + e * 0.03;
         // De perto: grão do terreno em três escalas (mais áspero nas serras).
-        if (fine && !flat) {
-          const n =
-            vnoise(x * 5, y * 5) * 0.5 +
-            vnoise(x * 13, y * 13) * 0.3 +
-            vnoise(x * 37, y * 37) * 0.2;
-          const amp = 0.08 + e * 0.12;
+        if (
+          !flat &&
+          bakeSettings.texture > 0 &&
+          (fine || mode === "satelite" || mode === "biomas")
+        ) {
+          // (no planeta inteiro, só o grão mais largo, mais fraco)
+          const n = fine
+            ? sn(5, 17) * 0.5 + sn(13, 18) * 0.3 + sn(37, 19) * 0.2
+            : sn(3, 20) * 0.6 + sn(7, 24) * 0.4;
+          const amp = (0.08 + e * 0.12) * bakeSettings.texture * (fine ? 1 : 0.5);
           const f = 1 + (n - 0.5) * amp * 2;
           rgb = [rgb[0] * f, rgb[1] * f, rgb[2] * f];
         }
         // Junto da água (mar e lagos) a encosta some aos poucos: o degrau entre o
         // nível do lago e a terra não pode virar uma faixa de sombra ou de brilho.
         const nearWater = Math.max(0, Math.min(1, (v - SEA) / 10));
-        const shade =
-          1 + (Math.max(0.5, Math.min(1.28, 1.02 - (gx + gy) * strength)) - 1) * nearWater;
+        let lit: number;
+        if (mode === "satelite" || mode === "relevo" || mode === "altitude" || mode === "biomas") {
+          // Luz de verdade sobre a superfície (Lambert): sol baixo no noroeste e um
+          // pouco de luz do céu; as encostas viradas para longe escurecem e os
+          // vales fundos ganham sombra de ambiente. Mais relevo que o degrau antigo.
+          const k = mode === "satelite" ? 0.075 + e * 0.05 : 0.06 + e * 0.04;
+          const nx = -gx * k;
+          const ny = -gy * k;
+          const len = Math.hypot(nx, ny, 1);
+          const dot = (nx * -0.55 + ny * -0.55 + 0.63) / len; // luz ≈ (−0,55, −0,55, 0,63)
+          const sky = 1 / len; // quanto do céu a encosta vê
+          const raw = 0.32 + (dot / 0.63) * 0.58 + sky * 0.12;
+          lit = Math.max(0.42, Math.min(1.32, raw));
+        } else lit = Math.max(0.5, Math.min(1.28, 1.02 - (gx + gy) * strength));
+        const shade = 1 + (lit - 1) * nearWater;
         rgb = [rgb[0] * shade, rgb[1] * shade, rgb[2] * shade];
         const o = d.owner[cl]!;
         const cu = d.culture[cl]!;
@@ -441,7 +809,11 @@ export function bakeBase(
         } else if (mode === "religioes" || mode === "economia" || mode === "riqueza") {
           const r = faith?.cells[cl] ?? -1;
           if (r >= 0 && faithRgb[r]) rgb = lerp3(rgb, faithRgb[r]!, 0.6);
-        } else if ((states || mode === "politico") && o >= 0 && stateRgb[o]) {
+        } else if (
+          ((states && !DATA_MODES.includes(mode)) || mode === "politico") &&
+          o >= 0 &&
+          stateRgb[o]
+        ) {
           // De perto: a cor do estado se mistura com a do vizinho na fronteira.
           const a = mode === "politico" ? 0.55 : 0.32;
           if (fine) {
@@ -454,7 +826,10 @@ export function bakeBase(
         }
       }
       // Mundo real: estilo de atlas moderno (mar claro, cores limpas).
-      if (d.era === "atual") {
+      if (
+        d.era === "atual" &&
+        (mode === "biomas" || mode === "relevo" || !NATURE_MODES.includes(mode))
+      ) {
         if (v < SEA - 0.5) {
           const depth = Math.max(0, Math.min(1, v / (SEA - 1)));
           rgb = lerp3(MODERN_DEEP, MODERN_SHALLOW, Math.pow(depth, 2));
@@ -474,8 +849,7 @@ export function bakeBase(
       px[k + 3] = 255;
     }
   }
-  ctx.putImageData(img, 0, 0);
-  return canvas;
+  return { data: px, W, H };
 }
 
 /**
@@ -687,6 +1061,69 @@ export function cellsPath(
  * com meandros onde o terreno é plano. Nasce fino (ou na margem de um lago) e
  * termina na margem, sem entrar na água.
  */
+/**
+ * Campo de meandros: um desvio suave que depende só da posição. Todos os rios
+ * usam o mesmo campo, então um afluente continua encostado no rio principal
+ * na confluência. Mais forte na planície (onde os rios serpenteiam) e fraco
+ * nas serras (onde descem encaixados).
+ */
+function meanderAt(x: number, y: number, flat: number): [number, number] {
+  const amp = 0.3 + 0.5 * flat;
+  const dx =
+    (vnoise(x * 0.62 + 11.3, y * 0.62 + 3.1) - 0.5) * 1.5 +
+    (vnoise(x * 1.9 + 4.7, y * 1.9 + 17.2) - 0.5) * 0.55;
+  const dy =
+    (vnoise(x * 0.62 + 27.9, y * 0.62 + 8.4) - 0.5) * 1.5 +
+    (vnoise(x * 1.9 + 31.4, y * 1.9 + 9.6) - 0.5) * 0.55;
+  return [dx * amp, dy * amp];
+}
+
+/**
+ * O mesmo desvio do campo de meandros para qualquer ponto (rios, estradas que
+ * os cruzam e pontes): quem passa pelo mesmo lugar é deslocado igual, então as
+ * pontes continuam sobre o rio e as estradas sobre as pontes. Não leva o ponto
+ * para o mar.
+ */
+export function warpPoint(x: number, y: number, d: Derived, k = 1): [number, number] {
+  if (k <= 0) return [x, y];
+  const cx = Math.floor(x);
+  const cy = Math.max(0, Math.min(ROWS - 1, Math.floor(y)));
+  const c = cy * COLS + (((cx % COLS) + COLS) % COLS);
+  const flat = Math.max(0, 1 - Math.abs(d.eff[c]! - SEA) / 36);
+  let [mx, my] = meanderAt(x, y, flat);
+  for (let tries = 0; tries < 3; tries++) {
+    const qx = Math.floor(x + mx * k);
+    const qy = Math.max(0, Math.min(ROWS - 1, Math.floor(y + my * k)));
+    if (d.land[qy * COLS + (((qx % COLS) + COLS) % COLS)]) break;
+    mx *= 0.4;
+    my *= 0.4;
+  }
+  return [x + mx * k, y + my * k];
+}
+
+/** Curva de Catmull-Rom pelos pontos, com `n` pontos por trecho. */
+function catmull(pts: [number, number][], n: number): [number, number][] {
+  if (pts.length < 3) return pts;
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]!;
+    const p1 = pts[i]!;
+    const p2 = pts[i + 1]!;
+    const p3 = pts[Math.min(pts.length - 1, i + 2)]!;
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const f = (a: number, b: number, c: number, e: number) =>
+        0.5 *
+        (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - e) * t2 + (-a + 3 * b - 3 * c + e) * t3);
+      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(pts[pts.length - 1]!);
+  return out;
+}
+
 function riverPieces(r: Derived["rivers"][number], d: Derived) {
   const raw = unwrap([
     ...(r.source ? [[r.source[0], r.source[1]] as [number, number]] : []),
@@ -699,26 +1136,34 @@ function riverPieces(r: Derived["rivers"][number], d: Derived) {
     const c = r.cells[Math.max(0, Math.min(r.cells.length - 1, k - off))]!;
     return d.flux[c]!;
   });
-  // Meandros: desvio lateral suave nos pontos do meio, maior na planície.
-  const pts = raw.map((p, k) => {
-    if (k === 0 || k === raw.length - 1) return p;
-    const [ax, ay] = raw[k - 1]!;
-    const [bx, by] = raw[k + 1]!;
-    const len = Math.hypot(bx - ax, by - ay) || 1;
-    const c = r.cells[Math.max(0, Math.min(r.cells.length - 1, k - off))]!;
-    const flat = Math.max(0, 1 - Math.abs(d.eff[c]! - SEA) / 40);
-    const m = Math.sin(c * 1.618 + k * 2.1) * 0.22 * flat;
-    return [p[0] - ((by - ay) / len) * m, p[1] + ((bx - ax) / len) * m] as [number, number];
+  // Curva suave pelos centros das células (nada de degraus de 45°) e, por cima,
+  // o campo de meandros. As pontas que tocam a água (nascente no lago, foz)
+  // ficam fixas, e o desvio diminui perto delas.
+  const SUB = 4;
+  const curve = catmull(raw, SUB);
+  const n = curve.length;
+  const fixedStart = r.source ? SUB * 1.5 : 0;
+  const fixedEnd = r.mouth ? SUB * 2 : 0;
+  const pts = curve.map((p, k) => {
+    const taper = Math.min(
+      1,
+      fixedStart ? k / fixedStart : 1,
+      fixedEnd ? (n - 1 - k) / fixedEnd : 1,
+    );
+    return warpPoint(p[0], p[1], d, taper);
   });
-  const smooth = chaikin(pts, 2);
+  const smooth = chaikin(pts, 1);
+  const perRaw = smooth.length / raw.length;
   const widthAt = (k: number) => {
-    const f = flow[Math.min(flow.length - 1, Math.round(k / 4))]!;
+    const f = flow[Math.min(flow.length - 1, Math.round(k / perRaw))]!;
     return Math.min(3.2, 0.25 + Math.sqrt(f / Math.max(1, d.riverMin)) * 0.75);
   };
-  // Trechos de ~8 pontos, que se encostam (o último ponto de um é o primeiro do outro).
+  // Trechos que se encostam (o último ponto de um é o primeiro do outro); a
+  // largura muda aos poucos de um trecho para o outro.
+  const STEP = 10;
   const pieces: { path: Path2D; width: number; butt: boolean }[] = [];
-  for (let s = 0; s < smooth.length - 1; s += 8) {
-    const e = Math.min(smooth.length - 1, s + 8);
+  for (let s = 0; s < smooth.length - 1; s += STEP) {
+    const e = Math.min(smooth.length - 1, s + STEP);
     const path = new Path2D();
     path.moveTo(smooth[s]![0], smooth[s]![1]);
     for (let k = s + 1; k <= e; k++) path.lineTo(smooth[k]![0], smooth[k]![1]);
@@ -726,7 +1171,7 @@ function riverPieces(r: Derived["rivers"][number], d: Derived) {
     const butt = (e === smooth.length - 1 && !!r.mouth) || (s === 0 && !!r.source);
     pieces.push({ path, width: widthAt((s + e) / 2), butt });
   }
-  return { pieces, width: r.width };
+  return { pieces, width: r.width, points: smooth };
 }
 
 /** Só a linha da costa (rápida, para a prévia enquanto pinta). */
@@ -768,14 +1213,32 @@ export function buildVectors(map: WorldMap, d: Derived) {
     trilha: new Path2D(),
     maritima: new Path2D(),
   };
-  for (const r of d.roads) cellsPath(r.cells, roads[r.type]);
+  // Estradas seguem o mesmo campo dos rios (curvas naturais e pontes no lugar);
+  // as pontas (nas cidades) ficam onde estão.
+  for (const r of d.roads) {
+    const pts = catmull(
+      unwrap(
+        r.cells.map((c) => [(c % COLS) + 0.5, Math.floor(c / COLS) + 0.5] as [number, number]),
+      ),
+      3,
+    );
+    const n = pts.length;
+    const warped = pts.map((p, k) => warpPoint(p[0], p[1], d, Math.min(1, k / 4, (n - 1 - k) / 4)));
+    const path = roads[r.type];
+    path.moveTo(warped[0]![0], warped[0]![1]);
+    for (let k = 1; k < warped.length; k++) path.lineTo(warped[k]![0], warped[k]![1]);
+  }
   // Estradas geradas com nome e trajeto (para selecionar e escrever o nome).
   const namedRoads = d.roads
     .filter((r) => r.type !== "trilha")
     .map((r) => ({
       name: r.name,
       type: r.type,
-      points: unwrap(r.cells.map((c) => [(c % COLS) + 0.5, Math.floor(c / COLS) + 0.5])),
+      points: unwrap(
+        r.cells.map((c) => [(c % COLS) + 0.5, Math.floor(c / COLS) + 0.5] as [number, number]),
+      ).map((p, k, all) =>
+        warpPoint(p[0], p[1], d, Math.min(1, (k * 3) / 4, ((all.length - 1 - k) * 3) / 4)),
+      ),
     }));
   // Rotas desenhadas: caminho suave e o ponto do meio (para o nome).
   const routes = (map.routes ?? []).map((r, k) => {
@@ -838,16 +1301,124 @@ export function buildVectors(map: WorldMap, d: Derived) {
         best = i;
       }
     }
-    return { x: (best % COLS) + 0.5, y: Math.floor(best / COLS) + 0.5, area: s.n };
+    const lx = (best % COLS) + 0.5;
+    const ly = Math.floor(best / COLS) + 0.5;
+    // Linha para o nome curvo: o eixo mais comprido do território (PCA), com
+    // um arco suave, como nos atlas.
+    let xx = 0;
+    let yy = 0;
+    let xy = 0;
+    let n = 0;
+    for (let i = 0; i < COLS * ROWS; i++) {
+      if (d.owner[i] !== k) continue;
+      const dx = dCol(i % COLS, lx - 0.5);
+      const dy = Math.floor(i / COLS) - (ly - 0.5);
+      xx += dx * dx;
+      yy += dy * dy;
+      xy += dx * dy;
+      n++;
+    }
+    let path: [number, number][] | null = null;
+    if (n > 30) {
+      xx /= n;
+      yy /= n;
+      xy /= n;
+      let ang = 0.5 * Math.atan2(2 * xy, xx - yy);
+      // Nomes quase deitados ficam mais fáceis de ler.
+      ang = Math.max(-0.7, Math.min(0.7, ang > Math.PI / 2 ? ang - Math.PI : ang));
+      const tr = xx + yy;
+      const l1 = tr / 2 + Math.sqrt(Math.max(0, (tr * tr) / 4 - (xx * yy - xy * xy)));
+      const half = Math.min(28, Math.sqrt(l1) * 1.5);
+      const ux = Math.cos(ang);
+      const uy = Math.sin(ang);
+      const sag = half * 0.16;
+      path = Array.from({ length: 13 }, (_, j) => {
+        const t = j / 12 - 0.5;
+        const bow = (1 - 4 * t * t) * sag;
+        return [lx + ux * t * 2 * half + uy * bow, ly + uy * t * 2 * half - ux * bow] as [
+          number,
+          number,
+        ];
+      });
+    }
+    return { x: lx, y: ly, area: s.n, path };
   });
+  // Deltas: braços que se abrem na foz dos rios grandes, em terra baixa.
+  const deltas = new Path2D();
+  d.rivers.forEach((r, k) => {
+    if (!r.mouth || r.cells.length < 10) return;
+    const last = r.cells[r.cells.length - 1]!;
+    if (d.flux[last]! < d.riverMin * 7 || Math.abs(d.eff[last]! - SEA) > 6) return;
+    const pts = rivers[k]!.points;
+    if (pts.length < 12) return;
+    const from = pts[Math.max(0, pts.length - 1 - Math.round(pts.length * 0.08) - 6)]!;
+    const [mx, my] = r.mouth;
+    const dx = mx - from[0];
+    const dy = my - from[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const px = -dy / len;
+    const py = dx / len;
+    for (const side of [-1, -0.5, 0.5, 1]) {
+      const ex = mx + px * side * 0.9 + (dx / len) * 0.15;
+      const ey = my + py * side * 0.9 + (dy / len) * 0.15;
+      deltas.moveTo(from[0], from[1]);
+      deltas.quadraticCurveTo(
+        (from[0] + mx) / 2 + px * side * 0.35,
+        (from[1] + my) / 2 + py * side * 0.35,
+        ex,
+        ey,
+      );
+    }
+  });
+  // Relevo no estilo de atlas: picos para os pictogramas de montanha (um a cada
+  // ~2 células, só onde é alto e é o ponto mais alto em volta) e isóbatas.
+  const peaks: { x: number; y: number; h: number }[] = [];
+  for (let y = 1; y < ROWS - 1; y += 2)
+    for (let x = (y >> 1) % 2; x < COLS; x += 2) {
+      const i = y * COLS + x;
+      if (!d.land[i] || d.lake[i]! >= 0) continue;
+      const e = (d.eff[i]! - SEA) / 127;
+      if (e < 0.4) continue;
+      let top = true;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const j = (y + dy) * COLS + ((x + dx + COLS) % COLS);
+        if (d.eff[j]! > d.eff[i]! + 2) top = false;
+      }
+      if (!top) continue;
+      const jx = vnoise(x * 3.1, y * 2.7) - 0.5;
+      const jy = vnoise(x * 1.7 + 9, y * 3.3) - 0.5;
+      peaks.push({ x: x + 0.5 + jx * 0.8, y: y + 0.5 + jy * 0.6, h: e });
+    }
+  const isobaths = new Path2D();
+  for (const lv of [SEA - 14, SEA - 40, SEA - 75])
+    isobaths.addPath(
+      smoothSegmentsPath(
+        contour(
+          (i) => d.eff[i]!,
+          lv,
+          (i) => !!d.land[i],
+        ),
+      ),
+    );
   return {
+    peaks,
+    isobaths,
+    deltas,
     coast,
     borders,
     rivers,
     lakeLabels,
     roads,
     namedRoads,
-    bridges: d.bridges,
+    bridges: d.bridges.map((b) => {
+      const [x, y] = warpPoint(b.x, b.y, d);
+      return { ...b, x, y };
+    }),
     routes,
     labels,
   };

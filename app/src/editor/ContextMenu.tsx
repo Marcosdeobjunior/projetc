@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { Icon } from "../ui/Icon";
+import { Icon } from "../ui/common/Icon";
 import { countWords, formatCount } from "../manuscript/wordCount";
 import { NOTE_KINDS, type NoteKind } from "../manuscript/types";
 import { DOC_ICON, KIND_LABEL } from "../links/context";

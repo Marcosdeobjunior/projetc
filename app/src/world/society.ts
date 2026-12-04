@@ -1,5 +1,6 @@
 import { hashSeed, rng } from "./geom";
 import { makeMarkovNamer, NAME_BASES } from "./names";
+import { deriveGeography, FEATURE_KINDS, type Geography } from "./geography";
 import {
   cellOf,
   COLS,
@@ -83,11 +84,26 @@ export interface Marker {
 }
 
 export interface Society {
+  /** Formações geográficas (cordilheiras, desertos, baías…) e vulcões. */
+  geography: Geography;
   province: Int16Array;
   provinces: Province[];
   religion: Int16Array;
   religions: Religion[];
   markers: Marker[];
+  /**
+   * Nomes que o mapa gera e que o autor pode trocar (`map.names`): o gerado, o
+   * atual e onde fica (em células; religiões sem lugar fixo usam a origem).
+   */
+  names: NamedThing[];
+}
+
+export interface NamedThing {
+  kind: string;
+  generated: string;
+  name: string;
+  x: number;
+  y: number;
 }
 
 /** Como se chama a subdivisão em cada forma de governo. */
@@ -193,6 +209,8 @@ const ERA_MARKERS: Record<"atual", Partial<Record<MarkerType, EraMarker>>> = {
   },
 };
 
+const geoCache = new WeakMap<Derived, Geography>();
+
 export function deriveSociety(map: WorldMap, d: Derived): Society {
   const era = eraOf(map);
   const n = COLS * ROWS;
@@ -211,6 +229,25 @@ export function deriveSociety(map: WorldMap, d: Derived): Society {
     }
     return f();
   };
+  // As formações só dependem do relevo e do clima: calculadas uma vez por mapa
+  // derivado (renomear estados ou mexer em cidades não refaz).
+  let geography = geoCache.get(d);
+  if (!geography) {
+    // Namer próprio: os nomes dos marcadores não mudam por causa das formações.
+    const gUsed = new Set<string>();
+    const gNamers = new Map<string, () => string>();
+    geography = deriveGeography(map, d, (cell, salt) => {
+      const base =
+        cults[d.culture[cell]!]?.base ?? NAME_BASES[(cell + salt) % NAME_BASES.length]!.id;
+      let f = gNamers.get(base);
+      if (!f) {
+        f = makeMarkovNamer(base, seed + hashSeed(base) + 0x9e3, gUsed);
+        gNamers.set(base, f);
+      }
+      return f();
+    });
+    geoCache.set(d, geography);
+  }
   const terrain = (j: number) => {
     const e = Math.max(0, (h[j]! - SEA) / 127);
     return 1 + (e > 0.45 ? 3 : e > 0.25 ? 1 : 0) + (d.flux[j]! >= d.riverMin ? 1.5 : 0);
@@ -398,22 +435,23 @@ export function deriveSociety(map: WorldMap, d: Derived): Society {
         (b) => Math.hypot(dCol(b % COLS, c % COLS), ((b / COLS) | 0) - ((c / COLS) | 0)) < r,
       );
 
-    // Vulcões: picos altos (o ponto mais alto da vizinhança).
-    const peaks = landCells
-      .filter((c) => e(c) > 0.62 && neighbours(c).every(([j]) => h[j]! <= h[c]!))
-      .sort(() => mr() - 0.5);
+    // Vulcões onde a geologia os põe: arcos junto a fossas e pontos quentes.
     const volcanoes: number[] = [];
-    for (const c of peaks) {
-      if (volcanoes.length >= quota(5) || !freeAt(c, 6)) continue;
+    for (const v of [...geography.volcanoes].sort(() => mr() - 0.5)) {
+      const c = v.cell;
+      if (volcanoes.length >= quota(9) || !freeAt(c, 6)) continue;
       volcanoes.push(c);
-      const active = mr() < 0.4;
+      const active = mr() < 0.45;
       add(
         "vulcao",
         c,
         `Monte ${nameAt(c, 1)}`,
-        active
-          ? `Vulcão ativo: a fumaça sobe do cume e a terra treme em volta; ninguém mora na encosta leste.`
-          : `Vulcão adormecido há séculos; a cratera guarda um lago verde e cinzas antigas.`,
+        (v.kind === "arco"
+          ? "Vulcão de arco: nasce onde a placa do fundo do mar mergulha sob o continente e derrete. "
+          : "Vulcão de ponto quente: uma pluma de magma do fundo da Terra furou o oceano e ergueu a ilha. ") +
+          (active
+            ? "Está ativo: a fumaça sobe do cume e a terra treme em volta."
+            : "Dorme há séculos; a cratera guarda um lago e cinzas antigas."),
       );
     }
     // Fontes termais perto dos vulcões.
@@ -637,7 +675,72 @@ export function deriveSociety(map: WorldMap, d: Derived): Society {
       legend: u.legend,
     });
 
-  return { province, provinces, religion, religions, markers: finalMarkers };
+  // Tudo o que tem nome gerado (para a lista de nomes e o clique no mapa).
+  const list: NamedThing[] = [];
+  const cx = (c: number) => (c % COLS) + 0.5;
+  const cy = (c: number) => Math.floor(c / COLS) + 0.5;
+  for (const f of geography.features)
+    list.push({
+      kind: FEATURE_KINDS[f.kind].label,
+      generated: f.name,
+      name: f.name,
+      x: f.x,
+      y: f.y,
+    });
+  for (const [k, name] of geography.riverNames) {
+    const r = d.rivers[k];
+    const c = r?.cells[Math.floor(r.cells.length / 2)];
+    if (c !== undefined) list.push({ kind: "Rio", generated: name, name, x: cx(c), y: cy(c) });
+  }
+  for (const lk of d.lakes)
+    if (lk.name && lk.cells.length)
+      list.push({
+        kind: lk.salty ? "Lago salgado" : "Lago",
+        generated: lk.name,
+        name: lk.name,
+        x: cx(lk.cells[0]!),
+        y: cy(lk.cells[0]!),
+      });
+  for (const p of provinces) {
+    const seat = map.burgs.find((b) => b.id === p.seat);
+    list.push({
+      kind: "Província",
+      generated: p.name,
+      name: p.name,
+      x: seat?.x ?? 0,
+      y: seat?.y ?? 0,
+    });
+  }
+  for (const r of religions)
+    list.push({
+      kind: "Religião",
+      generated: r.name,
+      name: r.name,
+      x: cx(r.origin),
+      y: cy(r.origin),
+    });
+  // Nomes trocados pelo autor (as formações em cache ficam com os gerados).
+  const names = map.names;
+  if (names && Object.keys(names).length) {
+    for (const t of list) t.name = names[t.generated] ?? t.generated;
+    const rn = (n: string) => names[n] ?? n;
+    geography = {
+      ...geography,
+      features: geography.features.map((f) => (names[f.name] ? { ...f, name: rn(f.name) } : f)),
+      riverNames: new Map([...geography.riverNames].map(([k, n]) => [k, rn(n)])),
+    };
+    for (const p of provinces) p.name = rn(p.name);
+    for (const r of religions) r.name = rn(r.name);
+  }
+  return {
+    geography,
+    province,
+    provinces,
+    religion,
+    religions,
+    markers: finalMarkers,
+    names: list,
+  };
 }
 
 /** Ícone de um marcador (o próprio, ou o do tipo). */

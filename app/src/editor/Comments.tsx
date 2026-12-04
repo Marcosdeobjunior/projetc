@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useComments } from "../state/comments";
 import { anchorFromSelection, resolveAnchor } from "./commentAnchors";
-import { Icon } from "../ui/Icon";
+import { Icon } from "../ui/common/Icon";
 
 const dateFmt = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",

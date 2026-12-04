@@ -140,6 +140,9 @@ app/
       links.ts            findWikiLinks, titleIndex, mentionMatcher, buildGraph, egoGraph,
                           renameLinksInText, linkEdits
       context.ts          KIND_LABEL, suggestLinks, createLinkContext (ponte editor ↔ store)
+    plot/board.ts         Enredo: PlotBoard (enredo.json), sanitizePlot, addCard/addLink/
+                          moveCards/removeItems/duplicateCards, mergePlot, edgePoint;
+                          grupos: withContents, groupAt, reparent, fitGroups, groupCards
     search/search.ts      fold (sem acento/maiúscula, mesmo tamanho), findAll, snippet, searchProject
     sync/
       engine.ts           decide (três vias), hashLocal, planSync, applySync, sync.json
@@ -168,11 +171,21 @@ app/
       search.ts           useSearch: estado do painel de busca
       openEditors.ts      Editores abertos (troca de links ao renomear) e editor ativo
       comments.ts         useComments: comentários da cena aberta, painel e destaque
-    ui/                   Telas: Home, Workspace (trilho + painel do Manuscrito), VaultSwitcher,
-                          ManuscriptTree, WorldView (Mundo), GalleryView (Anexos), SearchPanel,
-                          GraphView, graphCanvas, MiniMap, Settings,
-                          HistoryView, TrashView, ExportView, BookDesignView, Book3D, DocPreview,
-                          InlineEdit, Icon
+    ui/                   Telas, por área:
+      common/             Icon, Select, InlineEdit, bgImage, wheelScroll (roda → rolagem lateral)
+      home/               Home (tela inicial), HomeNav, Shelf, library, NewProjectDialog, EloGlobe
+      workspace/          Workspace (trilho + painel do Manuscrito), VaultSwitcher, ManuscriptTree,
+                          SearchPanel, GalleryView (Anexos), GraphView, graphCanvas, MiniMap,
+                          Settings, Music, HistoryView, DocPreview, TrashView
+      world/              WorldView (Mundo), NoteProfile, NoteFields, MembersField, linha do tempo
+                          e calendários, idiomas (LanguageEditor, ScriptText), lugares (PlaceMap,
+                          PlaceRegion, PlaceFlag, StreetView, EmblemArt), WritingView
+      map/                Mapa-múndi: WorldMapView, worldDraw, GlobeView/GlobeCpu, PolarView,
+                          AtlasView, mapText, mapIcons, MapLegend, WorldMiniMap e as janelas
+                          (BurgDialog, StateDialog, MarkerDialog, ClimateDialog)
+      book/               Diagramação: BookDesignView, Book3D, BookScene, InteriorSpreads,
+                          ExportView
+      plot/               Enredo: PlotView, PlotDate
     styles/               app.css (tema claro/escuro por CSS variables), fonts.css (@fontsource)
   src-tauri/
     tauri.conf.json       Janela, CSP, bundle (ícones, targets "all")
@@ -390,23 +403,47 @@ prévia e nas exportações (HTML/EPUB e DOCX).
 `timeline/timeline.ts`: `readTimeline`/`writeTimeline`/`sanitizeTimeline` (formato em
 `formato-do-projeto.md`) e `buildTimeline` (pura: agrupa por dia, calcula o intervalo desde o fim
 do grupo anterior, lista as cenas sem data e marca as "fora de ordem" em relação ao livro).
-Estado em `state/timeline.ts` (gravação pela fila `serial`); tela em `ui/TimelineView.tsx` (as vistas Calendário e Cascata ficam em
-`ui/TimelineViews.tsx`; o calendário do mundo é configurado no `CalendarPanel`
-(`ui/WorldCalendars.tsx`), ao lado da grade na vista Calendário: escolha do calendário em uso,
+Estado em `state/timeline.ts` (gravação pela fila `serial`); tela em `ui/world/TimelineView.tsx` (as vistas Calendário e Cascata ficam em
+`ui/world/TimelineViews.tsx`; o calendário do mundo é configurado no `CalendarPanel`
+(`ui/world/WorldCalendars.tsx`), ao lado da grade na vista Calendário: escolha do calendário em uso,
 nome, modelos de `CALENDAR_PRESETS` (`timeline/calendar.ts`) e `CalendarEditor` com `embedded`; grade do mês com arrastar e soltar, e barras numa régua com os vazios
 longos comprimidos; as duas só chamam as ações do store),
 dentro da aba Calendários do Mundo (sub-seção "Linha do tempo"). `timeline/calendar.ts` converte
 dia da história ↔ data do calendário do mundo (`dayToDate`, `dateToDay`, `formatDate`,
-`holidaysOn`, `seasonOf`); a definição é editada em `ui/CalendarEditor.tsx` (ficha de uma nota de
+`holidaysOn`, `seasonOf`); a definição é editada em `ui/world/CalendarEditor.tsx` (ficha de uma nota de
 calendário). Continuidade: `continuity()` (pura) calcula as idades (`ageOn`, anos do calendário
 ativo ou 365), o local de cada cena (escolhido ou o único lugar ligado) e os avisos de viagem,
 só quando a chegada é mais cedo que `travelDays`; nunca adivinha distâncias nem reclama de
-viagens lentas. Nascimento e tempos de viagem são editados em `ui/ContinuityEditors.tsx` (fichas
+viagens lentas. Nascimento e tempos de viagem são editados em `ui/world/ContinuityEditors.tsx` (fichas
 de personagem e lugar). Faixas: `buildLanes()` (uma linha por nota, uma coluna por dia ocupado).
 Calendário de escrita: `writing/writing.ts` (`streak`, `lastDays`, `heatmap`) e
 `state/writing.ts`; o `DocEditor` soma ao dia as palavras novas de cenas (diferença positiva a
 cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de teste em
 `timeline/example.ts` (também usadas em `vault/sample.ts`).
+
+### 6.0.1 Idiomas inventados
+
+`conlang/` (funções puras, testadas em `conlang.test.ts`): `language.ts` define o `Language`
+(sons, formas de sílaba, consoantes de fim de sílaba, ordem da frase, posição do adjetivo,
+afixos, dicionário e escritas), os catálogos com dicas em português (`CONSONANTS`, `VOWELS`,
+`PATTERNS`, `WORD_ORDERS`, `SCRIPT_KINDS`, `GLYPH_STYLES`), os modelos `LANGUAGE_PRESETS` e
+`sanitizeLanguage`. `words.ts`: `tokenize` (o som mais longo primeiro), `generateWord` (estável
+por significado e semente, com peso maior para os primeiros sons e formas; recusa palavras que
+não se leem de volta som a som ou com mais de duas consoantes seguidas), `generateNames`,
+afixos e `BASIC_VOCABULARY`. `script.ts`: `writeText` transforma o texto em símbolos conforme o
+tipo (alfabeto, abjad, abugida com marcas de vogal e virama, silabário, logográfico com sílabas
+para o que não está no dicionário); `drawGlyph`/`drawMark` desenham cada símbolo com a semente
+(`world/geom.ts` `rng`/`hashSeed`) no estilo escolhido, e `buildGlyphs` evita dois iguais. Os
+geradores ficam em `glyphs.ts`, cada um com regras do estilo: runas com galhos presos à haste
+(sem horizontais) ou formas sem haste; cursiva como um traço contínuo de movimentos de pena sobre
+a linha de base; geométrica com uma forma central e complementos simétricos; cuneiforme com
+cunhas numa grade; pictográfica com radicais em blocos (lado a lado, em cima/embaixo). O estilo
+`latino` não desenha nada: `ScriptText` mostra o próprio texto (no abjad, só as consoantes).
+`translate.ts`: tradutor de rascunho (dicionário, plural, formas comuns de verbo, irregulares,
+negação, artigos descartados, reordenação SVO/adjetivo). Arquivo em `.talia/idiomas/<id>.json`
+(`conlang/io.ts`), estado em `state/languages.ts` (fila `serial`), tela em
+`ui/world/LanguageEditor.tsx` (a página inteira da nota de idioma: o `NoteProfile` passa a ficha como `overview`, mostrada no passo "Visão geral") e `ui/world/ScriptText.tsx` (SVG dos símbolos,
+direções e bustrofédon).
 
 ### 6.1 Comentários
 
@@ -425,14 +462,14 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   `visibleFields` aplica isso —, `sanitizeFields`,
   `mergeFields` campo a campo no `mergeProject`, `fieldRefs`); gravados em `notes[].fields` por
   `setNoteFields` (pela `change`); campos de referência viram arestas "link" em `buildGraph`. A tela
-  é `ui/NoteFields.tsx` (na ficha e, compacta, na edição rápida), com seções em cartões, o índice
+  é `ui/world/NoteFields.tsx` (na ficha e, compacta, na edição rápida), com seções em cartões, o índice
   `FieldSectionNav` e o `CharacterPanel` (sugestões de `manuscript/characterCheck.ts`); listas de
-  escolha usam `ui/Select.tsx` (combobox próprio, com teclado) no lugar do `<select>` nativo.
-- Mapa da região e brasão (`ui/PlaceRegion.tsx`): `world/village.ts` gera o mapa de forma
+  escolha usam `ui/common/Select.tsx` (combobox próprio, com teclado) no lugar do `<select>` nativo.
+- Mapa da região e brasão (`ui/world/PlaceRegion.tsx`): `world/village.ts` gera o mapa de forma
   determinística a partir das opções gravadas em `fields.mapa` (semente mulberry32 em
   `world/geom.ts`; estrada e ruas por caminhada aleatória suavizada, casas ao longo das ruas com
-  teste de sobreposição SAT, campos e árvores); `ui/PlaceMap.tsx` desenha em SVG (zoom/arrastar
-  por `viewBox`); `ui/StreetView.tsx` é um renderizador 3D em canvas 2D (projeção em perspectiva,
+  teste de sobreposição SAT, campos e árvores); `ui/world/PlaceMap.tsx` desenha em SVG (zoom/arrastar
+  por `viewBox`); `ui/world/StreetView.tsx` é um renderizador 3D em canvas 2D (projeção em perspectiva,
   recorte no plano próximo, descarte de faces de costas e pintura de trás para frente, com
   neblina; `walkable` impede entrar nas casas). Cada `Building.roof` vira um modelo: duas águas
   com oitões e beiral, quatro águas, laje com platibanda (e casa de máquinas nos prédios),
@@ -440,8 +477,8 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   Janelas e portas são `decals` da parede (desenhadas junto com ela, só até `DETAIL`); prédios
   modernos têm faixas de vidro por andar. Cores de parede por estilo em `LOOK`; luz pela normal
   3D contra `SUN`; árvores (copa, pinheiro, palmeira) e morros no horizonte seguem o estilo.
-  `world/heraldry.ts` gera brasão/bandeira de `fields.brasao`, desenhados por `ui/EmblemArt.tsx`.
-- Mapa-múndi (`ui/WorldMapView.tsx`, view `"map"`): `world/worldgen.ts` gera e deriva o mundo numa
+  `world/heraldry.ts` gera brasão/bandeira de `fields.brasao`, desenhados por `ui/world/EmblemArt.tsx`.
+- Mapa-múndi (`ui/map/WorldMapView.tsx`, view `"map"`): `world/worldgen.ts` gera e deriva o mundo numa
   grade de 360×180 células (o planeta inteiro, equirretangular, 1° por célula; a longitude dá a volta: vizinhos usam `wrapCol`, distâncias `dCol`, o relevo usa ruído 3D (Perlin) amostrado sobre a esfera e distância pelo arco até os centros dos continentes — sem emenda e sem distorção nos polos —, os caminhos medem passos com `stepLen` (largura da célula × cos(latitude)), e o oceano é o maior corpo d'água). Gravado: alturas (base64), cidades e estados em `.talia/mapa-mundi.json`
   (`state/worldMap.ts`, via `serial()` com espera de 600 ms e `registerFlush`; `load` não relê o
   disco se o projeto já está carregado, para não perder edições pendentes). Derivado em
@@ -454,14 +491,78 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   estradas suavizados); o canvas desenha isso com zoom/arraste e os rótulos em pixels de tela, sem
   sobreposição. A costa e os lagos são o contorno juntado em linhas e suavizado (`smoothSegmentsPath`),
   sobre `drawHeights` (o fundo do lago espelha a margem, para o contorno cair a meio caminho e não
-  ficar retangular); o sombreamento usa `shadeHeights` (lagos cheios até a margem). De perto
-  (`view.s × devicePixelRatio > 1,6 × PX`), `WorldMapView` assa só o trecho visível em alta
-  resolução (`bakeBase` com `region`: textura fina por `vnoise`, temperatura interpolada, bioma,
-  dono e cultura com bordas suaves), em blocos de 160 px do centro para fora, sem travar a tela;
-  `drawWorld` desenha esse trecho (`detail`) por cima da imagem do planeta. O globo (`ui/GlobeView.tsx`) faz o
-  mesmo: quando o giro para e o zoom passa de 1,5 × `TEX`, assa o trecho visível (pela prop
-  `bakeRegion`), desenha costa, rios e fronteiras nele com `drawWorld` e sobe como segunda textura
-  (`dtex`, retângulo `drect` em uv); o shader usa essa textura dentro do retângulo.
+  ficar retangular); o sombreamento usa `shadeHeights` (lagos cheios até a margem). Fundo
+  nítido: quando o mapa assenta (sem pintura nem recálculo), `WorldMapView` assa o planeta inteiro
+  em `PX_HI` (16) pixels por célula com a textura fina (`bakeAsync`, em `world/bakeAsync.ts`:
+  faixas de linhas divididas entre vários Web Workers `world/bake.worker.ts`, que rodam
+  `bakePixels`, a parte de `bakeBase` sem canvas; sem worker, assa na própria linha em pedaços).
+  O resultado (`hi`) só entra inteiro e vira o fundo (`sharp`) do plano, do globo, dos polos, do
+  atlas e da exportação; até lá vale a imagem comum (`PX`). Pintando, a prévia (`paintBase`) é uma
+  cópia do fundo nítido em que só o trecho do pincel é refeito (`bakeBase` com `region`, com
+  pixels limitados), e fica depois de soltar até o fundo nítido novo ficar pronto. Além de `PX_HI`
+  (`view.s × devicePixelRatio > 1,15 × PX_HI`), `WorldMapView` assa só o trecho visível na
+  resolução da tela (`bakeAsync` com prioridade alta, margem de 40%) e troca quando está pronto
+  inteiro; `drawWorld` desenha esse trecho (`detail`) por cima. O globo (`ui/map/GlobeView.tsx`) tem
+  duas texturas do planeta (`TEX` = 6 e `PX_HI`, se `MAX_TEXTURE_SIZE` deixar) e usa a nítida
+  quando o zoom passa de 1,15 × `TEX` (a comum de longe, sem serrilhado); além de `PX_HI`, quando
+  o giro para, assa o trecho visível (prop `bakeAsync`), desenha costa, rios e fronteiras nele com
+  `drawWorld` e sobe como terceira textura (`dtex`, retângulo `drect` em uv), só quando pronta
+  (a resolução respeita `MAX_TEXTURE_SIZE`). Perto dos polos (ou com o planeta todo à vista), assa
+  também um disco polar em projeção azimutal equidistante (`bakePolarAsync`, `polarCell` em
+  `worldRender.ts`), desenha costa e rios por cima (`drawWorld` com `linesOnly`) e sobe na unidade 3
+  (`ptex`), misturada com a textura comum perto do polo — sem o esticado do equirretangular.
+  Cache: `world/hiCache.ts` guarda o fundo nítido de cada estilo em `.talia/cache/` (WebP); a
+  chave (`bakeKey`) é um hash só do que aquele estilo desenha, e a pasta fica fora do sync. Depois
+  de pintar, só a área pintada (com margem de 6 células) é assada de novo e colada numa cópia do
+  fundo nítido (`partial`), em vez do planeta inteiro.
+- Mundo como a Terra (`template: "terra"`, o padrão, com 29% de terra): `earthLikePieces` sorteia
+  continentes em cadeias de pedaços (círculos sobre a esfera) com a disposição da Terra (bloco
+  largo no norte com penínsulas, um que cruza o equador, um par norte-sul, um no sul e
+  arquipélagos), rodados e espelhados pela semente; os pedaços do mesmo continente se juntam por
+  união suave (sem canais entre eles); a terra pode ir até ~72° N e ~58° S, e os polos têm um
+  continente gelado no sul e só uma ilha grande e ilhotas no norte. `options.size` (≥ 1) é o
+  tamanho do planeta: `kmPerCell(map)` (111,32 km × tamanho) vale para a escala, as rotas e a área
+  dos estados; a escala do mapa plano usa a latitude do meio da tela.
+- Formações geográficas (`world/geography.ts`, `deriveGeography`, chamado por `deriveSociety` e
+  guardado em cache por `Derived`, com nomes de um gerador próprio para não mexer nos nomes dos
+  marcadores): cordilheiras (componentes de altitude ≥ 0,42, nome inclinado pelo eixo principal),
+  planaltos e mesetas (topo plano; a meseta é pequena e de encostas a pique), geleiras e mantos de
+  gelo, desertos (biomas 1 e 2) com a causa (polar, costeiro de costa oeste fria, sombra de chuva
+  pelo vento predominante da faixa de latitude, subtropical, continental), ilhas, arquipélagos (3+
+  ilhas a menos de 10 células), penínsulas, cabos, falésias e istmos; baías, golfos, fiordes e
+  estreitos medidos por raios (quanto da volta encontra terra) e deltas nas fozes grandes em terra
+  plana. Vulcões (marcadores) só em arcos (pico de serra costeira com mar fundo perto) e pontos
+  quentes (ilhas pequenas longe dos continentes). `featureAt` dá a formação de cada célula (texto ao
+  passar o mouse); os nomes são desenhados por `drawWorld` na camada "geografia".
+- Visual do mapa: o estilo padrão é `satelite`; nos estilos naturais o sombreamento é por luz de
+  Lambert (sol baixo no noroeste + luz do céu) sobre o gradiente do relevo. `drawWorld` recebe
+  `style`: no satélite a costa é uma linha clara fina; os rios são desenhados em três passadas
+  (margem, água, brilho nos largos). Ícones dos marcadores em `ui/map/mapIcons.tsx` (caminhos SVG 24×24
+  usados como `Path2D` no canvas e como `<svg>` na interface, com a cor da categoria).
+- Resolução: imagem do planeta com `PX = 4` pixels por célula; o detalhe de perto começa a
+  1,15 × `PX` (até 40 px por célula); o globo usa textura de `TEX = 6` e o detalhe a 1,15 × `TEX`
+  (até 6 milhões de pixels). `setBakeTexture` (0 a 2, escolhido na tela e lembrado em
+  `talia.mapa.textura`) dá a força do grão do terreno. O globo desenha os marcadores por cima
+  (`drawMarkerGlyph`, o mesmo do plano) e recebe o `style`. Terreno: pincéis `vulcao`, `ilha`,
+  `rugosidade` e `erosao` (`erode`: deslizamento + escoamento que cava pela vazão) e
+  `applyGlobal` (mar sobe/desce, erosão, mais detalhe, suavizar) em `world/terrain.ts`.
+- Globo (`ui/map/GlobeView.tsx`): o shader recebe uma terceira textura (`htex`, 2 px por grau: altura
+  interpolada, terra e luzes das cidades por população) e calcula normais pelo gradiente da
+  altura (Lambert, com limite para as encostas não ficarem pretas), reflexo do sol no mar,
+  nuvens por fBm 3D animadas (`time`, somem com o zoom por `cloudFade`), atmosfera e o modo dia e
+  noite (`night`, `sun` parado no planeta; luzes no lado escuro, crepúsculo). A camada 2D desenha
+  linhas de referência, nomes de estados, cidades, marcadores (com nome de perto), lagos e
+  formações com controle de sobreposição, e o pincel. Busca (`places`) com `flyTo` animado,
+  clique duplo para aproximar, exportação (`onExport`) e edição (`onEdit` chama os mesmos
+  `onDown/onMove/onUp` do plano, com `globePt` no lugar do mouse). O detalhe de perto é assado do
+  centro para fora e enviado à placa a cada 6 blocos. Rios (`riverPieces`): Catmull-Rom pelos
+  centros das células e o campo de meandros `warpPoint`/`meanderAt` (só da posição, então
+  afluentes, estradas e pontes, que usam o mesmo campo, continuam encostados).
+- Estilos de dados em `bakeBase`: `satelite` (cores naturais por bioma, rocha, neve e frio),
+  `altitude` (faixas de altitude e batimetria), `temperatura` (`tempC`) e `chuva` (`moist`), sem a
+  cor dos estados por cima; gelo marinho abaixo de −2 °C em satélite, biomas e relevo. Legenda em
+  `ui/map/MapLegend.tsx`. Vista dos polos em `ui/map/PolarView.tsx`: projeção azimutal equidistante amostrada
+  da imagem do planeta (do polo até 30°); no plano, a sobra além do polo é só uma faixa com o nome.
 - Clima, culturas e nomes (ideias estudadas no Fantasy Map Generator, de código aberto, e
   reimplementadas aqui): `climate()` em `world/worldgen.ts` calcula a temperatura em °C (trópicos,
   queda até os polos, −6,5 °C/km) e a chuva por ventos predominantes em faixas de 30° (umidade
@@ -478,7 +579,8 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   riqueza vêm do valor dos setores, do tamanho e das ligações. Estados: 55% cidades (pela
   população) + 45% campo (`cellPopulation` por bioma), vocação também relativa; PIB = cidades +
   campo. O estilo `economia` de `bakeBase` pinta a cor da vocação de cada estado.
-- Editar terreno (`world/terrain.ts`): `paintTerrain` aplica um pincel (terra, mar, montanha, neve,
+- Editar terreno (`world/terrain.ts`): `paintTerrain` aplica um pincel (com `hard`: miolo de força
+  total até `BRUSH_CORE × hard` do raio e queda suave depois) (terra, mar, montanha, neve,
   lago, elevar, rebaixar, suavizar, aplainar) às alturas, com queda suave e ruído fixo por
   célula; `settleOnLand` leva cidades e centros de povos que ficaram no mar para a terra mais
   perto (ou tira a cidade, e o estado dela). O resto (rios, lagos, biomas, fronteiras) vem do
@@ -488,9 +590,9 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   nos polos), cria os biomas 14 (Área urbana) e 15 (Lavouras) em volta das cidades e nomeia as
   estradas; `deriveSociety` troca os marcadores (`ERA_MARKERS`) e põe aeroporto/universidade nas
   capitais; `settlementInfo` multiplica a população; `ruralPopulation` dá a população do campo;
-  `bakeBase` e o `Theme` de `ui/worldDraw.ts` fazem o estilo de atlas; `localGeo` passa a época à
+  `bakeBase` e o `Theme` de `ui/map/worldDraw.ts` fazem o estilo de atlas; `localGeo` passa a época à
   vila (`floorsFor`, cores em `PlaceMap`, laje em `StreetView`).
-- Clima configurável (`map.climate`, `ui/ClimateDialog.tsx`): `normalizeClimate` limita os valores;
+- Clima configurável (`map.climate`, `ui/map/ClimateDialog.tsx`): `normalizeClimate` limita os valores;
   `seaLevelTemp` interpola entre o polo do hemisfério e o equador com `(lat/90)^1,6`; em
   `climate()` cada faixa de 30° usa o componente leste-oeste do vento escolhido (quase norte-sul:
   umidade dos dois lados, pela metade) e `precipitation` multiplica a umidade normalizada. Entra no
@@ -527,9 +629,9 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
 - Ficha de lugar ligada ao mapa (cidade ou estado): `world/placeFacts.ts` calcula população
   (`settlementInfo`; no estado, cidades + `cellPopulation` do território) e clima
   (`climateOf`: nome por temperatura e umidade, média, faixa e bioma dominante);
-  `ui/NoteFields.tsx` mostra esses dois campos só para leitura (o `deriveWorld` fica em cache por
+  `ui/world/NoteFields.tsx` mostra esses dois campos só para leitura (o `deriveWorld` fica em cache por
   mapa). O que estava escrito à mão nesses campos continua gravado, só não aparece.
-- "Editar povoado" (`ui/BurgDialog.tsx`): janela flutuante do mapa-múndi. `world/settlement.ts`
+- "Editar povoado" (`ui/map/BurgDialog.tsx`): janela flutuante do mapa-múndi. `world/settlement.ts`
   junta os campos do lugar com valores padrão tirados do mapa (população pela semente, porto/rio
   pela costa e vazão, temperatura e altitude da célula) e monta as opções da prévia, que é o
   mesmo gerador de vila (`world/village.ts`, agora com muralha, cidadela, praça, templo e favela,
@@ -537,22 +639,34 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   `archStyle` pelo tipo, altitude, frio e bioma) vai em `VillageGeo.style` e define a forma do
   telhado de cada casa (`Building.roof`: duas/quatro águas, plano, pátio, redondo, tenda), sorteada
   num gerador à parte para não mexer no traçado; `VillageGeo.port` põe cais, barcos e armazéns
-  (`VillageMap.docks`). `ui/PlaceMap.tsx` desenha telhados com luz e sombra e árvores por estilo.
+  (`VillageMap.docks`). `ui/world/PlaceMap.tsx` desenha telhados com luz e sombra e árvores por estilo.
   `VillageGeo.population` liga `townSize`: quantas construções (cerca de 6 pessoas por casa na
   fantasia e 40 por prédio no real, com crescimento sublinear acima de 100) e o raio da área
   construída; cidades grandes ganham travessas e preenchimento dos quarteirões, e quem não coube
   no chão vira andares (`floorsFor` com `pressure`). Na época `atual` o estilo é `moderno`, com
   ruas em grade alinhadas à estrada principal no lugar das ruas sinuosas.
-- Desenho do mapa-múndi em `ui/worldDraw.ts` (`drawWorld`, usado na tela e no "Exportar
+- Desenho do mapa-múndi em `ui/map/worldDraw.ts` (`drawWorld`, usado na tela e no "Exportar
   imagem"). O editor só refaz `deriveWorld` quando muda a geografia (alturas, posições das
-  cidades, capitais); renomear ou mudar cor não refaz. Enquanto o pincel pinta, a imagem de fundo
+  cidades, capitais); renomear ou mudar cor não refaz. Depois do primeiro cálculo (síncrono),
+  `deriveWorld` roda num Web Worker embutido (`world/derive.worker.ts` via `?worker&inline`,
+  cliente em `world/deriveAsync.ts`, com recurso síncrono se o worker não existir); o editor
+  guarda o par `geo`/`derived` coerente (`worldCalc`) e mostra o anterior até o novo chegar (a
+  prévia da pintura fica até lá). A CSP do Tauri permite `worker-src 'self' blob:` para isso.
+  Navegação: `flyTo` (voo com easing), zoom suave da roda (alvo + rAF), inércia ao soltar o
+  arrasto (`glide`) e pinça com dois toques (`touches`/`pinch`); minimapa em
+  `ui/map/WorldMiniMap.tsx`; busca "Ir até…" reaproveita os lugares do globo. Régua: funções puras em
+  `world/measure.ts` (círculo máximo, área esférica, tempos por época). Vista Atlas
+  (`ui/map/AtlasView.tsx`): o planeta é desenhado por `drawWorld` em equirretangular e reprojetado
+  uma vez por linha (`world/projections.ts`: Robinson por tabela, Equal Earth e Mollweide por
+  fórmula; inversa por tabela densa de latitudes); zoom e arrasto só reposicionam a imagem, e a
+  grade é vetorial. Nomes ao longo de linhas em `ui/map/mapText.ts` (`textOnPath`). Enquanto o pincel pinta, a imagem de fundo
   é assada em 1 px por célula e só a costa é recalculada (`coastPath`); o resto espera soltar.
   Cidades arrastadas só movem o marcador até soltar.
 - Planeta e globo: na tela, o mapa plano é um planeta só (`single`: recortado nas bordas; as cópias
   vizinhas só completam o que cruza a costura) e a vista é limitada por `clampView` (zoom mínimo = 100%,
   o planeta inteiro; centraliza no eixo que sobra, onde `drawWorld` mostra o que fica além do
   polo (a imagem espelhada e deslocada 180° na longitude); sem passar das bordas); `drawWorld` sem `single` repete na horizontal. As
-  linhas que cruzam a costura são "desembrulhadas" (`unwrap`). `ui/GlobeView.tsx` desenha o globo
+  linhas que cruzam a costura são "desembrulhadas" (`unwrap`). `ui/map/GlobeView.tsx` desenha o globo
   em projeção ortográfica: o mapa plano vira textura (`drawWorld` sem nomes nem cidades) e cada
   pixel do disco é convertido em latitude/longitude para buscar a cor, com luz e atmosfera; nomes,
   cidades e linhas de latitude/longitude são projetados por cima (só o lado visível). Ao girar,
@@ -565,9 +679,9 @@ cada pausa) e grava com folga de 5 s (e no `flushAll`). Datas fictícias de test
   tem nome; `bridges` guarda posição e direção das pontes. `cellsPath` suaviza os traçados
   (Chaikin). O relevo é girado para a borda de 180° cair no meridiano com menos terra, e a faixa da
   borda e as latitudes acima de ~58° viram mar no fim da geração.
-- Globo: `ui/GlobeView.tsx` usa WebGL (shader de esfera ortográfica sobre a textura do mapa plano,
+- Globo: `ui/map/GlobeView.tsx` usa WebGL (shader de esfera ortográfica sobre a textura do mapa plano,
   luz, atmosfera e estrelas na GPU; nomes e cidades numa camada 2D por cima; giro em refs, um
-  desenho por quadro). Sem WebGL, cai em `ui/GlobeCpu.tsx`, onde a tabela por pixel (linha da textura, longitude sem giro, luz, borda) fica em cache e só é
+  desenho por quadro). Sem WebGL, cai em `ui/map/GlobeCpu.tsx`, onde a tabela por pixel (linha da textura, longitude sem giro, luz, borda) fica em cache e só é
   refeita quando muda tamanho, zoom ou inclinação; girar para os lados só desloca a longitude; ao
   arrastar, desenha em meia resolução; o efeito de desenho tem dependências explícitas (o mouse
   parado sobre o globo não redesenha).
@@ -608,7 +722,7 @@ ou quando os títulos mudam (`REFRESH_LINKS`); `handleClick` com Ctrl/⌘ abre o
 nota **do tipo `ideias`** quando o link não resolve; `@tiptap/suggestion` com `char: "[["` mostra
 a lista. Os índices são cacheados por objeto `Project` (`WeakMap`).
 
-`ui/graphCanvas.ts` (`mountGraph`) é compartilhado entre o grafo completo e o minimapa
+`ui/workspace/graphCanvas.ts` (`mountGraph`) é compartilhado entre o grafo completo e o minimapa
 (`compact`): simulação `d3-force` (link, charge, collide, x/y), arrastar nós (fixa `fx/fy`),
 arrastar o fundo (pan), roda = zoom (0,2× a 4×), hover destaca vizinhos, clique sem arrastar abre.
 Visual de grafo de notas: pontos lisos em `--muted` (raio pelo grau), linhas finas em `--edge`;
@@ -813,6 +927,16 @@ changed)`), onde `changed` são os textos alterados de cada lado nesta rodada �
 - Sem `projectBase` (primeira sync de um projeto que já existia dos dois lados), a base é o
   local sem capítulos e notas — ou seja, tudo é tratado como "criado" e unido.
 
+### 11.4.1 Junção de `enredo.json`
+
+Em conflito, `mergePlot` (`plot/board.ts`) junta cartões e ligações pelo id: entra o que só um
+lado tem; quando os dois têm o mesmo id, vale o local. Sem base, uma exclusão feita só de um lado
+volta (nada se perde).
+
+A posição e o zoom do quadro não vão no arquivo nem no sync: ficam em
+`localStorage["talia.enredo.vista.<projectId>"]` (por computador). Sem eles, `PlotView` centraliza
+nos cartões (`fit`) ao carregar o quadro.
+
 ### 11.5 Quando sincroniza
 
 - ao abrir o projeto (`attach` no mount do `Workspace`);
@@ -899,14 +1023,14 @@ flowchart LR
   (`@page { size: Wmm Hmm; margin: 0 }`).
 - **`ui/Book3D.tsx`**: livro 3D em CSS (`transform-style: preserve-3d`) com as imagens das
   faces; arrastar gira.
-- **`ui/BookScene.tsx`**: o livro da tela inicial. Uma peça 3D só (caixa, página da direita,
+- **`ui/book/BookScene.tsx`**: o livro da tela inicial. Uma peça 3D só (caixa, página da direita,
   folha que vira e capa numa dobradiça na lombada). Fechado, gira com o arrasto horizontal; ao
   abrir, vira de frente e a capa gira 180° na lombada. A folha que vira é feita de três faixas
   encadeadas (cada uma curva um pouco além da anterior no meio da virada), com luz e sombra
   animadas só na opacidade. Tudo pela Web Animations API (`transform`/`opacity`, na GPU), sem
   renderizar o React por quadro; o React só troca quais páginas estão em cada lugar no começo e
   no fim da virada. Cliques rápidos entram numa fila e aceleram a virada atual.
-- A Diagramação (`ui/BookDesignView.tsx`) é a vista `design` da área de trabalho (item da barra
+- A Diagramação (`ui/book/BookDesignView.tsx`) é a vista `design` da área de trabalho (item da barra
   lateral, carregado sob demanda com `lazy`), não mais uma aba das Configurações. `cssString` mora em
   `export/cssString.ts` para não haver ciclo de importação entre `export/html.ts` e
   `book/interior.ts`.
@@ -918,7 +1042,7 @@ flowchart LR
   `paraSpace`, `widows`, `sceneSpace`, `chapterSink`, `chapterLabel`, `chapterNumber`,
   `chapterTitleSize`, `chapterTitleCase`, `dropLines`, `smallCapsLead`, `folio`, `heads`) são
   conferidos em `sanitizeDesign`. A paginação do miolo fica no hook `useInterior`
-  (`ui/InteriorSpreads.tsx`), chamado pela `BookDesignView` sempre que ela está aberta: lê o texto
+  (`ui/book/InteriorSpreads.tsx`), chamado pela `BookDesignView` sempre que ela está aberta: lê o texto
   uma vez e só troca o CSS a cada ajuste (`withLayout`), paginando com `paginate`. O total de
   páginas (arredondado para par) é o que a lombada e a capa aberta usam quando `layout.pages` é 0;
   a prévia "Miolo paginado" só desenha esse resultado com `PageView`. Cada capítulo vem num `div`
@@ -932,7 +1056,7 @@ flowchart LR
 - **Pré e pós-texto**: os textos ficam no `LayoutDesign` (`dedication`, `epigraph`,
   `epigraphSource`, `acknowledgments`, `colophon`, `publisher`, `edition`, `isbn`, `catalog`,
   conferidos em `sanitizeDesign`). `export/html.ts` monta o HTML: `titlePageHtml(book, credits,
-  layout)` faz folha de rosto, créditos completos (com a ficha CIP num `<pre>` escapado),
+layout)` faz folha de rosto, créditos completos (com a ficha CIP num `<pre>` escapado),
   dedicatória e epígrafe; `backMatterHtml` faz agradecimentos e colofão (`colophonText`, em
   `book/design.ts`); `frontPages` conta o pré-texto para a página em branco antes do 1º capítulo
   (`export/pdf.ts`). O CSS (`matterCss`, em `book/interior.ts`) é o mesmo na impressão e na tela

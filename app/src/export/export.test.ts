@@ -65,6 +65,24 @@ describe("exportação", () => {
     expect([...book.images.keys()]).toEqual(["anexos/mapa.png"]);
   });
 
+  it("leva imagens AVIF e BMP para o livro (o EPUB só leva o que consegue converter)", async () => {
+    const { fs, p, chapters } = await sample();
+    await writeSceneMarkdown(
+      fs,
+      p,
+      p.chapters[0]!.scenes[0]!.id,
+      "![a](anexos/a.avif)\n\n![b](anexos/b.bmp)\n",
+    );
+    await fs.writeBytes("anexos/a.avif", new Uint8Array([1]));
+    await fs.writeBytes("anexos/b.bmp", new Uint8Array([2]));
+    const pdf = await buildBook(fs, p, options({ chapterIds: [chapters[0]!], format: "pdf" }));
+    expect([...pdf.images.values()].map((i) => i.mime)).toEqual(["image/avif", "image/bmp"]);
+    // Sem navegador para converter em PNG, o EPUB fica sem elas (em vez de um tipo que o leitor recusa).
+    const epub = await buildBook(fs, p, options({ chapterIds: [chapters[0]!], format: "epub" }));
+    expect(epub.images.size).toBe(0);
+    expect(epub.chapters[0]!.scenes[0]!.blocks).toEqual([]);
+  });
+
   it("gera um EPUB válido", async () => {
     const { fs, p, chapters } = await sample();
     const opts = options({ chapterIds: chapters });

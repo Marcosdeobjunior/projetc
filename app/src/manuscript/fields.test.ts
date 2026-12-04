@@ -4,7 +4,7 @@ import { createSampleVault } from "../vault/sample";
 import { loadProject, saveProject } from "../vault/vault";
 import { mergeProjects } from "../sync/mergeProject";
 import { buildGraph } from "../links/links";
-import { fieldRefs, mergeFields, sanitizeFields, visibleFields } from "./fields";
+import { fieldRefs, mergeFields, refList, sanitizeFields, visibleFields } from "./fields";
 import { setNoteFields } from "./tree";
 
 async function sample() {
@@ -39,6 +39,24 @@ describe("campos da ficha", () => {
     ).toEqual({ idade: "18", local: "b" });
     expect(mergeFields(undefined, undefined, { idade: "9" })).toEqual({ idade: "9" });
     expect(mergeFields({ idade: "9" }, {}, { idade: "9" })).toBeUndefined();
+  });
+
+  it("membros: várias referências separadas por vírgula", () => {
+    expect(refList(" a, b,,a ,c ")).toEqual(["a", "b", "c"]);
+    expect(refList(undefined)).toEqual([]);
+    const org = {
+      id: "nt_org",
+      title: "Guilda",
+      kind: "organizacoes" as const,
+      file: "notas/organizacoes/guilda.md",
+      fields: { lider: "nt_a", integrantes: "nt_a,nt_b" },
+    };
+    expect(fieldRefs(org)).toEqual(["nt_a", "nt_a", "nt_b"]);
+    // O texto antigo de membros só aparece se tiver algo escrito.
+    expect(visibleFields("organizacoes", {}).some((d) => d.key === "membros")).toBe(false);
+    expect(visibleFields("organizacoes", { membros: "x" }).some((d) => d.key === "membros")).toBe(
+      true,
+    );
   });
 
   it("referências viram ligação no Elo e sobrevivem ao sync", async () => {

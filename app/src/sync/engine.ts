@@ -13,6 +13,7 @@ import {
   NOTES_DIR,
   PROJECT_FILE,
   TRASH_DIR,
+  CACHE_DIR,
   slugify,
   ydocPath,
 } from "../vault/paths";
@@ -21,6 +22,7 @@ import { forgetVersionIndex } from "../vault/history";
 import { moveToTrash, saveToTrash } from "../vault/trash";
 import { md5 } from "./md5";
 import { mergeProjects } from "./mergeProject";
+import { PLOT_FILE, mergePlot, parsePlot, serializePlot } from "../plot/board";
 import type { Drive, RemoteFile } from "./drive";
 
 /*
@@ -33,6 +35,7 @@ import type { Drive, RemoteFile } from "./drive";
  *      .yjs (o texto de uma cena/nota) → mescla as duas edições (Yjs) e
  *        refaz o .md a partir do resultado;
  *      project.json → junta a estrutura (mergeProject.ts);
+ *      enredo.json → junta cartões e ligações pelo id (plot/board.ts);
  *      outros → fica o local, e o do Drive vai para a lixeira.
  *  - excluído de um lado e alterado do outro → fica o alterado.
  * Arquivos excluídos pelo Drive vão para a lixeira local, não somem.
@@ -70,6 +73,7 @@ export function excluded(path: string): boolean {
     path === SYNC_FILE ||
     path === VERSION_INDEX ||
     path.startsWith(TRASH_DIR + "/") ||
+    path.startsWith(CACHE_DIR + "/") ||
     path.endsWith(".talia-tmp") ||
     /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(path)
   );
@@ -382,6 +386,15 @@ export async function applySync(
             );
             result.keptBoth++;
           }
+        } else if (a.path === PLOT_FILE) {
+          // Enredo: cartões e ligações dos dois lados entram (juntados pelo id).
+          const dec = new TextDecoder();
+          const merged = new TextEncoder().encode(
+            serializePlot(mergePlot(parsePlot(dec.decode(local)), parsePlot(dec.decode(remote)))),
+          );
+          await write(a.path, merged);
+          await upload(a.path, merged, a.remote.id);
+          result.merged++;
         } else if (yjsChanging.has(plan.docByPath.get(a.path) ?? "")) {
           // O .md é refeito no fim a partir do .yjs mesclado.
           base[a.path] = a.remote.md5;

@@ -5,6 +5,8 @@ export const PROJECT_FILE = `${META_DIR}/project.json`;
 const YDOC_DIR = `${META_DIR}/ydoc`;
 /** Versões guardadas do projeto (histórico). */
 export const HISTORY_DIR = `${META_DIR}/versoes`;
+/** Dados refeitos pelo app (ex.: o fundo nítido do mapa): só neste computador. */
+export const CACHE_DIR = `${META_DIR}/cache`;
 /** Cenas e capítulos excluídos vão para cá em vez de sumir. */
 export const TRASH_DIR = `${META_DIR}/lixeira`;
 /** Textos legíveis do livro. */

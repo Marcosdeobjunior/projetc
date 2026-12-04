@@ -180,7 +180,9 @@ A barra é um **trilho estreito** com as seções do projeto. Do alto para baixo
    abre a primeira cena) e mostra o painel. O app lembra se ele ficou aberto.
 4. **Anexos** — abre a [galeria](#33-anexos) com os arquivos do projeto.
 5. **Mundo** — personagens, lugares, ideias, calendários, idiomas e organizações (as notas) em cartões.
-6. No rodapé, **Música** (o player), **Configurações** e **Lixeira**.
+6. **Enredo** — um [mapa mental](#35-enredo-mapa-mental) da história, com cartões e ligações.
+7. **Mapa** e **Diagramação** — o mapa-múndi e o projeto gráfico do livro.
+8. No rodapé, **Música** (o player), **Configurações** e **Lixeira**.
 
 No celular, com o painel do Manuscrito aberto, o trilho mostra só os ícones.
 
@@ -225,8 +227,9 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
   calendário**, **Novo idioma**, **Nova organização**) cria a nota e abre a ficha. Cada tipo fica
   numa subpasta de `notas/` (`calendarios/`, `idiomas/`, `organizacoes/`…).
 - **Ficha:** clique no cartão para abrir a página própria da nota, com:
-  - as **imagens** (retratos do personagem, fotos do lugar): **Escolher imagens** (pode marcar
-    várias de uma vez), ou arraste uma ou mais para o quadro. Elas são copiadas para `anexos/`.
+  - as **imagens** (retratos do personagem, fotos do lugar): clique no quadro para escolher (pode
+    marcar várias de uma vez; com imagens já na ficha, o clique adiciona mais), ou arraste uma ou
+    mais para ele. Elas são copiadas para `anexos/`.
     Com mais de uma, aparecem miniaturas embaixo: clique para ver a imagem em tamanho grande. A
     **principal** (marcada assim) é a que aparece no cartão; **Tornar principal** troca. **Tirar**
     remove a imagem da ficha (o arquivo continua em Anexos);
@@ -244,7 +247,11 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
       um teste embaixo do campo. Fichas antigas com personalidade, medos e conflitos ou background
       preenchidos mostram esses campos no fim, em **Outros**;
     - **lugar:** tipo, onde fica, quem governa, população, clima, descrição, história;
-    - **organização:** tipo, líder, sede, objetivo, membros, história;
+    - **organização:** tipo, líder, sede, objetivo, membros, história. **Membros** é uma lista de
+      personagens: passe o mouse sobre um nome para ver um cartão com imagem, papel, idade, onde vive
+      e ocupação; clique no nome para abrir a ficha e no × para tirar. **Adicionar** abre um
+      carrossel com todos os personagens: clique para marcar ou desmarcar. (Se você já tinha escrito
+      membros como texto, ele continua à vista como "Membros (anotação antiga)".)
     - **idioma:** falado por, onde se fala, escrita, palavras e frases, regras;
     - **ideia:** tipo e situação.
 
@@ -283,6 +290,40 @@ com a imagem da ficha (ou o ícone do tipo, sem imagem) e o nome.
 - O nome de uma nota é especial: quando ele aparece no texto das cenas, conta como **menção** e
   liga a nota àquela cena no [grafo](#7-grafo-e-minimapa).
 - A [busca](#6-busca-no-projeto) também encontra as notas.
+
+#### Idiomas: criador de idiomas
+
+A página de um idioma é o **Criador de idioma**: no topo, o nome (o lápis ao lado renomeia o idioma, inclusive o arquivo e os links), uma amostra na escrita do idioma e os números; à esquerda, os passos. O primeiro, **Visão geral**, é a ficha (Falado por, Onde se fala, Escrita, anotações, imagens, Aparece em e Ligado a); ela aparece depois de escolher um modelo. Comece **Em branco** (sem sons,
+palavras nem gramática, para montar tudo do zero) ou por um **modelo**: **Com letras (abc)**
+(sons próximos aos do português, escrito com o nosso alfabeto), Suave e fluido, Duro como pedra,
+Do norte gelado, Das areias, Melodia das ilhas, Império antigo, Sibilante e Tábuas de barro. Os
+modelos já trazem sons, gramática, uma escrita, quatro afixos e um vocabulário básico. Tudo muda
+depois, em cinco passos (a lista à esquerda mostra o resumo e marca os prontos; **Próximo** avança):
+
+1. **Sons:** ligue ou desligue consoantes e vogais (passe o mouse para ver como soam), crie
+   outras, escolha as formas de sílaba (CV, CVC…) e quantas sílabas cada palavra tem. Os sons que
+   vêm primeiro aparecem mais; clique num deles em “Mais comuns primeiro” para trazê-lo para a
+   frente. **Como soa** mostra palavras de amostra.
+2. **Dicionário:** escreva o significado e deixe a palavra em branco para o app criar uma com os
+   sons do idioma (ou escreva a sua). **Vocabulário básico** acrescenta pronomes, números,
+   natureza, família e verbos comuns. Em cada palavra, ↻ cria outra; a lixeira tira. Embaixo,
+   **Nomes para personagens e lugares** (clique para copiar).
+3. **Gramática:** a ordem da frase (SVO como o português, SOV, VSO…), o adjetivo antes ou depois
+   e os **afixos** (prefixos e sufixos). Os de plural, passado, futuro e negação são usados pelo
+   tradutor; crie outros à vontade.
+4. **Escritas:** um idioma pode ter várias. Escolha o **tipo** (alfabeto, abjad só com
+   consoantes, abugida com marquinhas de vogal, silabário, logográfico com um símbolo por
+   palavra), o **estilo** do traço (rúnico, cursivo, geométrico, cuneiforme, pictográfico, ou **Letras
+   (abc)**, que escreve com o nosso alfabeto, sem símbolos inventados) e a
+   **direção** (esquerda→direita, direita→esquerda, colunas ou bustrofédon). O app desenha os
+   símbolos; clique num símbolo da tabela para sortear outro, ou **Sortear todos os símbolos**.
+   **Teste** mostra qualquer texto na escrita.
+5. **Tradutor:** escreva em português e veja a frase no idioma, palavra por palavra e na escrita.
+   As palavras que faltam aparecem listadas; **Criar essas palavras** acrescenta todas ao
+   dicionário. É um rascunho para ajustar, não um tradutor perfeito.
+
+**Outro modelo** recomeça o idioma do zero. **Excluir idioma** (no topo da página, ou a lixeira que aparece no cartão ao passar o mouse na aba Idiomas) manda o idioma para a Lixeira, de onde dá para restaurá-lo com tudo. O idioma fica em `.talia/idiomas/` e vai junto na
+sincronização.
 
 #### Calendários: linha do tempo e calendários do mundo
 
@@ -417,6 +458,73 @@ arquivo para a Lixeira. Veja também [Anexos](#5-anexos-imagens-vídeos-áudios-
 
 ---
 
+### 3.5 Enredo (mapa mental)
+
+**Enredo** abre um quadro livre para pensar a história: cartões com ideias, cenas e personagens,
+ligados por setas.
+
+- **Criar cartões:** clique duas vezes no fundo, ou use **+ Cartão**. **Personagem, lugar,
+  data…** abre uma lista com abas — Personagens, Lugares, Organizações, Cenas, **Datas**
+  (acontecimentos da linha do tempo), Ideias, Calendários e Idiomas — com busca; um clique põe o
+  item no quadro (✓ marca o que já está lá), e **Criar “…”** cria a ficha no Mundo (ou o
+  acontecimento na linha do tempo) já com o cartão. O cartão de uma cena ou ficha mostra o tipo e o
+  começo do texto, e o ícone de folha abre o texto. **Montar com as cenas** cria um cartão por
+  cena, em colunas por capítulo, já ligados na ordem do livro.
+- **Tipo:** ao criar um cartão, aparecem botões de tipo — Livre, Personagem, Lugar, Organização,
+  Capítulo, Cena, Acontecimento, Ideia — enquanto você digita o título; o tipo aparece no alto do
+  cartão e dá a cor. Dá para trocar depois no painel ou no botão direito. Num cartão de personagem,
+  lugar, organização ou acontecimento que ainda não existe no projeto, **Criar … no Mundo** (ou
+  **Criar na linha do tempo**) cria a ficha com o título do cartão e liga os dois.
+- **Imagem:** o cartão de uma ficha com imagem mostra a imagem dela; qualquer cartão pode ter a
+  sua (painel → **Imagem**, um anexo do projeto ou "Escolher arquivo…", que copia para `anexos/`).
+- **Grupos:** um grupo é uma moldura com nome que guarda outros cartões. Para criar:
+  - **Grupo** na barra.
+  - **Novo grupo aqui** no círculo do botão direito.
+  - Selecionar vários cartões e usar **Agrupar** (ou **Ctrl+G**).
+
+  Como usar:
+  - Arraste um cartão para dentro do grupo e ele entra; o grupo fica destacado enquanto o cartão
+    está por cima e cresce para caber o que recebe. Arrastado para fora, o cartão sai.
+  - Mover o grupo leva tudo o que está dentro.
+  - Mude o tamanho pela alça do canto inferior direito.
+  - Duplo clique no vazio do grupo cria um cartão dentro dele.
+  - O grupo tem ligações próprias (bolinha e **+** da borda), e os cartões de dentro continuam
+    com as suas.
+  - No botão direito do grupo:
+    - **Desfazer grupo** tira só a moldura.
+    - **Excluir** apaga o grupo com o conteúdo (**Ctrl+Z** desfaz).
+  - No botão direito de um cartão de dentro, **Tirar do grupo** o coloca do lado de fora.
+- **Botão direito no fundo:** as ações rápidas aparecem num **círculo em volta do mouse**, com
+  ícones (novo cartão, personagem/lugar/data, ordenar por data, ver tudo); passando o mouse num
+  ícone, ele se abre com o nome. **Novo cartão aqui** troca o círculo pelos tipos de cartão, e um
+  clique cria o cartão daquele tipo no ponto clicado. Esc ou um clique fora fecha.
+- **Botão direito:** no cartão — renomear, novo cartão ligado, abrir texto, duplicar, imagem, tipo,
+  cor e **excluir** (vale para todos os selecionados); na ligação — inverter, estilo e excluir. O
+  menu rola com a roda do mouse quando não cabe na tela.
+- **Datas:** no painel do cartão, **Data** escolhe o dia da história — com dia, mês e ano do
+  calendário do mundo, se a linha do tempo usa um, ou "Dia N". Num cartão de cena, a data é a da
+  cena na linha do tempo; num de acontecimento, a do acontecimento (mudar aqui muda lá). A data
+  aparece no cartão, e **Ordenar por data** põe os cartões com data numa fila, do mais antigo ao
+  mais recente (os selecionados, ou todos).
+- **Ligar:** passe o mouse num cartão e puxe a **bolinha** da borda até outro cartão; o **+** ao
+  lado dela cria um cartão novo já ligado. Soltando no
+  vazio, nasce um cartão novo já ligado. Com um cartão selecionado, **Tab** cria o próximo, ligado
+  a ele.
+- **Editar:** clique duas vezes num cartão para mudar o título. Com um cartão selecionado, o painel
+  da direita tem título, **anotações**, **cor**, a cena ou ficha ligada e a largura. Clicando numa
+  ligação, dá para escrever um **rótulo** ("causa", "revela"…), trocar o estilo (seta, linha, seta
+  dupla, tracejada) ou inverter o sentido.
+- **Mover e organizar:** arraste os cartões; **Shift + arrastar** no fundo seleciona vários (ou
+  Shift + clique); **Ctrl+D** duplica, **Delete** exclui, **Ctrl+Z** / **Ctrl+Shift+Z** (ou
+  **Ctrl+Y**) desfazem e refazem.
+- **Navegar:** arraste o fundo para mover; a **roda do mouse** (ou a pinça, na tela de toque)
+  aproxima e afasta no ponto do mouse, e **Shift + roda** anda para os lados;
+  **⤢** mostra o quadro inteiro. Ao voltar ao Enredo, o quadro abre onde você o deixou (posição e
+  zoom, neste computador); na primeira vez, abre centralizado nos cartões.
+
+O quadro fica em `.talia/enredo.json` e vai junto no sync; se ele mudar em dois computadores, os
+cartões e ligações dos dois são juntados.
+
 ## 4. O editor
 
 O texto aberto ocupa o centro da tela. No alto ficam o nome do capítulo e o nome do texto
@@ -549,6 +657,7 @@ Imagens, vídeos, áudios, PDFs e outros arquivos podem fazer parte do projeto. 
 - **arraste** o arquivo para dentro do texto, ou **cole** (Ctrl+V) uma imagem copiada;
 - ou clique no botão de **imagem** (só imagens) ou no **clipe** (qualquer arquivo) da barra de
   ferramentas;
+- depois de inserir, o cursor já fica na linha logo abaixo do anexo, para continuar escrevendo;
 - ou use o **+** da seção **Anexos** na barra lateral (só copia, não insere no texto).
 
 **No texto**, o anexo aparece como um bloco: imagens são mostradas, vídeos e áudios ganham um
@@ -574,8 +683,8 @@ Por segurança, o app desktop só **abre no programa padrão** imagens, áudios,
 LibreOffice), CSV e EPUB. Outros tipos (um `.zip`, um programa) continuam guardados na pasta
 `anexos/`, mas a Tália não os abre: abra pela pasta do projeto, no gerenciador de arquivos.
 
-Na exportação, só as **imagens** PNG, JPG, GIF, WebP e SVG entram no livro (e só se "Imagens"
-estiver marcado). Vídeos, áudios e outros arquivos ficam de fora.
+Na exportação e na Diagramação, as **imagens** (PNG, JPG, GIF, WebP, AVIF, BMP e SVG) entram no
+livro (na exportação, só se "Imagens" estiver marcado; no EPUB, AVIF e BMP viram PNG). Vídeos, áudios e outros arquivos ficam de fora.
 
 ---
 
@@ -1231,10 +1340,9 @@ congelado e o painel mostra as coordenadas (latitude e longitude) sob o mouse. O
 o mesmo tamanho real no equador e perto dos polos (no globo não ficam esticados), e, para que tudo
 apareça inteiro no mapa plano, o planeta é girado para que a borda de 180° caia num oceano e não
 há terra nas latitudes muito altas (onde o plano deforma). No mapa plano, como em todo mapa-múndi desse tipo, o que
-fica perto dos polos aparece esticado na horizontal, e a sobra acima e abaixo mostra o que existe
-do outro lado do polo. Na primeira vez, escolha o **tipo de
-mundo** (Continentes, Arquipélago ou Pangeia), quanto é **terra**, quantos **estados** e
-**cidades**, se há **terras nos polos**, e clique em **Gerar mapa**. Em Continentes, o app cria de
+fica perto dos polos aparece esticado na horizontal, e a sobra acima e abaixo mostra só uma faixa com o nome do polo; para ver os polos sem deformação, use a vista **Polos**. Na primeira vez, escolha o **tipo de
+mundo** (**Como a Terra**, o padrão, Continentes, Arquipélago ou Pangeia), o **tamanho do planeta** (igual à Terra, 40.075 km de volta no equador, ou maior: 1,5×, 2× ou 3×; nunca menor), quanto é **terra** (29% como na Terra), quantos **estados** e
+**cidades**, se há **terras nos polos**, e clique em **Gerar mapa**. Em **Como a Terra**, o app sorteia continentes com a cara dos daqui: um grande bloco no norte com penínsulas ao sul (como a Eurásia), um largo que cruza o equador (como a África), um par ligado de norte a sul do outro lado (como as Américas), um menor no sul (como a Austrália), arquipélagos, mais terra no hemisfério norte, terras até perto de 75° N, um continente gelado no polo sul e mar com uma ilha grande no norte (como a Groenlândia); a forma muda a cada mapa. Em Continentes, o app cria de
 3 a 6 continentes separados por oceano, cada um com penínsulas, golfos e serras junto às bordas
 (como os Andes); com terras nos polos, há um continente gelado no polo sul e uma terra grande com
 ilhas no norte (no mapa plano, como em todo mapa-múndi, elas aparecem esticadas; no globo, no
@@ -1246,11 +1354,11 @@ inventados) e **estradas** entre elas.
 - **Zoom e tela cheia:** o zoom aparece em % no canto (100% = o planeta inteiro, sem rolagem). Em
   100% o mapa todo cabe na área, e a sobra (o planeta é duas vezes mais largo que alto) é pintada
   como continuação do mar polar, sem faixas vazias; não dá para afastar além disso, e ao aproximar
-  o mapa para nas bordas (não rola sem fim). De perto, o trecho visível é redesenhado em alta
-  resolução (em menos de um segundo, do centro para as bordas), com textura do terreno, copas nas
-  matas e costas e lagos de contorno liso. No **Globo** acontece o mesmo: ao parar de girar
-  com o zoom alto, a parte visível fica nítida (rios, estradas, costa e terreno redesenhados de
-  perto). O botão de mapa inteiro volta a 100%. **Tela cheia**,
+  o mapa para nas bordas (não rola sem fim). Logo depois de o mapa ficar pronto, o planeta
+  inteiro é redesenhado em alta resolução em segundo plano (com textura do terreno, copas nas matas
+  e costas e lagos de contorno liso) e passa a valer em todas as vistas, em qualquer zoom comum.
+  Bem de perto, além dessa resolução, o trecho visível é refeito na resolução da tela e trocado de
+  uma vez quando fica pronto (sem blocos aparecendo aos poucos); no **Globo**, ao parar de girar. O botão de mapa inteiro volta a 100%. **Tela cheia**,
   no alto, põe o mapa (plano ou globo) na tela toda do computador; **Esc** ou **Sair da tela
   cheia** volta.
 - **Clima de verdade:** a temperatura cai do equador aos polos e com a altitude, e a chuva é
@@ -1339,26 +1447,91 @@ inventados) e **estradas** entre elas.
 - **Cidades:** o tipo vem do lugar (Porto, Lacustre, Montanha, Fluvial, Nômade, Caça, Genérico) e
   os elementos vêm da população: cidades grandes quase sempre têm muralha e cidadela; templo e
   favela aparecem com o tamanho.
-- **Plano ou Globo:** o botão no alto do mapa alterna entre o mapa plano e o **globo**, desenhado
+- **Tela do mapa:** os controles ficam sobre o mapa, em vidro escuro: ferramentas num trilho à
+  esquerda (só ícones; o nome aparece ao passar o mouse, e **›** mostra os nomes), a vista
+  (Plano, Globo, Polos) no alto, tela cheia e **Painel** no canto direito, zoom e escala embaixo
+  à direita, e o que está sob o mouse embaixo à esquerda. O painel tem as abas Mundo, Rotas,
+  Lugares e Legendas; em Mundo, os estilos vêm em **Natureza** e **Sociedade** e as camadas são
+  interruptores. Em **Vistas salvas**, dê um nome e clique em **Salvar vista** para guardar o
+  estilo e as camadas de agora; um clique no nome volta a eles (× apaga). As vistas ficam no
+  mapa e vão junto no sync. Em telas estreitas, o painel abre como uma folha por cima do mapa.
+- **Plano, Globo, Polos ou Atlas:** o botão no alto do mapa alterna entre o mapa plano, o **globo**, o **Atlas** (veja abaixo) e os **Polos** (os dois polos vistos de cima, do polo até 30°, sem a deformação do plano, com paralelos, meridianos e o círculo polar; passe o mouse para ver a coordenada e clique para ir ao ponto no mapa plano). O globo é desenhado
   na placa de vídeo (gira sem atraso). Arraste para girar, a roda do mouse (ou **+**/**−**)
   aproxima e **⟳** faz o planeta girar sozinho; nomes de reinos e cidades aparecem no lado
   visível, com luz, atmosfera e as linhas de latitude e longitude. Clicar numa cidade abre o
   **Editar povoado**; num reino, seleciona o reino. As ferramentas de edição ficam no modo Plano.
-- **Navegar:** roda do mouse aproxima (no ponto do mouse), arrastar move; **+**, **−** e o botão
-  de mapa inteiro ficam no canto. Embaixo à esquerda aparece o bioma, o estado e a altitude do
-  ponto sob o mouse.
-- **Estilo:** **Biomas**, **Relevo** (cores de altitude), **Político** (estados em cores
-  chapadas, como num atlas), **Culturas**, **Religiões**, **Economia** ou **Riqueza**. **Camadas** liga e desliga rios,
-  estradas, fronteiras, a cor dos estados, províncias, cidades, marcadores e nomes.
+- **No globo:** o relevo é iluminado de verdade, o mar brilha com o sol, há **nuvens** (☁, andam
+  devagar e somem ao aproximar) e atmosfera; **☾ Dia e noite** deixa o sol parado no planeta, com o
+  lado escuro e as **luzes das cidades** acesas (mais fortes nas maiores); **◎** mostra o equador,
+  os trópicos e os círculos polares com nome. Aparecem também os ícones dos marcadores (com nome de
+  perto), as formações e os lagos. **Ir até…** procura cidade, reino, formação, lago ou marcador e
+  gira o globo até lá; clique duplo aproxima no ponto; **⤓** exporta a imagem do globo. Dá para
+  **editar no globo**: com Terreno, Cidade ou Marcador ativos, clique e arraste para usar a
+  ferramenta (Shift + arrastar ou o botão direito giram o planeta). Embaixo há uma **escala** em
+  km que acompanha o zoom. Os nomes dos reinos seguem o território em arco, os dos rios correm ao
+  longo do curso, e formações e lagos aparecem conforme a importância (os maiores de longe, os
+  menores ao aproximar). Perto dos polos, o globo usa uma imagem própria do polo, nítida e sem
+  esticar. Na tela de toque, **dois dedos** aproximam (pinça) e giram o globo, sem pintar sem
+  querer.
+- **Navegar:** roda do mouse aproxima suavemente (no ponto do mouse), arrastar move e, ao soltar
+  com velocidade, o mapa continua deslizando; na tela de toque, **pinça** com dois dedos aproxima.
+  **+**, **−** e o botão de mapa inteiro ficam no canto (com animação). Embaixo à esquerda aparece
+  o bioma, o estado e a altitude do ponto sob o mouse.
+- **Nomes por zoom:** sem zoom (o mapa como abre, e o globo inteiro), só os **nomes dos estados**
+  aparecem. Aproximando:
+  1. Primeiro, as capitais, as grandes formações (cordilheiras, desertos, golfos), os lagos
+     grandes e as rotas.
+  2. Depois, as outras cidades, os ícones dos marcadores, os rios, as províncias, ilhas e
+     penínsulas.
+  3. Bem de perto, todos os nomes, inclusive os detalhes do litoral, as estradas e os nomes dos
+     marcadores.
+
+  As imagens exportadas e o Atlas continuam com todos os nomes.
+- **Ir até…** (no alto, à direita, no mapa plano) procura cidade, reino, formação, lago ou marcador
+  e voa até lá. Ao aproximar, aparece um **minimapa** com o retângulo da área vista: clique ou
+  arraste nele para ir a outro ponto.
+- **Atlas:** a quarta vista mostra o planeta inteiro numa projeção de atlas — **Robinson** (o
+  meio-termo clássico), **Equal Earth** (áreas em proporção certa) ou **Mollweide** (elipse de
+  áreas iguais) —, sem os polos esticados do plano, com nomes, camadas e grade. A roda aproxima,
+  arrastar move e clicar abre o ponto no mapa plano.
+- **Medir (régua):** com a ferramenta **Medir**, clique para marcar pontos. Aparece a distância
+  pelo caminho mais curto sobre o planeta, a **área** (com três pontos ou mais) e o **tempo de
+  viagem** (a pé, a cavalo, de carroça e navio a vela; na época atual, a pé, de carro, de navio e de
+  avião). Backspace desfaz o último ponto e Esc limpa.
+- **Cartografia de atlas:** nomes de reinos seguem a forma do território em arco; os maiores rios
+  têm nome escrito ao longo do curso (de perto) e se abrem em **deltas** na foz; no Relevo, as
+  serras ganham **pictogramas de montanha** (com neve nas mais altas) e o mar mostra
+  **isóbatas** (linhas de profundidade). De perto aparecem dunas nos desertos, fendas nas geleiras,
+  copas na floresta e espuma na costa. A camada **Grade** mostra latitude e longitude com números
+  nas bordas.
+- Depois de editar o terreno ou gerar, clima, rios e fronteiras se refazem **em segundo plano**
+  (aviso "Refazendo…" no alto); o mapa continua respondendo enquanto isso.
+- **Estilo:** **Satélite** (o padrão: cores naturais, como uma foto do espaço, com neve, gelo marinho nos polos e sombra das serras), **Relevo**, **Altitude** (terra em faixas de altitude e mar em azuis pela profundidade), **Temperatura** (média em °C, do roxo gelado ao vermelho) e **Chuva** (do seco ao muito úmido), com legenda no canto; e **Político** (estados em cores
+  chapadas, como num atlas), **Culturas**, **Religiões**, **Economia** ou **Riqueza**. **Formações geográficas:** o mapa acha e batiza, no idioma do povo do lugar, cordilheiras,
+  planaltos, mesetas, geleiras, desertos (dizendo a causa: subtropical, sombra de chuva, costeiro,
+  continental ou polar), ilhas, arquipélagos, penínsulas, cabos, falésias, istmos, baías, golfos,
+  estreitos, fiordes e deltas; os nomes aparecem conforme o zoom e, ao passar o mouse, aparece
+  como a formação surgiu. Os vulcões ficam onde a geologia os põe: em serras junto à costa com mar
+  fundo ao lado (arcos, como os Andes) ou em ilhas isoladas no oceano (pontos quentes, como o
+  Havaí). Os marcadores usam ícones simples em traço branco sobre um disco na cor da categoria (natureza, história, economia); um ícone escolhido à mão continua como emoji. Os rios têm margem, água e brilho no meio dos maiores. **Camadas** liga e desliga rios,
+  estradas, fronteiras, a cor dos estados, províncias, cidades, marcadores, formações e nomes.
+- **Trocar nomes:** tudo o que o mapa batiza (formações, rios, lagos, províncias e religiões)
+  pode ganhar outro nome em **Lugares › Nomes do mapa** (com busca e um botão para ir até o
+  lugar), ou clicando no nome direto no mapa plano ou no globo: abre uma caixa de texto ali
+  mesmo (Enter salva, Esc cancela). Apagar o nome volta ao gerado. Cidades e reinos se renomeiam
+  na ficha deles.
 - **Ferramentas** (à esquerda): **Mover** (arrasta o mapa; clique numa cidade, num estado ou num
   marcador para editar; arraste uma cidade ou um marcador para mudá-lo de lugar), **Terreno**,
   **Cidade** (clique em terra para criar uma), **Marcador** e **Rota**. **Desfazer** e **Refazer**
   (Ctrl+Z, Ctrl+Shift+Z) voltam até 30 passos.
+- **Planeta inteiro e textura** (no painel do Terreno): **Mar sobe**, **Mar desce**, **Erosão**
+  (envelhece todo o relevo), **Mais detalhe** e **Suavizar** agem no mapa todo (e entram no
+  Desfazer); **Textura do terreno** vai de lisa a forte e vale para o plano e o globo.
 - **Editar terreno:** a ferramenta **Terreno** abre a paleta de pincéis: **Terra** (cria terra no
   mar), **Mar** (afunda a terra: abre baías e estreitos e separa um continente ao meio),
   **Montanha** (serras com picos irregulares), **Neve** (picos acima da linha da neve, com gelo
   no topo), **Lago** (cava uma bacia fechada que enche de água até transbordar), **Elevar**,
-  **Rebaixar**, **Suavizar** e **Aplainar** (nivela pela altura onde o traço começou), com
+  **Rebaixar**, **Suavizar**, **Vulcão** (cone com cratera; no mar vira ilha vulcânica), **Ilha** (ilha de contorno irregular), **Rugosidade** (morros e vales miúdos), **Erosão** (desgasta encostas e cava vales por onde a água escorre) e **Aplainar** (nivela pela altura onde o traço começou), com
   **Tamanho** e **Força**. Ao soltar, o mapa se reorganiza sozinho: rios mudam de curso, lagos
   enchem, neve e biomas acompanham a altitude, fronteiras, estradas e províncias se refazem, e
   cidades (e centros de povos) que ficaram no mar vão para a terra mais perto; se não houver
@@ -1432,14 +1605,25 @@ inventados) e **estradas** entre elas.
   reta; ela é escolhida sozinha se a rota começa ou termina no mar). Selecione a rota (clicando
   nela ou na lista **Rotas** do painel) para dar o **nome**, que aparece escrito ao longo dela,
   escolher o **tipo** e ver o comprimento em km; **Excluir rota** apaga.
-- **Gerar outro mundo** (no painel) substitui o mapa inteiro; dá para desfazer.
-- **Exportar imagem** salva o mapa inteiro como PNG em alta resolução, com as camadas que estão
-  ligadas, a escala e a rosa dos ventos.
+- **Gerar outro mundo** (no painel) substitui o mapa inteiro; dá para desfazer. Enquanto o novo
+  mundo é calculado, uma tela de carregamento cobre o mapa (em todas as vistas), sem misturar
+  marcações do mundo antigo.
+- **Nitidez:** o planeta inteiro fica em alta resolução em todas as vistas (plano, globo, polos,
+  Atlas e exportação), inclusive enquanto você pinta: só o trecho do pincel é refeito. Bem de
+  perto, o trecho visível ganha ainda mais detalhe quando a vista para.
+- **Exportar imagem** abre uma janela para escolher a **região** (planeta inteiro ou só a área
+  visível), o **tamanho** (de pequeno a enorme, com o total de pixels) e as **camadas** (nomes,
+  fronteiras, rotas, cidades, marcadores, grade, rosa dos ventos e escala) e salva como PNG.
 - **Detalhes:** o tamanho do marcador da cidade acompanha a população, portos ganham uma âncora,
   e os nomes desviam uns dos outros (e dos nomes dos reinos). No canto há uma **escala** em km
   (cada célula vale 1°, cerca de 111 km no equador) e a **rosa dos ventos**. Com Elevar/Rebaixar/Suavizar, um
-  círculo mostra o tamanho do pincel; enquanto pinta, o relevo e a costa mudam na hora, e rios,
+  círculo mostra o tamanho do pincel (o círculo de dentro é a parte de força total); o controle
+  **Borda** vai de suave a dura, e ao passar o mouse aparece a altura antes e depois
+  ("Pincel: −844 m → −188 m"); enquanto pinta, o relevo e a costa mudam na hora, e rios,
   biomas e fronteiras se refazem ao soltar. **Esc** cancela o "Pôr no mapa", fecha a janela da
   cidade ou volta à ferramenta Mover.
 
-O mapa fica em `.talia/mapa-mundi.json` e vai junto no sync.
+O mapa fica em `.talia/mapa-mundi.json` e vai junto no sync. A imagem nítida já pronta de cada
+estilo fica guardada em `.talia/cache/` (só neste computador), então reabrir o mapa não espera
+assar de novo. O **Desfazer** do mapa (↶ ↷, Ctrl+Z, Ctrl+Shift+Z ou Ctrl+Y) cobre pintura,
+cidades, reinos, povos, nomes trocados (inclusive o nome da ficha ligada) e vistas salvas.
