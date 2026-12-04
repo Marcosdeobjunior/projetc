@@ -21,7 +21,7 @@ import { allDocs, findDoc, findScene } from "../manuscript/tree";
 import { countWords } from "../manuscript/wordCount";
 import { useWriting } from "../state/writing";
 import { createLinksExtension, REFRESH_LINKS } from "./links";
-import { Icon } from "../ui/Icon";
+import { Icon } from "../ui/common/Icon";
 import { NoteQuickEdit } from "./NoteQuickEdit";
 import { useWorldNav } from "../state/worldNav";
 import { createLinkContext } from "../links/context";
@@ -33,7 +33,7 @@ import { useComments } from "../state/comments";
 import { ContextMenu } from "./ContextMenu";
 import { REFRESH_SEARCH, SearchHighlight, searchHits } from "./searchHighlight";
 import { useSearch } from "../state/search";
-import { MiniMap } from "../ui/MiniMap";
+import { MiniMap } from "../ui/workspace/MiniMap";
 import { useSettings } from "../state/settings";
 
 const SAVE_DELAY_MS = 700;

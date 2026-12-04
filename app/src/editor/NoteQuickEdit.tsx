@@ -4,8 +4,8 @@ import { serial } from "../state/writes";
 import { readDocBody, writeSceneMarkdown } from "../vault/vault";
 import { parseMarkdown } from "../markdown/parse";
 import { toPlainText } from "../markdown/serialize";
-import { Icon } from "../ui/Icon";
-import { NoteFields } from "../ui/NoteFields";
+import { Icon } from "../ui/common/Icon";
+import { NoteFields } from "../ui/world/NoteFields";
 
 /**
  * Edição rápida de uma nota sem sair do texto: o Markdown da ficha num campo,

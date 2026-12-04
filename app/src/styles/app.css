@@ -1145,7 +1145,9 @@ p {
   min-height: 46px;
   padding: 6px 16px;
   border-bottom: 1px solid var(--line);
-  overflow-x: auto;
+  /* Em janela estreita, os botões descem para a linha de baixo (nada fica escondido). */
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 .tool {
   display: grid;
@@ -2484,7 +2486,16 @@ p {
   .design-form {
     border-right: 0;
   }
+  /* Um embaixo do outro: o formulário com a altura dele, a prévia logo abaixo. */
+  .design {
+    grid-auto-rows: max-content;
+  }
+  .design-form {
+    min-height: auto;
+  }
   .design-fields {
+    flex: none;
+    min-height: auto;
     overflow: visible;
   }
   .design-preview {
@@ -14013,6 +14024,8 @@ tr:hover .lx-actions .icon-btn,
   color: var(--faint);
   font-size: 12px;
   pointer-events: none;
+  /* Nunca embaixo dos botões de zoom, no canto direito. */
+  max-width: calc(100% - 230px);
 }
 @media (max-width: 760px) {
   .plot-help {

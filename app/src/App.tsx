@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { useApp } from "./state/store";
-import { Home } from "./ui/Home";
-import { Workspace } from "./ui/Workspace";
-import { Icon } from "./ui/Icon";
-import { MusicDock, RadioDialog } from "./ui/Music";
+import { Home } from "./ui/home/Home";
+import { Workspace } from "./ui/workspace/Workspace";
+import { Icon } from "./ui/common/Icon";
+import { MusicDock, RadioDialog } from "./ui/workspace/Music";
 
 const INFO_MS = 5000;
 

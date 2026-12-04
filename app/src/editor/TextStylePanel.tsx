@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Icon } from "../ui/Icon";
+import { Icon } from "../ui/common/Icon";
 import { useSettings } from "../state/settings";
 import {
   DEFAULT_TEXT_STYLE,

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { Icon } from "../ui/Icon";
+import { Icon } from "../ui/common/Icon";
 import { useSettings } from "../state/settings";
 import { useApp } from "../state/store";
 import { TextStyleButton } from "./TextStylePanel";
