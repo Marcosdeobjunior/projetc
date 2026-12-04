@@ -268,7 +268,7 @@ export function Workspace({ session }: { session: Session }) {
               [
                 ["attachments", "image", "Anexos", "Galeria de imagens, vídeos e arquivos"],
                 ["world", "globe", "Mundo", "Personagens, lugares e ideias do projeto"],
-                ["plot", "graph", "Enredo", "Mapa mental do enredo: cartões, cenas e ligações"],
+                ["plot", "plot", "Enredo", "Mapa mental do enredo: cartões, cenas e ligações"],
                 ["map", "planet", "Mapa", "Mapa-múndi: gere e edite o mapa do seu mundo"],
                 [
                   "design",

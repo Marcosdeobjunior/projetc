@@ -14162,13 +14162,19 @@ tr:hover .lx-actions .icon-btn,
 .plot-inspector .plot-date-num.wide {
   width: 64px;
 }
+/*
+ * Imagem no alto do cartão, de borda a borda. Recorta pelo terço de cima (retratos
+ * mostram o rosto, não a barriga) e acompanha a curva do canto do cartão.
+ */
 .plot-card-img {
   display: block;
   width: calc(100% + 24px);
-  max-height: 150px;
+  max-width: none;
+  height: 150px;
   margin: -10px -12px 8px;
   object-fit: cover;
-  border-radius: 6px 6px 0 0;
+  object-position: 50% 22%;
+  border-radius: 9px 9px 0 0 / 6px 6px 0 0;
   pointer-events: none;
 }
 .plot-types {
